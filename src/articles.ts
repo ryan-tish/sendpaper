@@ -140,17 +140,14 @@ export const ARTICLES: Article[] = [
     sections: [
       {
         id: "need",
-        h: "Before you start: what you'll need",
+        h: "What you'll need",
         ps: [
-          "Certified Mail is a USPS add-on that gives you proof you sent a letter and a record of its delivery ([what certified mail is](/what-is-certified-mail)). You add it to a First-Class Mail or Priority Mail letter, and it doesn't make the letter go any faster ([USPS](https://faq.usps.com/s/article/Certified-Mail-The-Basics)).",
+          "Three things: what you bring, what you pick up at the post office, and what you pay. New to certified mail? Start with [what it is and what it proves](/what-is-certified-mail).",
         ],
         after: [
-          "**The letter in its envelope,** plus a copy for your records. Certified Mail doesn't prove what was inside.",
-          "**The recipient's full address.** Certified Mail goes to US addresses, including PO boxes, US territories and APO/FPO/DPO addresses, but not abroad ([USPS](https://faq.usps.com/s/article/Certified-Mail-The-Basics)).",
-          "**Your return address** on the envelope.",
-          "**PS Form 3800,** the green Certified Mail form, from the post office. Here's [what each part of it is for](/certified-mail-labels#what).",
-          "**PS Form 3811, the green card,** from the post office, only if you want a return receipt mailed back to you. Not sure you need one? See [certified mail vs. return receipt](/certified-mail-vs-return-receipt).",
-          "**Money for postage and fees,** paid at the counter or with stamps ([DMM 503, 1.3](https://pe.usps.com/text/dmm300/503.htm)). For current fees, see USPS's [price list](https://pe.usps.com/text/dmm300/Notice123.htm).",
+          "**What you bring:** the letter in its envelope, plus a copy for your records, since Certified Mail doesn't prove what was inside. You also need the recipient's full address: any US address works, including PO boxes, US territories and APO/FPO/DPO, but not addresses abroad ([USPS](https://faq.usps.com/s/article/Certified-Mail-The-Basics)).",
+          "**What you pick up at the post office:** PS Form 3800, the green Certified Mail form ([what each part is for](/certified-mail-labels#what)). Add PS Form 3811, the green card, only if you want a return receipt mailed back to you ([do you need one?](/certified-mail-vs-return-receipt)). Both are free from the USPS Postal Store ([PS 3800](https://www.usps.com/store/product/certified-mail-receipt-forms-P_FORM_3800), [PS 3811](https://store.usps.com/store/product/domestic-return-receipt-forms-P_FORM_3811)).",
+          "**What you pay:** postage plus the Certified Mail fee, and the return receipt fee if you add one. Pay at the counter, or with stamps if you mail it yourself ([DMM 503, 1.3](https://pe.usps.com/text/dmm300/503.htm)). Current fees are on USPS's [price list](https://pe.usps.com/text/dmm300/Notice123.htm).",
         ],
       },
       {
