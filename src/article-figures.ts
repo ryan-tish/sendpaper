@@ -97,3 +97,40 @@ ${callout(1, 268, 34)}
 <path d="M384 116 L384 150" stroke="${INK}" stroke-width="1.4" stroke-dasharray="3 3"/>
 <path d="M378 144 L384 154 L390 144" fill="none" stroke="${INK}" stroke-width="1.4"/>
 </svg>`;
+
+// A certified letter with a return receipt, front and back (2026-11-28, /how-to-send-certified-mail). Callout numbers
+// match that article's numbered steps: 1 addresses, 3 return receipt (endorsement on the front, green card on the
+// back), 4 the Certified Mail sticker, 5 postage. Placement per DMM 503 3.2.1: sticker above the delivery address and
+// right of the return address; "Return Receipt Requested" near it on the address side; the green card on the back of
+// a small envelope. The green card is a labeled block, not a drawing of PS Form 3811's fields (no reference on file).
+export const CERTIFIED_LETTER_SVG = `<svg viewBox="0 0 680 446" xmlns="http://www.w3.org/2000/svg" ${FONT} role="img" aria-labelledby="crl-t">
+<title id="crl-t">Drawing of the front and back of a certified letter with a return receipt</title>
+<text x="20" y="13" font-size="11" font-weight="700" letter-spacing="1.5" fill="${MUTED}">FRONT</text>
+<g transform="translate(0 6)">
+<rect x="20" y="14" width="640" height="250" rx="4" fill="#fbfaf6" stroke="#c9d3cd" stroke-width="1.5"/>
+<text x="44" y="46" font-size="13" fill="${INK}">YOUR NAME</text>
+<text x="44" y="64" font-size="13" fill="${INK}">YOUR STREET ADDRESS</text>
+<text x="44" y="82" font-size="13" fill="${INK}">CITY ST ZIP</text>
+<rect x="268" y="28" width="232" height="72" fill="#fff" stroke="#c9d3cd"/>
+<rect x="268" y="28" width="232" height="22" fill="${G}"/>
+<text x="384" y="44" text-anchor="middle" font-size="14" font-weight="800" letter-spacing="1" fill="#fff">CERTIFIED MAIL</text>
+${bars(278, 490, (x, w) => `<rect x="${x.toFixed(1)}" y="54" width="${w.toFixed(1)}" height="28" fill="#111"/>`)}
+<text x="384" y="95" text-anchor="middle" font-size="9.5" letter-spacing="1.5" fill="${MUTED}">${ZEROS}</text>
+<text x="384" y="124" text-anchor="middle" font-size="12.5" font-weight="700" letter-spacing="0.5" fill="${INK}">RETURN RECEIPT REQUESTED</text>
+<rect x="584" y="28" width="56" height="64" fill="#f1efe8" stroke="#b9b4a5" stroke-dasharray="3 3"/>
+<text x="612" y="64" text-anchor="middle" font-size="9.5" fill="${MUTED}">POSTAGE</text>
+<text x="268" y="184" font-size="15" fill="${INK}">RECIPIENT NAME</text>
+<text x="268" y="206" font-size="15" fill="${INK}">STREET ADDRESS</text>
+<text x="268" y="228" font-size="15" fill="${INK}">CITY ST ZIP+4</text>
+${callout(1, 246, 178)}${callout(3, 266, 120)}${callout(4, 268, 28)}${callout(5, 640, 28)}
+</g>
+<text x="20" y="303" font-size="11" font-weight="700" letter-spacing="1.5" fill="${MUTED}">BACK</text>
+<g transform="translate(0 312)">
+<rect x="20" y="0" width="640" height="126" rx="4" fill="#fbfaf6" stroke="#c9d3cd" stroke-width="1.5"/>
+<path d="M20 0 L340 74 L660 0" fill="none" stroke="#d9d5c8" stroke-width="1.5"/>
+<rect x="246" y="30" width="188" height="78" rx="3" fill="#cfe8d6" stroke="${G}" stroke-width="1.2"/>
+<text x="340" y="64" text-anchor="middle" font-size="13" font-weight="800" letter-spacing="0.5" fill="${G}">GREEN CARD</text>
+<text x="340" y="84" text-anchor="middle" font-size="11" fill="${INK}">PS Form 3811</text>
+${callout(3, 246, 30)}
+</g>
+</svg>`;

@@ -7,7 +7,7 @@ import { BASE_URL, BRAND, LIMITS, PRODUCTS } from "./config.ts";
 import { ARTICLE_CSS, INDEX_CSS, type CardArt, type CardCat, type IndexCard } from "./guides.ts";
 import { docsUrl, page } from "./layout.ts";
 import { esc, plain, rich } from "./render.ts";
-import { ENVELOPE_SVG, PS3800_SVG } from "./article-figures.ts";
+import { CERTIFIED_LETTER_SVG, ENVELOPE_SVG, PS3800_SVG } from "./article-figures.ts";
 import { GYM_SOURCES, GYM_STATE_ROWS } from "./gym-laws.ts";
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -62,7 +62,7 @@ export const ARTICLES: Article[] = [
         h: "What certified mail is",
         ps: [
           "Certified Mail is an extra service you add to a First-Class Mail or Priority Mail letter. USPS gives the sender [a mailing receipt and a delivery record](https://pe.usps.com/text/dmm300/503.htm): the letter gets a tracking number, and USPS records the date and time it was delivered or that delivery was attempted.",
-          "Delivery normally requires a signature from the recipient or someone accepting it for them. USPS keeps that signature with its delivery record; a return receipt is the way to have it sent to you.",
+          "Delivery normally requires a signature from the recipient or someone accepting it for them. USPS keeps that signature with its delivery record; a return receipt is the way to have it sent to you. Ready to send one? Here's [how to send certified mail, step by step](/how-to-send-certified-mail).",
         ],
       },
       {
@@ -120,6 +120,128 @@ export const ARTICLES: Article[] = [
       ["USPS Domestic Mail Manual 508: recipient signatures and unclaimed mail", "https://pe.usps.com/text/dmm300/508.htm"],
       ["USPS: adding extra services", "https://pe.usps.com/text/dmm100/extra-services.htm"],
     ],
+  },
+  {
+    slug: "how-to-send-certified-mail",
+    navLabel: "How to send certified mail",
+    kicker: "Certified mail",
+    title: "How to send certified mail, step by step",
+    metaTitle: "How to Send Certified Mail: Step by Step (Post Office or Online)",
+    description: "How to send USPS Certified Mail step by step: fill out PS Form 3800, add a return receipt, pay at the counter or send it online, then track delivery.",
+    lede: "Seven steps at the post office, or skip the trip and send it online.",
+    checked: "November 28, 2026",
+    published: "2026-11-28",
+    modified: "2026-11-28",
+    card: { cat: "proof", date: "2026-11-28", art: "track", label: "Send Certified", blurb: "Step by step at the post office or online: the forms, the return receipt, and what happens after you mail it." },
+    answer: [
+      "**To send certified mail, stick the green sticker from USPS's Certified Mail form (PS Form 3800) on your envelope, pay the fee plus postage at a post office counter, and keep the form's receipt.** The number on the receipt lets you track the letter until it's delivered or delivery is attempted.",
+      `Add a return receipt if you want the signature of whoever accepts it. No time for the post office? Print a label at home with an online postage service, or have a service like ${BRAND} print and mail the letter for you.`,
+    ],
+    sections: [
+      {
+        id: "need",
+        h: "Before you start: what you'll need",
+        ps: [
+          "Certified Mail is a USPS add-on that gives you proof you sent a letter and a record of its delivery ([what certified mail is](/what-is-certified-mail)). You add it to a First-Class Mail or Priority Mail letter, and it doesn't make the letter go any faster ([USPS](https://faq.usps.com/s/article/Certified-Mail-The-Basics)).",
+        ],
+        after: [
+          "**The letter in its envelope,** plus a copy for your records. Certified Mail doesn't prove what was inside.",
+          "**The recipient's full address.** Certified Mail goes to US addresses, including PO boxes, US territories and APO/FPO/DPO addresses, but not abroad ([USPS](https://faq.usps.com/s/article/Certified-Mail-The-Basics)).",
+          "**Your return address** on the envelope.",
+          "**PS Form 3800,** the green Certified Mail form, from the post office. Here's [what each part of it is for](/certified-mail-labels#what).",
+          "**PS Form 3811, the green card,** from the post office, only if you want a return receipt mailed back to you. Not sure you need one? See [certified mail vs. return receipt](/certified-mail-vs-return-receipt).",
+          "**Money for postage and fees,** paid at the counter or with stamps ([DMM 503, 1.3](https://pe.usps.com/text/dmm300/503.htm)). For current fees, see USPS's [price list](https://pe.usps.com/text/dmm300/Notice123.htm).",
+        ],
+      },
+      {
+        id: "ways",
+        h: "Three ways to send certified mail",
+        ps: ["The post office is the classic route. The other two skip the trip."],
+        table: {
+          head: ["", "At the post office", "Print a label at home", "Print-and-mail online"],
+          rows: [
+            ["How it works", "Fill out PS Form 3800, stick it on and pay at the counter", "Buy Certified Mail from an online postage service, print the label and mail the letter", "Type or upload the letter; the service prints it and mails it by Certified Mail"],
+            ["You need", "The letter, an envelope and the forms", "A printer, an account and envelopes", `The letter as text or a PDF; no account with ${BRAND}`],
+            ["Return receipt", "Green card or electronic", "Depends on the service", "Depends on the service"],
+            ["What you keep", "A receipt postmarked by the clerk", "The service's online record and USPS tracking", "USPS tracking and the service's order record"],
+            ["Best for", "A deadline, or when a post office is on your way", "Regular senders with a printer", "No printer, no trip, or sending from an AI agent"],
+          ],
+        },
+      },
+      {
+        id: "post-office",
+        h: "How to send certified mail at the post office",
+        ps: ["Seven steps. The numbers on the drawing below match them."],
+        numbered: true,
+        after: [
+          "**Address the envelope.** Your return address at the top left, the recipient's full address in the middle.",
+          "**Fill out PS Form 3800.** Write the recipient's name and full address in \"Sent To\" ([DMM 503, 3.2.1](https://pe.usps.com/text/dmm300/503.htm)), and tick the boxes for any extra services you want, like a return receipt.",
+          "**Want a return receipt?** For the green card, fill in the sender's section of PS Form 3811: the recipient's address (item 1), the Certified Mail number from your form (item 2) and a tick for Certified Mail (item 3), plus your own name and address on the back so the card comes back to you. Attach it to the back of the envelope, or to the front of a large envelope where it doesn't cover the address. Then write \"Return Receipt Requested\" on the front, just below where the sticker goes. For an electronic return receipt there's no card and nothing to write: ask for it at the counter. It isn't available for APO/FPO/DPO or US territory addresses ([DMM 503, 3.2.1 and 6.1–6.2](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Stick on the Certified Mail sticker** at the top of the envelope, to the right of your return address and above the recipient's address ([DMM 503, 3.2.1](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Hand it to the clerk with the receipt still attached, and pay** the postage plus the Certified Mail fee, and the return receipt fee if you added one. Ask the clerk to postmark your receipt with the date ([DMM 503, 3.2.1](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Keep the receipt** with a copy of the letter. The postmarked date is your proof of when you mailed it.",
+          "**Track it** with the number on your receipt at [USPS Tracking](https://tools.usps.com/go/TrackConfirmAction_input), or by phone ([USPS](https://faq.usps.com/s/article/Certified-Mail-The-Basics)).",
+        ],
+        endFigure: {
+          svg: CERTIFIED_LETTER_SVG,
+          alt: "Drawing of the front and back of a certified letter with a return receipt. Front: the return address at top left, the green CERTIFIED MAIL sticker at the top to its right, the words RETURN RECEIPT REQUESTED just below the sticker, postage at top right, and the recipient's address in the middle. Back: a green return receipt card, PS Form 3811, attached to the envelope.",
+          caption: "Our drawing of a certified letter with a return receipt. The numbers match the steps: 1 the recipient's address, 3 the return receipt (the words on the front, the green card on the back), 4 the Certified Mail sticker, 5 postage.",
+        },
+      },
+      {
+        id: "online",
+        h: "How to send certified mail without going to the post office",
+        ps: [
+          "**Print a label at home.** An online postage service that sells Certified Mail, such as Stamps.com or SimpleCertifiedMail, gives you a label with the barcode and the postage to print on your own printer. Our [label guide](/certified-mail-labels) walks through it, including why you can't just print a USPS form yourself.",
+          `**Have it printed and mailed for you.** Type or upload the letter and a print-and-mail service prints it and mails it by Certified Mail. With ${BRAND} there's no account, a person reviews each letter before it prints, and the tracking number appears on your order page once it's assigned.`,
+          "Either way, you don't get a receipt postmarked by a clerk unless you take a printed-label letter to the counter yourself: your proof is the service's record and USPS tracking. A letter ordered online is reviewed and printed before it's mailed, so the day you order isn't the day it's mailed. **If a deadline is tight, use the counter** and keep the postmarked receipt. A manual postmark is free there too, but it goes on the envelope, not on anything you keep ([Taxpayer Advocate Service](https://www.taxpayeradvocate.irs.gov/news/nta-blog/new-u-s-postal-service-rules-could-affect-whether-your-tax-filing-is-considered-on-time/2026/04/)).",
+        ],
+      },
+      {
+        id: "after",
+        h: "What happens after you mail it",
+        ps: ["From the counter to the recipient's door, and what you'll see at each stage:"],
+        table: {
+          head: ["", "What happens", "What you'll see"],
+          rows: [
+            ["At the counter", "The clerk postmarks your receipt", "A receipt with the date and the Certified Mail number"],
+            ["On the way", "It travels at the speed of its mail class: usually 1–5 business days for First-Class Mail, 2–3 for Priority Mail", "Tracking updates at usps.com"],
+            ["At the door", "Someone at the address signs for it", "Tracking shows the delivery date and time. A return receipt, if you bought one, gets you the signature"],
+            ["No one home", "The carrier leaves a notice (PS Form 3849); the recipient picks it up or schedules a redelivery and signs", "Tracking shows a delivery attempt"],
+            ["After 15 days", "If no one claims it, it's sent back to you on the 16th day", "The letter comes back to your return address"],
+          ],
+        },
+        after: [
+          "The notice, redelivery and 15-day rules are USPS's ([Certified Mail basics](https://faq.usps.com/s/article/Certified-Mail-The-Basics), [mail requiring a signature](https://faq.usps.com/s/article/USPS-Mail-Requiring-a-Signature-Accountable-Mail)). USPS keeps tracking history for items that need a signature for 2 years ([USPS](https://faq.usps.com/s/article/Mailing-Your-Tax-Return)). Keep your receipt and your copy of the letter. If you need the signature later and didn't buy a return receipt, USPS can email a proof of delivery letter, with the signature when one is available ([DMM 503, 1.8](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**From our research:** if the letter cancels a gym membership, check your state first. In 13 states and DC, gym-contract law only guarantees certified or registered mail, or delivering it in person, as a way to cancel during the cooling-off window; Louisiana and Tennessee name registered mail ([state-by-state table](/gym-cancellation-laws-by-state)). Browse more [ready-made certified letters by situation](/use-cases).",
+        ],
+      },
+    ],
+    cta: {
+      title: "Send certified mail without the post office",
+      primary: ["Send a certified letter", "/send/certified"],
+      secondary: ["Ask your AI agent to send it", docsUrl("/quickstart")],
+    },
+    faqs: [
+      ["Can I drop certified mail in a mailbox?", "Yes, if the postage and fees are already on it in stamps. Stick on the sticker, tear off the receipt, write the date on it, and put the letter in (not on) a mailbox, or give it to your carrier ([DMM 503, 1.5.1 and 3.2.1](https://pe.usps.com/text/dmm300/503.htm)). You won't get a postmarked receipt, and USPS may not postmark the letter until it reaches a processing plant, which can be days after you drop it off ([Taxpayer Advocate Service](https://www.taxpayeradvocate.irs.gov/news/nta-blog/new-u-s-postal-service-rules-could-affect-whether-your-tax-filing-is-considered-on-time/2026/04/)). For a deadline, use the counter."],
+      ["Can I send certified mail to a PO box?", "Yes. Because it has to be signed for, USPS usually puts a notice in the box, and the box holder collects the letter from a window clerk ([USPS](https://faq.usps.com/s/article/PO-Box-The-Basics))."],
+      ["How do I send certified mail to the IRS?", "The same way as any certified letter, to the address in your notice or your form's instructions. The IRS treats a mailed return as on time if it's properly addressed, has enough postage and is postmarked by the due date ([IRS](https://www.irs.gov/taxtopics/tc301)). Near a deadline, the Taxpayer Advocate Service suggests getting Certified Mail at a post office counter, because it gives you proof of the mailing ([Taxpayer Advocate Service](https://www.taxpayeradvocate.irs.gov/news/nta-blog/new-u-s-postal-service-rules-could-affect-whether-your-tax-filing-is-considered-on-time/2026/04/))."],
+      ["Does certified mail arrive faster?", "No. It travels at the speed of the mail class you choose ([USPS](https://faq.usps.com/s/article/Certified-Mail-The-Basics)): First-Class Mail usually takes 1–5 business days and Priority Mail 2–3 ([USPS](https://faq.usps.com/s/article/Mailing-Your-Tax-Return)). Certified Mail adds proof, not speed."],
+      ["Can I send a large envelope by certified mail?", "Yes. Certified Mail works with First-Class Mail and Priority Mail, including large envelopes. The sticker goes in the same place, and a green card goes on the front of a large envelope, as long as it doesn't cover the address ([DMM 503, 3.2.1](https://pe.usps.com/text/dmm300/503.htm)). Postage costs more than for a standard letter."],
+    ],
+    sources: [
+      ["USPS FAQ: Certified Mail, the basics", "https://faq.usps.com/s/article/Certified-Mail-The-Basics"],
+      ["USPS FAQ: Mailing your tax return (postmarks, delivery times, proof of mailing)", "https://faq.usps.com/s/article/Mailing-Your-Tax-Return"],
+      ["USPS FAQ: Mail requiring a signature (accountable mail, PS Form 3849)", "https://faq.usps.com/s/article/USPS-Mail-Requiring-a-Signature-Accountable-Mail"],
+      ["USPS FAQ: PO Box, the basics (items that must be signed for)", "https://faq.usps.com/s/article/PO-Box-The-Basics"],
+      ["USPS Postal Store: Domestic Return Receipt (PS Form 3811, July 2020)", "https://store.usps.com/store/product/domestic-return-receipt-forms-P_FORM_3811"],
+      ["USPS Domestic Mail Manual 503: fees (1.3), where to mail (1.5.1), delivery records (1.8), Certified Mail (3.2.1), Return Receipt (6.1)", "https://pe.usps.com/text/dmm300/503.htm"],
+      ["USPS Tracking", "https://tools.usps.com/go/TrackConfirmAction_input"],
+      ["IRS Topic 301: when, how and where to file", "https://www.irs.gov/taxtopics/tc301"],
+      ["Taxpayer Advocate Service: new USPS postmark rules (April 2026)", "https://www.taxpayeradvocate.irs.gov/news/nta-blog/new-u-s-postal-service-rules-could-affect-whether-your-tax-filing-is-considered-on-time/2026/04/"],
+      ["USPS Notice 123: price list", "https://pe.usps.com/text/dmm300/Notice123.htm"],
+    ],
+    sourceNote: "USPS rules checked November 28, 2026. The envelope drawing is our own illustration. Fees change; check USPS's price list before you mail.",
   },
   {
     slug: "certified-mail-vs-return-receipt",
@@ -740,7 +862,7 @@ Sincerely,
     lede: "What the green label is, where it comes from, and how to print one yourself or skip it.",
     checked: "November 24, 2026",
     published: "2026-11-24",
-    modified: "2026-11-24",
+    modified: "2026-11-28",
     card: { cat: "proof", date: "2026-11-24", art: "track", label: "Certified Labels", blurb: "What a Certified Mail label is, its parts labeled, and how to print one at home or skip it." },
     answer: [
       "**Certified Mail** is a USPS add-on for a letter that gives you proof you mailed it and a record of its delivery. Its **label** is the green sticker with a barcode: that barcode is the letter's tracking number.",
@@ -857,7 +979,7 @@ Sincerely,
         h: "What proof you keep when you print at home",
         ps: [
           "At the counter you leave with a **postmarked receipt.** When you print at home and mail from a box, your receipt is the service's online record: the Certified Mail number, the postage paid, both ZIP Codes and the mailing date you declared, which is not a USPS scan ([DMM 503, 1.10](https://pe.usps.com/text/dmm300/503.htm)). Tracking shows USPS's scans, usually including when it was accepted, and when it was delivered or delivery was attempted.",
-          "**If a deadline matters,** dropping the letter in a box doesn't create a USPS record: the first scan comes after pickup, sometimes a day or more later. Hand it to a clerk instead and ask for a receipt or a manual postmark, which is free at the counter ([DMM 608, 11.4](https://pe.usps.com/text/dmm300/608.htm)), then check tracking for the first scan.",
+          "**If a deadline matters,** don't rely on a mailbox: USPS may not postmark a letter until it reaches a processing plant, which can be days after you drop it off ([Taxpayer Advocate Service](https://www.taxpayeradvocate.irs.gov/news/nta-blog/new-u-s-postal-service-rules-could-affect-whether-your-tax-filing-is-considered-on-time/2026/04/)). Hand it to a clerk instead and ask for a postmarked receipt. A manual postmark is free at the counter too, but it goes on the envelope, not on anything you keep ([DMM 608, 11.4](https://pe.usps.com/text/dmm300/608.htm)).",
           "Certified Mail doesn't prove what was inside the envelope, so keep a copy.",
         ],
       },
@@ -884,6 +1006,7 @@ Sincerely,
     sources: [
       ["USPS Domestic Mail Manual 503: Certified Mail (3.0), where to mail (1.5.1), forms and privately printed labels (1.7), receipts (1.10)", "https://pe.usps.com/text/dmm300/503.htm"],
       ["USPS Domestic Mail Manual 608, 11.0: postmarks and the free manual postmark", "https://pe.usps.com/text/dmm300/608.htm"],
+      ["Taxpayer Advocate Service: new USPS postmark rules (April 2026)", "https://www.taxpayeradvocate.irs.gov/news/nta-blog/new-u-s-postal-service-rules-could-affect-whether-your-tax-filing-is-considered-on-time/2026/04/"],
       ["USPS: insurance and extra services (Certified Mail, Return Receipt)", "https://www.usps.com/ship/insurance-extra-services.htm"],
       ["USPS Postal Store: Certified Mail Receipt Forms (PS Form 3800)", "https://www.usps.com/store/product/certified-mail-receipt-forms-P_FORM_3800"],
       ["USPS Postal Store: Certified Mail Labels (Label 3800-N)", "https://www.usps.com/store/product/certified-mail-labels-P_FORM3800N"],
