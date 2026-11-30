@@ -50,7 +50,7 @@ export const ARTICLES: Article[] = [
     lede: "The one thing it's for: knowing your letter got there.",
     checked: "November 24, 2026",
     published: "2026-10-08",
-    modified: "2026-11-28",
+    modified: "2026-11-30",
     card: { cat: "proof", date: "2026-11-24", art: "track", label: "Certified Mail", blurb: "Proof your letter was delivered: what it shows, when to use it, and when to add a return receipt." },
     answer: [
       "**Certified Mail is how you know whether your letter was delivered.** It's a USPS add-on that gives you a tracking record of when the letter was delivered, or when delivery was attempted, plus proof that you mailed it. Add a **return receipt** to get the signature of whoever accepted it.",
@@ -857,7 +857,7 @@ Sincerely,
     lede: "What the green label is, where it comes from, and how to print one yourself or skip it.",
     checked: "November 24, 2026",
     published: "2026-11-24",
-    modified: "2026-11-28",
+    modified: "2026-11-30",
     card: { cat: "proof", date: "2026-11-24", art: "track", label: "Certified Labels", blurb: "What a Certified Mail label is, its parts labeled, and how to print one at home or skip it." },
     answer: [
       "**Certified Mail** is a USPS add-on for a letter that gives you proof you mailed it and a record of its delivery. Its **label** is the green sticker with a barcode: that barcode is the letter's tracking number.",
