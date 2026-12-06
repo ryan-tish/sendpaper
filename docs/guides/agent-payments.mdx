@@ -8,7 +8,7 @@ Sendpaper accepts **Stripe shared payment tokens** (SPTs), the way AI agents pay
 ## How it works
 
 <Steps>
-  <Step title="The agent creates the order">`create_postcard` or `create_letter` returns the order id and its exact price, for example `ord_8k2m…` for **$2.99** (`299` cents).</Step>
+  <Step title="The agent creates the order">`create_postcard` or `create_letter` returns the order id and its exact price, for example `ord_8k2m…` for **$1.99** (`199` cents).</Step>
   <Step title="You approve the payment">Your agent asks Stripe Link for a one-time token for that amount. You approve it in Link, on your phone or in the agent.</Step>
   <Step title="The agent pays">The agent calls `pay_order` with the token. We charge it once, the order is marked **paid**, and it goes to print.</Step>
 </Steps>
@@ -23,7 +23,7 @@ Agents that have Stripe's [Link CLI](https://www.npmjs.com/package/@stripe/link-
 npx @stripe/link-cli spend-request create \
   --payment-method-id <the user's Link payment method> \
   --context "Sendpaper postcard ord_8k2m… to Dana Kim" \
-  --amount 299 \
+  --amount 199 \
   --credential-type shared_payment_token \
   --network-id <Sendpaper's Stripe network ID> \
   --request-approval

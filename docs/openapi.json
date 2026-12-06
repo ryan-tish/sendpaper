@@ -809,7 +809,7 @@
               "certified_return_receipt"
             ],
             "default": "none",
-            "description": "USPS Certified Mail. `certified` ($14.99): tracking number and proof of mailing and delivery. `certified_return_receipt` ($19.99): adds the recipient's signature. `none` ($4.99): regular First-Class."
+            "description": "USPS Certified Mail. `certified` ($10): tracking number and proof of mailing and delivery. `certified_return_receipt` ($15): adds the recipient's signature. `none` ($3): regular First-Class."
           },
           "express": {
             "type": "boolean",

@@ -28,7 +28,7 @@ export const QUICK_PARAMS = {
   message: "postcard back, up to 600 characters",
   body: "letter text; blank lines between paragraphs",
   font: "letters: serif or sans",
-  certified: "letters: certified ($14.99, USPS tracking and proof of delivery) or certified_return_receipt ($19.99, adds the recipient's signature)",
+  certified: "letters: certified ($10, USPS tracking and proof of delivery) or certified_return_receipt ($15, adds the recipient's signature)",
   "to_name, to_line1, to_line2, to_city, to_state, to_zip": "recipient (US)",
   "from_name, from_line1, from_line2, from_city, from_state, from_zip, from_country": "return address (required; from_country is a two-letter code like GB for a sender outside the US, where state and zip become region and postcode)",
   express: "1 for express delivery (USPS Priority Mail, 2–3 days, tracked; not with certified)",

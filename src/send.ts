@@ -343,7 +343,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         </div>
 
         <div class="step" id="lt"${fixed === "postcard" ? " hidden" : ""}><h2 id="ltH" class="sr">Your letter</h2>
-          <div class="seg" role="radiogroup" aria-label="Letter source"><label><input type="radio" name="lsrc" value="write" checked>Write it</label><label><input type="radio" name="lsrc" value="pdf">Upload a PDF</label></div>
+          <div class="seg" role="radiogroup" aria-label="Letter source"><label><input type="radio" name="lsrc" value="pdf" checked>Upload a PDF</label><label><input type="radio" name="lsrc" value="write">Write it</label></div>
           <div id="pdfBox" hidden style="display:grid;gap:10px">
             <label class="drop" id="pdrop"><input id="pdfFile" type="file" accept="application/pdf"><span id="pdropText"><b>Drop a PDF</b> or click to choose<br><small>Up to ${LIMITS.pdfPages} pages and ${LIMITS.pdfBytes / 1024 / 1024} MB. Any page size: we fit it to 8.5×11 and add an address page in front.</small></span></label>
             <label class="consent" style="margin:0"><input id="pdfColor" type="checkbox"><span>Print in color (+${usd(COLOR_LETTER_CENTS)})</span></label>
@@ -929,6 +929,8 @@ export function sendPage(initial: string, fixed: SendKind) {
       const pick = (name, value) => { const el = document.querySelector('input[name="' + name + '"][value="' + value + '"]'); if (el) el.checked = true; };
       if (q.get("type") === "letter") pick("product", "letter");
       if (q.get("source") === "pdf") { pick("product", "letter"); pick("lsrc", "pdf"); }
+      // Upload a PDF is the default (Ryan, 2026-12-06); a link that carries a letter body, or source=write, opens Write it.
+      if (q.get("body") || q.get("source") === "write") pick("lsrc", "write");
       if (q.get("express") === "1") { pick("pdeliv", "express"); pick("mailing", "express"); }
       if (q.get("certified")) { pick("product", "letter"); pick("mailing", q.get("certified")); }
       else if (SIZE_OF_NAME[q.get("size")]) pick("product", SIZE_OF_NAME[q.get("size")]);

@@ -38,7 +38,7 @@ Same `to` or `recipients`, `from` and `idempotency_key`, plus:
 <ParamField path="content.color" type="boolean">PDF letters: print in color for $1.00 more.</ParamField>
 <ParamField path="content.font" type="string" default="serif">`serif` or `sans`.</ParamField>
 <ParamField path="content.image_url" type="string">Optional https URL of a JPG or PNG printed under the date. A letter with a photo prints in color and costs $1.00 more.</ParamField>
-<ParamField path="certified" type="string" default="none">`none` ($4.99), `certified` ($14.99, USPS tracking and proof of delivery) or `certified_return_receipt` ($19.99, adds the recipient's signature).</ParamField>
+<ParamField path="certified" type="string" default="none">`none` ($3), `certified` ($10, USPS tracking and proof of delivery) or `certified_return_receipt` ($15, adds the recipient's signature).</ParamField>
 <ParamField path="express" type="boolean" default="false">USPS Priority Mail (2–3 days, tracked) for an extra charge. Can't be combined with `certified`.</ParamField>
 
 ## pay_order
@@ -51,8 +51,8 @@ Same `to` or `recipients`, `from` and `idempotency_key`, plus:
 Both create tools return a sentence telling the agent what to do next, followed by the order as JSON:
 
 ```text
-Order created (ord_…, $2.99). Preview: https://sendmypaper.com/o/ord_…/preview. To pay: call pay_order
-with a Stripe shared payment token for 299 cents USD, or have the user pay at https://sendmypaper.com/o/ord_…/pay.
+Order created (ord_…, $1.99). Preview: https://sendmypaper.com/o/ord_…/preview. To pay: call pay_order
+with a Stripe shared payment token for 199 cents USD, or have the user pay at https://sendmypaper.com/o/ord_…/pay.
 ```
 
 With `recipients`, the result also carries `batch` (the group: `count`, `url`, one `checkout_url` and the total `price`) and `orders` (one per recipient). The top-level fields describe the first recipient's order.
