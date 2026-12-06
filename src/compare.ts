@@ -105,7 +105,7 @@ export const COMPARES: Compare[] = [
     card: { date: "2026-10-11", label: "Sendpaper vs. Mailform", blurb: "When Mailform's wider range fits better, and when an agent-first service does." },
     answer: [
       "Mailing long documents, overnight by FedEx, abroad, or in bulk from your office? **Use Mailform.**",
-      `Want your AI agent to write and send a letter, a certified letter or a few postcards, with a person checking it before it prints? **Use ${BRAND}.**`,
+      `Want your AI agent to write and send a letter, a certified letter or a few postcards, for less and with a person checking it before it prints? **Use ${BRAND}.**`,
     ],
     table: [
       ["Built for", "Offices mailing documents: invoices, legal and medical paperwork, bulk mailings", "Quick, agentic mail: your AI agent drafts it, you approve it, it's sent"],
@@ -128,6 +128,7 @@ export const COMPARES: Compare[] = [
     usFits: [
       `${BRAND} is the better choice when **an AI agent is doing the work.** Claude, Codex, Muse or any MCP client connects to our server with no key, drafts the letter or postcard with you, and you approve the payment. **No account, no API key and no prepaid credits,** even through the API or for up to 25 recipients at once. Here's [how to connect Claude](https://docs.sendmypaper.com/agents/claude).`,
       `It also fits mail where the wording matters: a [certified letter](/send?product=letter_certified) to a landlord or a creditor, a note an agent wrote for you, or a [PDF you already have](/send/letter?source=pdf). **A real person looks at every piece before it prints,** and you get larger postcards, up to 6×11. Not sure you need certified? Read [what certified mail proves](/what-is-certified-mail).`,
+      `**It also costs less for every piece we both mail.** A letter is ${usd(PRODUCTS.letter.cents)} here and $2.99 at Mailform, a certified letter ${usd(PRODUCTS.letter_certified.cents)} against $11.98, a certified letter with a return receipt ${usd(PRODUCTS.letter_certified_rr.cents)} against $14.23, and a 4×6 postcard ${usd(PRODUCTS.postcard_4x6.cents)} against $1.75 ([Mailform's prices](https://help.mailform.io/en/articles/528768), checked December 6, 2026).`,
     ],
     faqs: [
       [`Is ${BRAND} built on Mailform?`, `No. ${BRAND}'s printing and mailing partner is PostGrid. We don't use Mailform.`],
@@ -193,12 +194,12 @@ export const COMPARES: Compare[] = [
     ],
     faqs: [
       [`Is ${BRAND} built on LetterStream?`, `No. ${BRAND}'s printing and mailing partner is PostGrid. We don't use LetterStream.`],
-      ["Is LetterStream cheaper?", `For letters, certified letters without a return receipt and postcards, yes, even a single letter (see [LetterStream's pricing](https://www.letterstream.com/pricing/), checked December 6, 2026). A certified letter with a return receipt costs less with ${BRAND}. It needs a free account first; ${BRAND} adds a first-party agent connection, no account for anything, and a person reviewing every piece.`],
+      ["Is LetterStream cheaper?", `For letters, certified letters without a return receipt and postcards, yes, even a single letter (see [LetterStream's pricing](https://www.letterstream.com/pricing/), checked December 6, 2026). A certified letter with a return receipt costs less with ${BRAND}: ${usd(PRODUCTS.letter_certified_rr.cents)}, against LetterStream's $8.63 certified letter plus $2.91 for its electronic return receipt. It needs a free account first; ${BRAND} adds a first-party agent connection, no account for anything, and a person reviewing every piece.`],
       ["Can an AI agent send mail through LetterStream?", "Not through an official MCP server: we found none on LetterStream's site or in the official MCP Registry as of November 9, 2026. An [unofficial, open-source MCP server](https://github.com/ajplotkin/letterstream-mcp) exists. It isn't made or endorsed by LetterStream, and it needs your own LetterStream account and API credentials, which LetterStream grants after reviewing a request. Its web portal does offer AI help with drafting a letter."],
       ["Do I need an account for LetterStream?", "Yes. You create a free account with no monthly fee and log in to send. API access is requested by email after you sign up and turned on once LetterStream approves it, and a prepaid balance becomes available once your first mailing has gone out."],
     ],
     sources: [
-      ["LetterStream: pricing", "https://www.letterstream.com/pricing/"],
+      ["LetterStream: pricing (checked December 6, 2026)", "https://www.letterstream.com/pricing/"],
       ["LetterStream: homepage (industries, free account, FedEx 2Day for pre-approved businesses)", "https://www.letterstream.com/"],
       ["LetterStream: web portal (proofs, file types, typed and AI-drafted letters, scheduling, Expedite and Rush)", "https://www.letterstream.com/webportal/"],
       ["LetterStream: API (account first, access on request)", "https://www.letterstream.com/api/"],

@@ -5,15 +5,26 @@ import { esc, THEMES } from "./render.ts";
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 
+// The steps tracker (Ryan, 2026-12-06): form (1, 2), order preview (3) and our pay page (4) show the same four steps,
+// with the back link on the left. Shared with web.ts.
+export const STEPPER_CSS = `.toprow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.stepper { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: .88rem; color: var(--soft); }
+.stepper > span.on { color: var(--ink); font-weight: 600; }
+.stepper .n { font: 500 .74rem var(--f-mono); margin-right: 6px; }
+.stepper i { width: 20px; height: 1px; background: var(--rule); }
+.back-link { font-size: .9rem; color: var(--green); text-decoration: none; font-weight: 500; justify-self: start; }
+.back-link:hover { color: var(--ink); }
+@media (max-width: 640px) { .stepper > span:not(.on) .lbl { display: none; } .stepper i { width: 12px; } }`;
+export function stepNav(kind: "letter" | "postcard", current: 1 | 2 | 3 | 4) {
+  const names = [kind === "postcard" ? "Postcard" : "Letter", "Addresses", "Preview", "Pay"];
+  return `<nav class="stepper" aria-label="Steps">${names.map((n, i) => `${i ? '<i aria-hidden="true"></i>' : ""}<span id="st${i + 1}"${i + 1 === current ? ' class="on" aria-current="step"' : ""}><span class="n">${i + 1}</span><span class="lbl">${n}</span></span>`).join("")}</nav>`;
+}
+
 const CSS = `
 .send { max-width: 680px; margin-inline: auto; padding-top: 28px; display: grid; }
 .send h1 { font-size: clamp(1.75rem, 3.6vw, 2.2rem); letter-spacing: -0.025em; }
 .form { display: grid; gap: 24px; min-width: 0; }
-.toprow { display: flex; align-items: center; gap: 12px; }
-.stepper { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: .88rem; color: var(--soft); }
-.stepper > span.on { color: var(--ink); font-weight: 600; }
-.stepper .n { font: 500 .74rem var(--f-mono); margin-right: 6px; }
-.stepper i { width: 24px; height: 1px; background: var(--rule); }
+${STEPPER_CSS}
 h2.sub { font-size: 1rem; letter-spacing: -0.01em; margin: 0; }
 .list { display: grid; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
 .list label { display: flex; align-items: center; gap: 10px; padding: 13px 16px; min-height: 52px; box-sizing: border-box; cursor: pointer; background: var(--card); font-weight: 600; }
@@ -40,6 +51,9 @@ h2.sub { font-size: 1rem; letter-spacing: -0.01em; margin: 0; }
 .bar-in { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
 .bar .err { margin: 0 0 10px; }
 .bar .err:empty { display: none; }
+.bar .err ul { margin: 0; padding-left: 1.2em; }
+.bar .err li + li { margin-top: 2px; }
+.bar .err p { margin: 6px 0 0; }
 .bar-sum { display: grid; gap: 1px; margin-right: auto; min-width: 0; }
 .bar-sum small { font-size: .82rem; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar .btn { white-space: nowrap; flex-shrink: 0; }
@@ -51,8 +65,6 @@ h2.sub { font-size: 1rem; letter-spacing: -0.01em; margin: 0; }
 .step > .note { font-size: .84rem; color: var(--faint); line-height: 1.5; }
 .recip-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; padding-top: 14px; border-top: 1px solid var(--rule); }
 .recip-h b { font-size: .92rem; }
-.back-link { font-size: .9rem; color: var(--green); text-decoration: none; font-weight: 500; justify-self: start; }
-.back-link:hover { color: var(--ink); }
 .step-h { display: flex; align-items: baseline; gap: 10px; }
 .step-h span { font: 500 .74rem var(--f-mono); color: var(--green); }
 .step-h h2 { font-size: 1.1rem; letter-spacing: -0.01em; }
@@ -119,7 +131,7 @@ dialog.cropper::backdrop { background: rgba(10, 16, 14, .55); }
 .addr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .addr .w6 { grid-column: span 6; } .addr .w4 { grid-column: span 4; } .addr .w3 { grid-column: span 3; } .addr .w2 { grid-column: span 2; } .addr .w1 { grid-column: span 1; }
 .addr input, .addr select { padding: 10px 12px; }
-.addr input.bad { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
+.addr input.bad, #email.bad { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
 .addr.abroad .ct, .addr.abroad .st, .addr.abroad .zp { grid-column: span 2; }
 .consent { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: .88rem; color: var(--soft); }
 .consent input { width: auto; margin-top: 4px; accent-color: var(--green); }
@@ -167,7 +179,7 @@ const addressFields = (p: string, label: string) => `<fieldset class="addr" styl
   <label class="w4"><span class="sr">Street address</span><input id="${p}_line1" placeholder="Street address" required maxlength="64" ${p === "from" ? 'autocomplete="address-line1"' : ""}></label>
   <label class="w2"><span class="sr">Apt or suite</span><input id="${p}_line2" placeholder="Apt, suite (optional)" maxlength="64"></label>
   <label class="w3 ct"><span class="sr">City</span><input id="${p}_city" placeholder="City" required maxlength="40"></label>
-  <label class="w1 st"><span class="sr">State</span><input id="${p}_state" placeholder="ST" required maxlength="24" autocapitalize="characters"></label>
+  <label class="w1 st"><span class="sr">State</span><input id="${p}_state" placeholder="State" required maxlength="24" autocapitalize="characters"></label>
   <label class="w2 zp"><span class="sr">ZIP</span><input id="${p}_zip" placeholder="ZIP" required maxlength="10" inputmode="numeric"></label>
   ${p === "from" ? COUNTRY_SELECT : ""}
 </fieldset>`;
@@ -312,7 +324,7 @@ export function sendPage(initial: string, fixed: SendKind) {
     <div class="send" id="sendWrap">
       <form id="f" class="form" novalidate>
         <div class="toprow"><a class="back-link" id="backLink" href="/send">← Send something else</a><button type="button" class="back-link linkbtn" id="backToContent" hidden>← Back to your ${fixed === "postcard" ? "postcard" : "letter"}</button>
-          <nav class="stepper" aria-label="Steps"><span id="st1" class="on" aria-current="step"><span class="n">1</span>${fixed === "postcard" ? "Postcard" : "Letter"}</span><i aria-hidden="true"></i><span id="st2"><span class="n">2</span>Addresses</span></nav></div>
+          ${stepNav(fixed === "postcard" ? "postcard" : "letter", 1)}</div>
         <h1 id="h1">${info.h1}</h1>
         <input type="radio" name="kind" value="${fixed}" checked hidden>
         <input type="radio" name="product" value="letter" tabindex="-1" aria-hidden="true" class="sr"${isLetter(asked) ? " checked" : ""}>
@@ -369,7 +381,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         </div>
       </form>
 
-      <div class="bar" id="bar"><p id="err" class="err" role="alert"></p><div class="bar-in">
+      <div class="bar" id="bar"><div id="err" class="err" role="alert"></div><div class="bar-in">
         <span class="bar-sum" id="barSum"><small id="postageLine">Letter · First-Class</small><b id="total">${usd(PRODUCTS[start].cents)}</b></span>
         <button class="btn" id="next" type="button">Next: Addresses</button>
         <button class="btn" id="go" type="submit" form="f" hidden>Preview and pay</button>
@@ -439,6 +451,7 @@ export function sendPage(initial: string, fixed: SendKind) {
     // Address checks on the form, field by field, in plain words (2026-12-06, Ryan: too many restrictions, unclear errors).
     // Wrong fields get a red outline; the bar lists what to fix. Matches AddressSchema / SenderAddressSchema in orders.ts.
     const US_CODES = ${JSON.stringify(US_STATES)}, STATE_NAMES = ${JSON.stringify(STATE_NAMES)};
+    const OTHER_WORDS = { body: "Your letter", message: "Message on the back", front_headline: "Big text", caption: "Caption", front_image_url: "Front photo", front_images: "Collage photos", pdf_url: "Your PDF", size: "Postcard size", express: "Delivery" };
     const FIELD_WORDS = { name: "name", company: "company", line1: "street address", line2: "apt or suite", city: "city", state: "state", zip: "ZIP code", country: "country" };
     const isAbroad = (p) => p === "from" && $("from_country") && $("from_country").value !== "US";
     function normState(v) {
@@ -467,6 +480,18 @@ export function sendPage(initial: string, fixed: SendKind) {
       if (sendAnyway && e.target.id && /^(to[0-9]*|from)_/.test(e.target.id)) { sendAnyway = false; const g = $("go"); if (g) g.textContent = "Preview and pay"; }
     });
     document.addEventListener("input", (e) => { if (e.target.classList && e.target.classList.contains("bad")) { e.target.classList.remove("bad"); e.target.removeAttribute("aria-invalid"); } });
+    // Errors (Ryan, 2026-12-06): one problem reads as a sentence, several as a bulleted list, and the tail sentence follows the list.
+    function showErr(lines, tail) {
+      const box = $("err"), list = Array.isArray(lines) ? lines.filter(Boolean) : lines ? [lines] : [];
+      box.textContent = "";
+      if (list.length === 1 && !tail) { box.textContent = list[0]; return; }
+      if (list.length) {
+        const ul = document.createElement("ul");
+        list.forEach((l) => { const li = document.createElement("li"); li.textContent = l; ul.appendChild(li); });
+        box.appendChild(ul);
+      }
+      if (tail) { const pp = document.createElement("p"); pp.textContent = tail; box.appendChild(pp); }
+    }
     function markBad(id) { const el = $(id); if (el) { el.classList.add("bad"); el.setAttribute("aria-invalid", "true"); } return el; }
     function whoLabel(p, count) {
       if (p === "from") return "Your return address";
@@ -509,11 +534,13 @@ export function sendPage(initial: string, fixed: SendKind) {
         const ps = prefixes(), problems = [];
         ps.forEach((p) => problems.push(...addressProblems(p, ps.length)));
         if ($("from_name")) problems.push(...addressProblems("from", ps.length));
+        const em = $("email") ? $("email").value.trim() : null;
+        if (em && !/^[^@ ]+@[^@ ]+[.][^@ .]{2,}$/.test(em)) problems.push(["email", "Your email looks incomplete. Use the full address, like name@example.com"]);
         if (!problems.length) return "";
         problems.forEach(([id]) => markBad(id));
         const first = $(problems[0][0]); if (first) first.focus({ preventScroll: false });
         const lines = problems.map(([, m]) => m);
-        return lines.length > 3 ? lines.slice(0, 3).join(" · ") + " · and " + (lines.length - 3) + " more (outlined in red)" : lines.join(" · ");
+        return lines.length > 4 ? lines.slice(0, 3).concat("And " + (lines.length - 3) + " more, outlined in red") : lines;
       }
       return "";
     }
@@ -535,7 +562,7 @@ export function sendPage(initial: string, fixed: SendKind) {
       const abroad = $("from_country").value !== "US", st = $("from_state"), zp = $("from_zip");
       st.closest(".addr").classList.toggle("abroad", abroad);
       st.required = zp.required = !abroad;
-      st.maxLength = abroad ? 40 : 24; st.placeholder = abroad ? "Region (optional)" : "ST";
+      st.maxLength = abroad ? 40 : 24; st.placeholder = abroad ? "Region (optional)" : "State";
       st.previousElementSibling.textContent = abroad ? "Region" : "State";
       zp.inputMode = abroad ? "text" : "numeric"; zp.maxLength = abroad ? 12 : 10; zp.placeholder = abroad ? "Postcode" : "ZIP";
       zp.previousElementSibling.textContent = abroad ? "Postcode" : "ZIP";
@@ -813,9 +840,9 @@ export function sendPage(initial: string, fixed: SendKind) {
       // Enter in a field on screen 1 means Next; content that went missing (a photo after a reload) sends you back to it.
       if (screen === 1) { toAddresses(); return; }
       const missing = stepProblem(2);
-      if (missing) { showScreen(1, false); history.replaceState(null, "", location.pathname + location.search); $("err").textContent = missing; return; }
+      if (missing) { showScreen(1, false); history.replaceState(null, "", location.pathname + location.search); showErr(missing); return; }
       const problem = stepProblem(2) || stepProblem(3);
-      if (problem) { $("err").textContent = problem; if (matchMedia("(max-width: 920px)").matches) $("err").scrollIntoView({ block: "center" }); return; }
+      if (problem) { showErr(problem); if (matchMedia("(max-width: 920px)").matches) $("err").scrollIntoView({ block: "center" }); return; }
       const go = $("go"); go.disabled = true; go.textContent = "Working…";
       try {
         const product = val("product");
@@ -861,13 +888,13 @@ export function sendPage(initial: string, fixed: SendKind) {
         // USPS couldn't confirm an address: say exactly what looks wrong and let them send it as typed (Ryan, 2026-12-06).
         const fl = (j.error && j.error.fields) || [];
         if (!r.ok && fl.length && fl.every((f) => f.check === "usps")) {
-          $("err").textContent = fl.map(errLine).join(" · ") + " Fix it, or send it anyway if you're sure the address is right.";
+          showErr(fl.map(errLine), "Fix it, or send it anyway if you're sure the address is right.");
           sendAnyway = true; go.disabled = false; go.textContent = "Send anyway"; return;
         }
-        if (!r.ok) throw new Error(fl.length ? fl.map(errLine).join(" · ") : j.error.message);
+        if (!r.ok) { const e = new Error(j.error.message); if (fl.length) e.lines = fl.map(errLine); throw e; }
         saveDraft();
         location.href = j.batch ? "/b/" + j.batch.id : "/o/" + j.id;
-      } catch (err) { $("err").textContent = err.message; go.disabled = false; go.textContent = sendAnyway ? "Send anyway" : "Preview and pay"; }
+      } catch (err) { showErr(err.lines || err.message); go.disabled = false; go.textContent = sendAnyway ? "Send anyway" : "Preview and pay"; }
     });
     // Several recipients (one design to many people): each extra address block copies the first one's fields with a
     // new id prefix (to2_, to3_…); addr(prefix) reads any of them.
@@ -916,6 +943,19 @@ export function sendPage(initial: string, fixed: SendKind) {
         markBad(pre + "_line1");
         const m = f.message;
         return whoLabel(pre, ps.length) + ": " + (/^[A-Z]{2}/.test(m) ? m : m.charAt(0).toLowerCase() + m.slice(1));
+      }
+      // Never show an API field name like customer_email or content.front_headline (Ryan, 2026-12-06).
+      const other = parts.map((x) => OTHER_WORDS[x]).find(Boolean);
+      if (parts.includes("customer_email")) { markBad("email"); return "Your email looks incomplete. Use the full address, like name@example.com"; }
+      if (other) {
+        const m0 = f.message.replace(/ [(]Address check: [^)]*[)]$/, "");
+        return other + ": " + (/^Too small/.test(m0) ? "this is missing" : /^Too big/.test(m0) ? "this is too long" : /^Invalid/.test(m0) ? "check this" : m0.charAt(0).toLowerCase() + m0.slice(1));
+      }
+      if (parts.length && !/^(to|from|recipients)$/.test(parts[0])) {
+        const m1 = f.message.replace(/ [(]Address check: [^)]*[)]$/, "");
+        const nm = parts.filter((x) => !/^[0-9]+$/.test(x) && x !== "content").pop() || "";
+        const label = nm ? nm.split("_").join(" ") : "";
+        return (label ? label.charAt(0).toUpperCase() + label.slice(1) + ": " : "") + (/^(Too small|Too big|Invalid)/.test(m1) ? "check this" : m1.charAt(0).toLowerCase() + m1.slice(1));
       }
       const where = recipField(f.field || "").replace(/^to(\\.|$)/, "Send to: ").replace(/^from(\\.|$)/, "From: ").replace(/^content\\./, "").trim();
       const msg = f.message.replace(/ \\(Address check: [^)]*\\)$/, "");
@@ -1061,7 +1101,7 @@ export function sendPage(initial: string, fixed: SendKind) {
     }
     function toAddresses() {
       const p = stepProblem(2);
-      if (p) { $("err").textContent = p; if (matchMedia("(max-width: 920px)").matches) $("err").scrollIntoView({ block: "center" }); return; }
+      if (p) { showErr(p); if (matchMedia("(max-width: 920px)").matches) $("err").scrollIntoView({ block: "center" }); return; }
       showScreen(2, true);
     }
     function toContent() {

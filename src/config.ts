@@ -90,8 +90,9 @@ export const firstOrderDiscount = (listCents: number) => Math.round((listCents *
 
 // Express delivery (Ryan, 2026-10-05): PostGrid mailingClass "express" = USPS Priority Mail, 2–3 days, tracked.
 // Postcards and letters; NOT with Certified Mail (PostGrid rejects express + extraService). Priced at cost (Ryan,
-// 2026-12-06): PostGrid Starter lists express at $19.00; +$19.59 covers that plus Stripe's 2.9% on it.
-export const EXPRESS_CENTS = 1959;
+// 2026-12-06): PostGrid Starter lists express at $19.00 (+$19.59 would be break-even with Stripe); rounded up to
+// +$21.99 (Ryan, 2026-12-06).
+export const EXPRESS_CENTS = 2199;
 
 // Letters can carry one photo (Ryan, 2026-10-04); a letter with a photo prints in color for this surcharge.
 export const COLOR_LETTER_CENTS = 100;

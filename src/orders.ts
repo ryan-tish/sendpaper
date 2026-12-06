@@ -155,7 +155,7 @@ export const LetterContentSchema = z
 const common = {
   to: AddressSchema.describe("Recipient's US mailing address"),
   from: SenderAddressSchema.describe("Return address; printed on the mail piece. May be outside the US (set country)"),
-  customer_email: z.string().trim().email().optional().describe("Where to send the receipt and status updates"),
+  customer_email: z.string().trim().email("Enter your full email address, like name@example.com").optional().describe("Where to send the receipt and status updates"),
   idempotency_key: z
     .string()
     .trim()

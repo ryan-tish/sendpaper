@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { BASE_URL, BRAND, FIRST_ORDER_DISCOUNT_PCT, OFFER_ACTIVE, OFFER_LINE, COLOR_LETTER_CENTS, DOCS_URL, EXPRESS_CENTS, LIMITS, PRODUCTS, SUPPORT_EMAIL, env, EXTRA_SERVICE, isLetter, postcardSpec, POSTCARD_SIZES } from "./config.ts";
 import { pool } from "./db.ts";
 import { landing } from "./landing.ts";
-import { SEND_KINDS, type SendKind, kindFromQuery, sendChooser, sendPage } from "./send.ts";
+import { SEND_KINDS, type SendKind, kindFromQuery, sendChooser, sendPage, STEPPER_CSS, stepNav } from "./send.ts";
 import { useCasesPage } from "./usecases.ts";
 import { GUIDES, guidePage, guidesIndexPage, RETIRED_PATHS } from "./guides.ts";
 import { ARTICLES, articleList, articlePage } from "./articles.ts";
@@ -136,14 +136,16 @@ function editHref(o: OrderRow) {
 // Same tab as the form: Back returns to it (restored from memory or from the saved draft); otherwise the draft, if this
 // tab has one, beats the link. Once an order is paid, this tab's drafts are cleared so the next order starts empty.
 const EDIT_JS = `<script>(function () {
-  var a = document.getElementById("editOrder");
-  if (!a) { try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf("sp_draft:") === 0) sessionStorage.removeItem(k); }); } catch (e) {} return; }
-  a.addEventListener("click", function (e) {
+  var links = document.querySelectorAll("a.editOrder");
+  if (!links.length) { try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf("sp_draft:") === 0) sessionStorage.removeItem(k); }); } catch (e) {} return; }
+  links.forEach(function (a) { a.addEventListener("click", function (e) {
     var path = new URL(a.href).pathname;
     try { var r = new URL(document.referrer); if (r.origin === location.origin && r.pathname === path && history.length > 1) { e.preventDefault(); history.back(); return; } } catch (x) {}
     try { if (sessionStorage.getItem("sp_draft:" + path)) { e.preventDefault(); location.href = path; } } catch (x) {}
-  });
+  }); });
 })();</script>`;
+const kindOf = (o: OrderRow): "letter" | "postcard" => (isLetter(o.product) ? "letter" : "postcard");
+const formPath = (o: OrderRow) => `/send/${isLetter(o.product) ? (EXTRA_SERVICE[o.product] ? "certified" : "letter") : "postcard"}`;
 
 web.get("/o/:id", async (req, res) => {
   const id = String(req.params.id);
@@ -159,8 +161,8 @@ web.get("/o/:id", async (req, res) => {
   res.send(
     page(
       `Order ${o.id} — ${BRAND}`,
-      `<style>.receipt { display: grid; gap: 10px; max-width: 420px; padding: 22px 24px; } .receipt .rl { display: flex; justify-content: space-between; gap: 16px; font-size: .95rem; } .receipt .rl span:last-child { font-variant-numeric: tabular-nums; } .receipt .off { color: var(--green); } .receipt .rt { border-top: 1px solid var(--rule); padding-top: 10px; font-weight: 600; font-size: 1.05rem; }</style>
-      <section><span class="eyebrow">Order ${esc(o.id)}</span>
+      `<style>${STEPPER_CSS}</style><style>.receipt { display: grid; gap: 10px; max-width: 420px; padding: 22px 24px; } .receipt .rl { display: flex; justify-content: space-between; gap: 16px; font-size: .95rem; } .receipt .rl span:last-child { font-variant-numeric: tabular-nums; } .receipt .off { color: var(--green); } .receipt .rt { border-top: 1px solid var(--rule); padding-top: 10px; font-weight: 600; font-size: 1.05rem; }</style>
+      <section>${o.status === "awaiting_payment" ? `<div class="toprow">${o.batch_id ? "" : `<a class="back-link editOrder" href="${esc(editHref(o))}">← Back to edit</a>`}${stepNav(kindOf(o), 3)}</div>` : ""}<span class="eyebrow">Order ${esc(o.id)}</span>
         <h1>${esc(p.product_name)} to ${esc(o.to_address.name)}</h1>
         ${paid ? `<div><span class="pill ok">${esc(o.status.replace("_", " "))}</span></div>
         <p>${esc(p.status_detail)}</p>` : ""}
@@ -195,7 +197,7 @@ web.get("/o/:id", async (req, res) => {
         </div>
         <h2>Print preview</h2>
         <iframe src="/o/${esc(o.id)}/preview" title="Print preview" style="width:100%;height:${isLetter(o.product) ? 1150 : postcardSpec(o.product).h >= 6 ? 1250 : 900}px;border:1px solid var(--rule);border-radius:10px;background:#e9e7e2"></iframe>
-        <p class="soft">Something wrong? ${o.status === "awaiting_payment" ? (o.batch_id ? `<a href="/send">Start a new order</a>. Unpaid orders are never mailed.` : `<a id="editOrder" href="${esc(editHref(o))}">Go back and edit</a>. Unpaid orders are never mailed.`) : `Email ${esc(SUPPORT_EMAIL)} with your order id before it's printed.`}</p>
+        <p class="soft">Something wrong? ${o.status === "awaiting_payment" ? (o.batch_id ? `<a href="/send">Start a new order</a>. Unpaid orders are never mailed.` : `<a class="editOrder" href="${esc(editHref(o))}">Go back and edit</a>. Unpaid orders are never mailed.`) : `Email ${esc(SUPPORT_EMAIL)} with your order id before it's printed.`}</p>
         ${o.batch_id && o.status === "awaiting_payment" ? "" : EDIT_JS}${adFrame}
       </section>`,
       { noindex: true },
@@ -214,13 +216,14 @@ web.get("/o/:id/pay", async (req, res) => {
     const p = publicOrder(o);
     return res.send(
       payPage({
+        kind: kindOf(o),
         title: `Pay for order ${o.id} — ${BRAND}`,
         eyebrow: `Order ${o.id}`,
         heading: `${p.product_name} to ${o.to_address.name}`,
         lines: priceLines(o).map((l) => ({ label: l.label, cents: l.cents, off: l.kind === "discount" })),
         total: o.price_cents,
         back: `/o/${o.id}`,
-        backLabel: "Back to your order",
+        backLabel: "Back to preview",
       }),
     );
   }
@@ -264,23 +267,23 @@ const money = (c: number) => `${c < 0 ? "−" : ""}$${(Math.abs(c) / 100).toFixe
 const STRIPE_JS = "https://js.stripe.com/dahlia/stripe.js";
 const PAY_CSS = `.pay { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .pay .receipt { max-width: none; }
-.pay .back { font-size: .92rem; text-decoration: none; }
+.pay-top { max-width: 824px; width: 100%; margin-inline: auto; }
 .pay .note { font-size: .85rem; }
 .co { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; min-height: 560px; overflow: hidden; padding-block: 8px; }
 .co .wait { display: grid; place-items: center; min-height: 540px; color: var(--soft); font-size: .95rem; }
 #payMsg { gap: 10px; }
-@media (min-width: 960px) { .pay { grid-template-columns: 320px minmax(0, 1fr); } .pay aside { position: sticky; top: 96px; display: grid; gap: 14px; } }
+@media (min-width: 960px) { .pay { grid-template-columns: 320px minmax(0, 480px); justify-content: center; } .pay aside { position: sticky; top: 96px; display: grid; gap: 14px; } }
 @media (max-width: 959px) { .pay aside { display: grid; gap: 14px; } }
 @media (max-width: 720px) { .co { margin-inline: -24px; border-inline: 0; border-radius: 0; } }`;
 
-function payPage(o: { title: string; eyebrow: string; heading: string; lines: { label: string; cents: number; off?: boolean }[]; total: number; back: string; backLabel: string }) {
+function payPage(o: { kind: "letter" | "postcard"; title: string; eyebrow: string; heading: string; lines: { label: string; cents: number; off?: boolean }[]; total: number; back: string; backLabel: string }) {
   const session = `${o.back}/pay/session`;
   const hosted = `${o.back}/pay?hosted=1`;
   return page(
     o.title,
-    `<style>${RECEIPT_CSS} ${PAY_CSS}</style>
+    `<style>${RECEIPT_CSS} ${PAY_CSS} ${STEPPER_CSS}</style>
     <section style="padding-top:40px;gap:20px">
-      <div><a class="back" href="${esc(o.back)}">← ${esc(o.backLabel)}</a></div>
+      <div class="toprow pay-top"><a class="back-link" href="${esc(o.back)}">← ${esc(o.backLabel)}</a>${stepNav(o.kind, 4)}</div>
       <div class="pay">
         <aside>
           <div class="card receipt"><span class="eyebrow">${esc(o.eyebrow)}</span>
@@ -350,7 +353,7 @@ function batchPage(id: string, orders: OrderRow[], adFrame = "") {
   return page(
     `${n} × ${name} — ${BRAND}`,
     `<style>${RECEIPT_CSS} .who { display: grid; gap: 0; max-width: 760px; } .who a { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; } .who a:hover b { color: var(--green); } .who small { color: var(--soft); } .who .st { font: 500 .78rem var(--f-mono); color: var(--faint); white-space: nowrap; }</style>
-    <section><span class="eyebrow">Group ${esc(id)}</span>
+    <section>${unpaid.length ? `<style>${STEPPER_CSS}</style><div class="toprow"><a class="back-link editOrder" href="${formPath(first)}">← Back to edit</a>${stepNav(kindOf(first), 3)}</div>` : ""}<span class="eyebrow">Group ${esc(id)}</span>
       <h1>${n} × ${esc(name)}</h1>
       <p class="soft">One design, mailed separately to each person below${first.express ? " by express" : ""}. Every piece gets its own order page and tracking.</p>
       <div class="card receipt"><span class="eyebrow">${unpaid.length ? "Order summary" : "Receipt"}</span>
@@ -359,7 +362,7 @@ function batchPage(id: string, orders: OrderRow[], adFrame = "") {
         ${unpaid.length ? `<a class="btn" href="/b/${esc(id)}/pay" style="justify-content:center">Pay ${money(due)} for ${unpaid.length === n ? `all ${n}` : `${unpaid.length} of ${n}`}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe.</span>` : ""}
       </div>
       <h2 style="margin-top:28px">Recipients</h2>
-      ${unpaid.length ? "" : EDIT_JS}
+      ${EDIT_JS}
       <div class="who">${orders.map((o) => `<a href="/o/${esc(o.id)}"><span><b>${esc(o.to_address.name)}</b><br><small>${esc([o.to_address.city, o.to_address.state].filter(Boolean).join(", "))}</small></span><span class="st">${STATUS_WORD[o.status] ?? esc(o.status)} · see preview →</span></a>`).join("")}</div>${adFrame}
     </section>`,
     { noindex: true },
@@ -385,13 +388,14 @@ web.get("/b/:id/pay", async (req, res) => {
     const name = PRODUCTS[unpaid[0].product].name;
     return res.send(
       payPage({
+        kind: kindOf(unpaid[0]),
         title: `Pay for group ${id} — ${BRAND}`,
         eyebrow: `Group ${id}`,
         heading: `${unpaid.length === orders.length ? orders.length : `${unpaid.length} of ${orders.length}`} × ${name}`,
         lines: groupLines(unpaid).map((l) => ({ label: `${l.label}${l.qty > 1 ? ` × ${l.qty}` : ""}`, cents: l.cents * l.qty, off: l.kind === "discount" })),
         total: unpaid.reduce((t, o) => t + o.price_cents, 0),
         back: `/b/${id}`,
-        backLabel: "Back to your group",
+        backLabel: "Back to preview",
       }),
     );
   }
