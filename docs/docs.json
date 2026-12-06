@@ -21,6 +21,10 @@
         "href": "https://sendmypaper.com/#pricing"
       },
       {
+        "label": "Guides",
+        "href": "https://sendmypaper.com/guides"
+      },
+      {
         "label": "Send from the web",
         "href": "https://sendmypaper.com/send"
       }
@@ -127,6 +131,35 @@
           {
             "label": "Pricing",
             "href": "https://sendmypaper.com/#pricing"
+          }
+        ]
+      },
+      {
+        "header": "Guides",
+        "items": [
+          {
+            "label": "What is certified mail?",
+            "href": "https://sendmypaper.com/what-is-certified-mail"
+          },
+          {
+            "label": "How to send certified mail",
+            "href": "https://sendmypaper.com/how-to-send-certified-mail"
+          },
+          {
+            "label": "Certified mail labels",
+            "href": "https://sendmypaper.com/certified-mail-labels"
+          },
+          {
+            "label": "Cancel a membership by mail",
+            "href": "https://sendmypaper.com/cancellation-letter-by-mail"
+          },
+          {
+            "label": "Can AI send mail?",
+            "href": "https://sendmypaper.com/can-ai-send-mail"
+          },
+          {
+            "label": "All guides",
+            "href": "https://sendmypaper.com/guides"
           }
         ]
       },
