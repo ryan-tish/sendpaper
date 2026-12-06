@@ -36,15 +36,21 @@ export function sessionModeParams(ref: CheckoutRef, embedded: boolean) {
 
 // Stripe's branding for the page. The embedded form follows the visitor's light/dark choice on our site; the hosted
 // page is always light. Dark values are layout.ts's dark tokens (--card, --green).
-export function brandingFor(theme: CheckoutTheme = "light") {
+// Embedded: no logo or icon. Stripe refuses `logo` with ui_mode embedded_page (seen live 2026-12-06), and our own
+// page already carries the brand around the form.
+export function brandingFor(theme: CheckoutTheme = "light", embedded = false) {
   return {
     display_name: BRAND,
     background_color: theme === "dark" ? "#121a16" : "#ffffff",
     button_color: theme === "dark" ? "#4fd1a1" : "#0f7a52",
     border_style: "rounded",
     font_family: "inter",
-    icon: { type: "url", url: "https://docs.sendmypaper.com/logo/stripe-icon.png" },
-    logo: { type: "url", url: "https://docs.sendmypaper.com/logo/wordmark.png" },
+    ...(embedded
+      ? {}
+      : {
+          icon: { type: "url", url: "https://docs.sendmypaper.com/logo/stripe-icon.png" },
+          logo: { type: "url", url: "https://docs.sendmypaper.com/logo/wordmark.png" },
+        }),
   };
 }
 
@@ -72,7 +78,7 @@ async function createSession(input: OrderRow[], ref: CheckoutRef, embedded: bool
   const catalogId = `sendpaper_${o.product}`;
   const certified = EXTRA_SERVICE[o.product];
   // Brand the page (Stripe allows this per session; receipts use the Dashboard's account branding instead).
-  const branding = brandingFor(embedded ? theme : "light");
+  const branding = brandingFor(embedded ? theme : "light", embedded);
   const each = many ? "every piece" : "every piece";
   const note = certified
     ? `A person reviews ${each} before it's printed. ${many ? "They go" : "It goes"} out by USPS Certified Mail${certified === "certified_return_receipt" ? " with a return receipt" : ""}, and tracking numbers appear on your order page.`

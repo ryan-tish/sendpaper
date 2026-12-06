@@ -21,3 +21,11 @@ test("branding follows the theme for embedded checkout", () => {
   assert.equal(brandingFor("dark").background_color, "#121a16");
   assert.equal(brandingFor("dark").display_name, brandingFor("light").display_name);
 });
+
+test("embedded branding has no logo or icon (Stripe refuses logo in embedded_page); hosted keeps both", () => {
+  const e = brandingFor("dark", true) as Record<string, unknown>;
+  assert.equal("logo" in e, false);
+  assert.equal("icon" in e, false);
+  const h = brandingFor("light") as Record<string, unknown>;
+  assert.ok("logo" in h && "icon" in h);
+});
