@@ -14,7 +14,9 @@ export const STEPPER_CSS = `.toprow { display: flex; align-items: center; gap: 1
 .stepper i { width: 20px; height: 1px; background: var(--rule); }
 .back-link { font-size: .9rem; color: var(--green); text-decoration: none; font-weight: 500; justify-self: start; }
 .back-link:hover { color: var(--ink); }
-@media (max-width: 640px) { .stepper > span:not(.on) .lbl { display: none; } .stepper i { width: 12px; } }`;
+@media (max-width: 640px) { .stepper > span:not(.on) .lbl { display: none; } .stepper i { width: 12px; } }
+section.flow { max-width: 680px; width: 100%; margin-inline: auto; padding-block: 28px 0; gap: 24px; }
+section.flow h1 { font-size: clamp(1.75rem, 3.6vw, 2.2rem); letter-spacing: -0.025em; }`;
 export function stepNav(kind: "letter" | "postcard", current: 1 | 2 | 3 | 4) {
   const names = [kind === "postcard" ? "Postcard" : "Letter", "Addresses", "Preview", "Pay"];
   return `<nav class="stepper" aria-label="Steps">${names.map((n, i) => `${i ? '<i aria-hidden="true"></i>' : ""}<span id="st${i + 1}"${i + 1 === current ? ' class="on" aria-current="step"' : ""}><span class="n">${i + 1}</span><span class="lbl">${n}</span></span>`).join("")}</nav>`;

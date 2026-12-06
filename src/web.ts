@@ -162,14 +162,14 @@ web.get("/o/:id", async (req, res) => {
     page(
       `Order ${o.id} — ${BRAND}`,
       `<style>${STEPPER_CSS}</style><style>.receipt { display: grid; gap: 10px; max-width: 420px; padding: 22px 24px; } .receipt .rl { display: flex; justify-content: space-between; gap: 16px; font-size: .95rem; } .receipt .rl span:last-child { font-variant-numeric: tabular-nums; } .receipt .off { color: var(--green); } .receipt .rt { border-top: 1px solid var(--rule); padding-top: 10px; font-weight: 600; font-size: 1.05rem; }</style>
-      <section>${o.status === "awaiting_payment" ? `<div class="toprow">${o.batch_id ? "" : `<a class="back-link editOrder" href="${esc(editHref(o))}">← Back to edit</a>`}${stepNav(kindOf(o), 3)}</div>` : ""}<span class="eyebrow">Order ${esc(o.id)}</span>
+      <section${paid ? "" : ' class="flow"'}>${o.status === "awaiting_payment" ? `<div class="toprow">${o.batch_id ? "" : `<a class="back-link editOrder" href="${esc(editHref(o))}">← Back to edit</a>`}${stepNav(kindOf(o), 3)}</div>` : `<span class="eyebrow">Order ${esc(o.id)}</span>`}
         <h1>${esc(p.product_name)} to ${esc(o.to_address.name)}</h1>
         ${paid ? `<div><span class="pill ok">${esc(o.status.replace("_", " "))}</span></div>
         <p>${esc(p.status_detail)}</p>` : ""}
         ${o.free_offer ? `<p><span class="pill ok">Free</span> Your first postcard is on us.</p>` : ""}
         ${o.express ? `<p><span class="pill ok">Express · USPS Priority Mail</span> Usually delivered 2–3 days after mailing, with tracking.</p>` : ""}
         ${EXTRA_SERVICE[o.product] ? `<p><span class="pill ok">USPS Certified Mail${EXTRA_SERVICE[o.product] === "certified_return_receipt" ? " · return receipt" : ""}</span> ${o.tracking_number ? `Tracking: <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${esc(o.tracking_number)}" target="_blank" rel="noopener">${esc(o.tracking_number)}</a>` : "You'll get a USPS tracking number here once it's accepted for mailing."}${EXTRA_SERVICE[o.product] === "certified_return_receipt" && o.tracking_number ? ` <span class="soft">Return receipt: once the letter is delivered, open USPS Tracking with this number, choose Return Receipt (Electronic) and enter your email; USPS emails you the signed receipt as a PDF. Can't get it? Email us with your order number.</span>` : ""}</p>` : ""}
-        <div class="card receipt"><span class="eyebrow">${paid ? "Receipt" : "Order summary"}</span>
+        <div class="card receipt"><span class="eyebrow">${paid ? "Receipt" : `Order summary · ${esc(o.id)}`}</span>
           ${priceLines(o).map((l) => `<div class="rl${l.kind === "discount" ? " off" : ""}"><span>${esc(l.label)}</span><span>${l.cents < 0 ? "−" : ""}$${(Math.abs(l.cents) / 100).toFixed(2)}</span></div>`).join("")}
           <div class="rl rt"><span>Total${paid ? " paid" : ""}</span><span>${esc(p.price.display)}</span></div>
           ${o.status === "awaiting_payment" && o.batch_id
@@ -196,7 +196,7 @@ web.get("/o/:id", async (req, res) => {
           <div class="card"><span class="eyebrow">From</span><div>${addressBlock(o.from_address)}</div></div>
         </div>
         <h2>Print preview</h2>
-        <iframe src="/o/${esc(o.id)}/preview" title="Print preview" style="width:100%;height:${isLetter(o.product) ? 1150 : postcardSpec(o.product).h >= 6 ? 1250 : 900}px;border:1px solid var(--rule);border-radius:10px;background:#e9e7e2"></iframe>
+        <iframe src="/o/${esc(o.id)}/preview${paid ? "" : "?fit=1"}" title="Print preview" style="width:100%;height:${Math.round((isLetter(o.product) ? 1150 : postcardSpec(o.product).h >= 6 ? 1250 : 900) * (paid ? 1 : Math.min(1, 680 / ((isLetter(o.product) ? 8.5 : postcardSpec(o.product).w + 0.25) * 96 + 40))))}px;border:1px solid var(--rule);border-radius:10px;background:#e9e7e2"></iframe>
         <p class="soft">Something wrong? ${o.status === "awaiting_payment" ? (o.batch_id ? `<a href="/send">Start a new order</a>. Unpaid orders are never mailed.` : `<a class="editOrder" href="${esc(editHref(o))}">Go back and edit</a>. Unpaid orders are never mailed.`) : `Email ${esc(SUPPORT_EMAIL)} with your order id before it's printed.`}</p>
         ${o.batch_id && o.status === "awaiting_payment" ? "" : EDIT_JS}${adFrame}
       </section>`,
@@ -353,7 +353,7 @@ function batchPage(id: string, orders: OrderRow[], adFrame = "") {
   return page(
     `${n} × ${name} — ${BRAND}`,
     `<style>${RECEIPT_CSS} .who { display: grid; gap: 0; max-width: 760px; } .who a { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; } .who a:hover b { color: var(--green); } .who small { color: var(--soft); } .who .st { font: 500 .78rem var(--f-mono); color: var(--faint); white-space: nowrap; }</style>
-    <section>${unpaid.length ? `<style>${STEPPER_CSS}</style><div class="toprow"><a class="back-link editOrder" href="${formPath(first)}">← Back to edit</a>${stepNav(kindOf(first), 3)}</div>` : ""}<span class="eyebrow">Group ${esc(id)}</span>
+    <section${unpaid.length ? ' class="flow"' : ""}>${unpaid.length ? `<style>${STEPPER_CSS}</style><div class="toprow"><a class="back-link editOrder" href="${formPath(first)}">← Back to edit</a>${stepNav(kindOf(first), 3)}</div>` : ""}<span class="eyebrow">Group ${esc(id)}</span>
       <h1>${n} × ${esc(name)}</h1>
       <p class="soft">One design, mailed separately to each person below${first.express ? " by express" : ""}. Every piece gets its own order page and tracking.</p>
       <div class="card receipt"><span class="eyebrow">${unpaid.length ? "Order summary" : "Receipt"}</span>
@@ -459,7 +459,10 @@ web.get("/o/:id/preview.png", async (req, res) => {
 web.get("/o/:id/preview", async (req, res) => {
   const o = await getOrder(String(req.params.id));
   if (!o) return res.status(404).send("No such order");
-  res.send(printSheet(o));
+  const fit = req.query.fit
+    ? `<script>(function () { function f() { var d = document.documentElement; d.style.zoom = ""; var w = d.scrollWidth, v = window.innerWidth; if (w > v) d.style.zoom = String(v / w); } addEventListener("load", f); addEventListener("resize", f); f(); })();</script>`
+    : "";
+  res.send(fit ? printSheet(o).replace("</body>", `${fit}</body>`) : printSheet(o));
 });
 
 web.get("/files/:id", async (req, res) => {
