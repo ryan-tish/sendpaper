@@ -52,12 +52,15 @@ const source = (req: Request) => (req.get("x-client") === "web" ? "web" : "api")
 const visitorTracking = (req: Request) => ({
   analytics_id: req.get("x-analytics-id") || undefined,
   utm: /^[a-z0-9_.-]{1,40}\/[a-z0-9_.-]{0,40}$/i.test(req.get("x-utm") ?? "") ? req.get("x-utm")!.toLowerCase() : undefined,
+  // "Send anyway" after the USPS address warning on /send (X-Send-Anyway: 1). Skips only that check; the address
+  // still has to pass the schema, and a person still reviews the order before it prints.
+  send_anyway: req.get("x-send-anyway") === "1" || undefined,
 });
 const idem = (req: Request, body: { idempotency_key?: string }) => req.get("idempotency-key") ?? body.idempotency_key;
 
 // One design to many people: see createGroupOrders / publicBatch in orders.ts.
-async function createGroup(res: Response, recipients: Address[], make: (to: Address, key: string | undefined, batchId: string) => Promise<{ order: OrderRow; existing: boolean }>, key?: string) {
-  const g = await createGroupOrders(recipients, make, key);
+async function createGroup(res: Response, recipients: Address[], make: (to: Address, key: string | undefined, batchId: string) => Promise<{ order: OrderRow; existing: boolean }>, key?: string, sendAnyway = false) {
+  const g = await createGroupOrders(recipients, make, key, sendAnyway);
   res.status(g.existing ? 200 : 201).json(publicBatch(g.batchId, g.orders));
 }
 
@@ -91,7 +94,7 @@ api.post(
       const { size, content, ...rest } = CreatePostcardSchema.parse({ ...req.body, recipients: undefined, to: recipients[0] });
       return createGroup(res, recipients, (to, key, batch_id) => createOrder({
         ...rest, to, content, idempotency_key: key, batch_id, product: postcardProduct(size), source: source(req), client: client(req), ...visitorTracking(req),
-      }), idem(req, rest));
+      }), idem(req, rest), !!visitorTracking(req).send_anyway);
     }
     const { size, content, ...rest } = CreatePostcardSchema.parse(req.body);
     const { order, existing } = await createOrder({
@@ -116,7 +119,7 @@ api.post(
       const content = await prepareLetterContent(input.content); // a PDF is fetched and stored once for the whole group
       return createGroup(res, recipients, (to, key, batch_id) => createOrder({
         ...input, to, content, idempotency_key: key, batch_id, product: letterProduct(certified), source: source(req), client: client(req), ...visitorTracking(req),
-      }), idem(req, input));
+      }), idem(req, input), !!visitorTracking(req).send_anyway);
     }
     const { certified, ...input } = CreateLetterSchema.parse(req.body);
     const { order, existing } = await createOrder({

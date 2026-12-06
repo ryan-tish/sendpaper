@@ -27,11 +27,11 @@ export function newId(prefix: string) {
 }
 
 export const AddressSchema = z.object({
-  name: z.string().trim().min(1).max(60).describe("Recipient or sender full name"),
+  name: z.string().trim().min(1, "Add a name").max(60, "Keep the name to 60 characters").describe("Recipient or sender full name"),
   company: z.string().trim().max(60).optional().describe("Company name, printed under the person's name"),
-  line1: z.string().trim().min(3).max(64).describe("Street address"),
-  line2: z.string().trim().max(64).optional().describe("Apartment, suite, unit"),
-  city: z.string().trim().min(2).max(40).describe("City"),
+  line1: z.string().trim().min(3, "Add the street address (at least 3 characters)").max(64, "Keep the street address to 64 characters; put the apartment or suite in line 2").describe("Street address"),
+  line2: z.string().trim().max(64, "Keep the apartment or suite to 64 characters").optional().describe("Apartment, suite, unit"),
+  city: z.string().trim().min(2, "Add the city").max(40, "Keep the city to 40 characters").describe("City"),
   state: z
     .string()
     .trim()
@@ -52,11 +52,11 @@ export type Address = z.infer<typeof AddressSchema>;
 const POSTCODE = /^[A-Za-z0-9][A-Za-z0-9 -]{1,10}$/;
 export const SenderAddressSchema = z
   .object({
-    name: z.string().trim().min(1).max(60).describe("Sender full name"),
+    name: z.string().trim().min(1, "Add a name").max(60, "Keep the name to 60 characters").describe("Sender full name"),
     company: z.string().trim().max(60).optional().describe("Company name, printed under the person's name"),
-    line1: z.string().trim().min(3).max(64).describe("Street address"),
-    line2: z.string().trim().max(64).optional().describe("Apartment, suite, unit"),
-    city: z.string().trim().min(2).max(40).describe("City or town"),
+    line1: z.string().trim().min(3, "Add the street address (at least 3 characters)").max(64, "Keep the street address to 64 characters; put the apartment or suite in line 2").describe("Street address"),
+    line2: z.string().trim().max(64, "Keep the apartment or suite to 64 characters").optional().describe("Apartment, suite, unit"),
+    city: z.string().trim().min(2, "Add the city").max(40, "Keep the city to 40 characters").describe("City or town"),
     state: z.string().trim().max(40).optional().describe("US: two-letter state code, e.g. NY (required). Elsewhere: region, county or province, if the address uses one"),
     zip: z.string().trim().max(12).optional().describe("US: 5-digit ZIP code or ZIP+4 (required). Elsewhere: postcode"),
     country: z
@@ -231,6 +231,8 @@ type CreateInput = {
   analytics_id?: string;
   // First-touch campaign "<utm_source>/<utm_campaign>" of the website visitor, e.g. "twitter/x_reply".
   utm?: string;
+  // The person saw the USPS warning on /send and chose "Send anyway" (2026-12-06, Ryan: a typo is on them).
+  send_anyway?: boolean;
   express?: boolean;
   batch_id?: string;
 };
@@ -317,9 +319,10 @@ export async function createGroupOrders(
   recipients: Address[],
   make: (to: Address, key: string | undefined, batchId: string) => Promise<{ order: OrderRow; existing: boolean }>,
   key?: string,
+  sendAnyway = false,
 ): Promise<{ batchId: string; orders: OrderRow[]; existing: boolean }> {
   // Every recipient is checked before the first order is written, so a bad address never leaves half a group behind.
-  await assertDeliverable(recipients.map((address, i) => ({ field: `recipients.${i}`, address })));
+  if (!sendAnyway) await assertDeliverable(recipients.map((address, i) => ({ field: `recipients.${i}`, address })));
   let batchId = newId("batch"), existing = false;
   const orders: OrderRow[] = [];
   for (const [i, to] of recipients.entries()) {
@@ -352,7 +355,7 @@ export async function createOrder(input: CreateInput): Promise<{ order: OrderRow
   }
   // USPS check through PostGrid before anything is saved or charged (addresscheck.ts). In a group the recipients
   // were already checked by createGroupOrders, so this is a cache hit for `to`.
-  await assertDeliverable([{ field: "to", address: input.to }, { field: "from", address: input.from }]);
+  if (!input.send_anyway) await assertDeliverable([{ field: "to", address: input.to }, { field: "from", address: input.from }]);
   const id = newId("ord");
   const list = orderPrice(input.product, input.content as Record<string, any>, input.express);
   const discount = (await senderHasPaid(input.from)) ? 0 : Math.min(firstOrderDiscount(list), list);

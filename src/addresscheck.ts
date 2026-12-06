@@ -21,7 +21,7 @@ const TIMEOUT_MS = 6000;
 const TTL_MS = 60 * 60 * 1000;
 
 type Addr = { line1: string; line2?: string; city: string; state?: string; zip?: string; country?: string };
-export type FieldError = { field: string; message: string };
+export type FieldError = { field: string; message: string; check?: "usps" };
 type Result = { status: "verified" | "corrected" | "failed" | "unchecked"; errors: string };
 
 // `fields` uses the API's paths: "to", "from" or "recipients.<i>" (the whole address, not one input).
@@ -43,15 +43,24 @@ export function describeField(field: string) {
 
 export const verifyKey = () => env.postgridVerifyKey || (env.postgridKey.startsWith("live_") ? env.postgridKey : "");
 
-// Plain words for the person on the form, then PostGrid's own text in brackets for agents and support.
+// Exactly what looks wrong, in plain words, and nothing else: PostGrid's raw codes ("line1: Missing Value: Suite
+// identifier") are logged for support but never shown (2026-12-06, Ryan: no error codes; say what's wrong). Each
+// known code becomes one sentence; anything unrecognised gets the general check-the-address sentence.
+const RULES: [RegExp, string][] = [
+  [/suite identifier|secondary|apartment|unit number/i, "This building needs an apartment or suite number. Add it in the Apt, suite box, e.g. Apt 4B or Suite 1200."],
+  [/primary number|house number|street number|range/i, "USPS couldn't find that house number on this street. Check the number."],
+  [/complete street|street information|street name|street not found|address not found/i, "USPS couldn't find this street address. Check the house number and the street name."],
+  [/zip|postal/i, "The ZIP code doesn't match this street and city. Check the ZIP code."],
+  [/city|state|province/i, "The city and state don't match this ZIP code. Check the city, state and ZIP code."],
+];
 export function messageFor(a: Addr, errors: string) {
   const raw = errors.trim();
-  const tail = raw ? ` (Address check: ${raw})` : "";
-  if (/suite identifier|secondary|apartment|unit number/i.test(raw))
-    return `This building needs an apartment or suite number. Add it on the second address line, e.g. Apt 4B or Suite 1200.${tail}`;
+  const hits = [...new Set(RULES.filter(([re]) => re.test(raw)).map(([, m]) => m))];
+  // The suite sentence is the most useful one; a "complete street" code often comes with it for the same cause.
+  const said = hits.length ? hits.slice(0, 2).join(" ") : "USPS couldn't confirm this address. Check the street, city, state and ZIP code.";
   // A second line with no number is usually a building or company name, which USPS can't use (the Harbor Tower case).
-  const named = a.line2 && !/\d/.test(a.line2) ? ` If "${a.line2}" is the building's name, put the apartment or suite number there instead.` : "";
-  return `USPS can't confirm this address. Check the street and ZIP code, and add the apartment or suite number if the building has one.${named}${tail}`;
+  const named = a.line2 && !/\d/.test(a.line2) ? ` "${a.line2}" looks like a building name; USPS needs the apartment or suite number there instead.` : "";
+  return said + named;
 }
 
 const cache = new Map<string, { at: number; r: Result }>();
@@ -100,7 +109,10 @@ export async function verifyAddress(a: Addr): Promise<Result> {
 // Checks every address at once; throws AddressCheckError naming each one PostGrid would refuse.
 export async function assertDeliverable(items: { field: string; address: Addr }[]) {
   const results = await Promise.all(items.map(async (i) => ({ ...i, r: await verifyAddress(i.address) })));
-  const failed = results.filter((x) => x.r.status === "failed").map((x) => ({ field: x.field, message: messageFor(x.address, x.r.errors) }));
+  const failed = results.filter((x) => x.r.status === "failed").map((x) => {
+    console.log(`address check: ${x.field} failed (${x.r.errors || "no detail"})`); // the raw code stays in the logs for support
+    return { field: x.field, message: messageFor(x.address, x.r.errors), check: "usps" as const };
+  });
   if (failed.length) throw new AddressCheckError(failed);
 }
 

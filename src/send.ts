@@ -1,4 +1,4 @@
-import { BRAND, COUNTRIES, COLOR_LETTER_CENTS, EXPRESS_CENTS, LIMITS, POSTCARD_SIZES, PRODUCTS, type ProductId, EXTRA_SERVICE, isLetter, letterProduct } from "./config.ts";
+import { BRAND, COUNTRIES, COLOR_LETTER_CENTS, EXPRESS_CENTS, LIMITS, POSTCARD_SIZES, PRODUCTS, type ProductId, EXTRA_SERVICE, isLetter, letterProduct, US_STATES } from "./config.ts";
 import { MAX_RECIPIENTS } from "./orders.ts";
 import { docsUrl, page } from "./layout.ts";
 import { esc, THEMES } from "./render.ts";
@@ -119,6 +119,7 @@ dialog.cropper::backdrop { background: rgba(10, 16, 14, .55); }
 .addr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .addr .w6 { grid-column: span 6; } .addr .w4 { grid-column: span 4; } .addr .w3 { grid-column: span 3; } .addr .w2 { grid-column: span 2; } .addr .w1 { grid-column: span 1; }
 .addr input, .addr select { padding: 10px 12px; }
+.addr input.bad { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
 .addr.abroad .ct, .addr.abroad .st, .addr.abroad .zp { grid-column: span 2; }
 .consent { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: .88rem; color: var(--soft); }
 .consent input { width: auto; margin-top: 4px; accent-color: var(--green); }
@@ -148,12 +149,25 @@ dialog.cropper::backdrop { background: rgba(10, 16, 14, .55); }
 @media (max-width: 520px) { .choice { padding: 12px 10px; } .addr .w4, .addr .w3, .addr .w2 { grid-column: span 6; } .addr .w1, .addr.abroad .st, .addr.abroad .zp { grid-column: span 3; } .addr.abroad .ct { grid-column: span 6; } }
 `;
 
+// Full state names people type ("New York", "Calif" is not one) are turned into the two-letter code on the form, so the
+// API schema (published to agents) stays unchanged. Only names whose code the API accepts are included.
+const STATE_NAMES: Record<string, string> = Object.fromEntries(Object.entries({
+  alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA", colorado: "CO", connecticut: "CT", delaware: "DE",
+  "district of columbia": "DC", "washington dc": "DC", "washington d c": "DC", florida: "FL", georgia: "GA", hawaii: "HI", idaho: "ID",
+  illinois: "IL", indiana: "IN", iowa: "IA", kansas: "KS", kentucky: "KY", louisiana: "LA", maine: "ME", maryland: "MD",
+  massachusetts: "MA", michigan: "MI", minnesota: "MN", mississippi: "MS", missouri: "MO", montana: "MT", nebraska: "NE", nevada: "NV",
+  "new hampshire": "NH", "new jersey": "NJ", "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND",
+  ohio: "OH", oklahoma: "OK", oregon: "OR", pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD",
+  tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT", virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI",
+  wyoming: "WY", "puerto rico": "PR", guam: "GU", "us virgin islands": "VI", "virgin islands": "VI", "american samoa": "AS",
+  "northern mariana islands": "MP",
+}).filter(([, c]) => US_STATES.includes(c)));
 const addressFields = (p: string, label: string) => `<fieldset class="addr" style="border:0;padding:0;background:none" aria-label="${label}">
   <label class="w6"><span class="sr">Full name</span><input id="${p}_name" placeholder="Full name" required maxlength="60" autocomplete="${p === "from" ? "name" : "off"}"></label>
   <label class="w4"><span class="sr">Street address</span><input id="${p}_line1" placeholder="Street address" required maxlength="64" ${p === "from" ? 'autocomplete="address-line1"' : ""}></label>
-  <label class="w2"><span class="sr">Apt or suite</span><input id="${p}_line2" placeholder="Apt, suite" maxlength="64"></label>
+  <label class="w2"><span class="sr">Apt or suite</span><input id="${p}_line2" placeholder="Apt, suite (optional)" maxlength="64"></label>
   <label class="w3 ct"><span class="sr">City</span><input id="${p}_city" placeholder="City" required maxlength="40"></label>
-  <label class="w1 st"><span class="sr">State</span><input id="${p}_state" placeholder="ST" required maxlength="2" style="text-transform:uppercase"></label>
+  <label class="w1 st"><span class="sr">State</span><input id="${p}_state" placeholder="ST" required maxlength="24" autocapitalize="characters"></label>
   <label class="w2 zp"><span class="sr">ZIP</span><input id="${p}_zip" placeholder="ZIP" required maxlength="10" inputmode="numeric"></label>
   ${p === "from" ? COUNTRY_SELECT : ""}
 </fieldset>`;
@@ -422,6 +436,61 @@ export function sendPage(initial: string, fixed: SendKind) {
     }
     document.querySelectorAll('input[name="kind"]').forEach((el) => el.addEventListener("change", () => { applyKind(); reveal(2, true); }));
     // "Next" checks the step is complete before showing the next one.
+    // Address checks on the form, field by field, in plain words (2026-12-06, Ryan: too many restrictions, unclear errors).
+    // Wrong fields get a red outline; the bar lists what to fix. Matches AddressSchema / SenderAddressSchema in orders.ts.
+    const US_CODES = ${JSON.stringify(US_STATES)}, STATE_NAMES = ${JSON.stringify(STATE_NAMES)};
+    const FIELD_WORDS = { name: "name", company: "company", line1: "street address", line2: "apt or suite", city: "city", state: "state", zip: "ZIP code", country: "country" };
+    const isAbroad = (p) => p === "from" && $("from_country") && $("from_country").value !== "US";
+    function normState(v) {
+      const t = v.trim().split(".").join("");
+      if (t.length === 2) return t.toUpperCase();
+      return STATE_NAMES[t.toLowerCase().split("  ").join(" ")] || v.trim();
+    }
+    function normZip(v) {
+      const d = v.replace(/[^0-9]/g, "");
+      if (/^[0-9 -]+$/.test(v.trim()) && (d.length === 5 || d.length === 9)) return d.length === 9 ? d.slice(0, 5) + "-" + d.slice(5) : d;
+      return v.trim();
+    }
+    function tidyAddress(p) {
+      if (isAbroad(p)) return;
+      const st = $(p + "_state"), zp = $(p + "_zip");
+      if (st && st.value) st.value = normState(st.value);
+      if (zp && zp.value) zp.value = normZip(zp.value);
+    }
+    document.addEventListener("focusout", (e) => {
+      const m = e.target && e.target.id && e.target.id.match(/^(to[0-9]*|from)_(state|zip)$/);
+      if (m) tidyAddress(m[1]);
+    });
+    // "Send anyway" only covers the address the warning was about: editing any address field asks USPS again.
+    let sendAnyway = false;
+    document.addEventListener("input", (e) => {
+      if (sendAnyway && e.target.id && /^(to[0-9]*|from)_/.test(e.target.id)) { sendAnyway = false; const g = $("go"); if (g) g.textContent = "Preview and pay"; }
+    });
+    document.addEventListener("input", (e) => { if (e.target.classList && e.target.classList.contains("bad")) { e.target.classList.remove("bad"); e.target.removeAttribute("aria-invalid"); } });
+    function markBad(id) { const el = $(id); if (el) { el.classList.add("bad"); el.setAttribute("aria-invalid", "true"); } return el; }
+    function whoLabel(p, count) {
+      if (p === "from") return "Your return address";
+      if (count > 1) return "Recipient " + (prefixes().indexOf(p) + 1);
+      return "Send to";
+    }
+    function addressProblems(p, count) {
+      tidyAddress(p);
+      const v = (k) => ($(p + "_" + k) ? $(p + "_" + k).value.trim() : ""), out = [], abroad = isAbroad(p);
+      const add = (k, msg) => out.push([p + "_" + k, msg]);
+      if (!v("name")) add("name", "add a name");
+      if (!v("line1")) add("line1", "add the street address");
+      else if (v("line1").length < 3) add("line1", "the street address looks too short");
+      if (!v("city")) add("city", "add the city");
+      else if (v("city").length < 2) add("city", "the city looks too short");
+      if (!abroad) {
+        if (!v("state")) add("state", "add the state");
+        else if (!US_CODES.includes(v("state").toUpperCase())) add("state", "use the two-letter state code, like NY or CA");
+        if (!v("zip")) add("zip", "add the ZIP code");
+        else if (!/^[0-9]{5}(-[0-9]{4})?$/.test(v("zip"))) add("zip", "the ZIP code should be 5 digits, like 10001");
+      }
+      const who = whoLabel(p, count);
+      return out.map(([id, msg]) => [id, who + ": " + msg]);
+    }
     function stepProblem(n) {
       if (n === 2) {
         if (val("product") === "letter") {
@@ -437,12 +506,14 @@ export function sendPage(initial: string, fixed: SendKind) {
         return $("message").value.trim() ? "" : "Write the message for the back.";
       }
       if (n === 3) {
-        const ps = prefixes();
-        for (let i = 0; i < ps.length; i++) {
-          const a = addr(ps[i]);
-          if (!(a.name && a.line1 && a.city && a.state && a.zip)) return ps.length > 1 ? "Fill in recipient " + (i + 1) + "'s name and full address." : "Fill in the recipient's name and full address.";
-        }
-        return "";
+        const ps = prefixes(), problems = [];
+        ps.forEach((p) => problems.push(...addressProblems(p, ps.length)));
+        if ($("from_name")) problems.push(...addressProblems("from", ps.length));
+        if (!problems.length) return "";
+        problems.forEach(([id]) => markBad(id));
+        const first = $(problems[0][0]); if (first) first.focus({ preventScroll: false });
+        const lines = problems.map(([, m]) => m);
+        return lines.length > 3 ? lines.slice(0, 3).join(" · ") + " · and " + (lines.length - 3) + " more (outlined in red)" : lines.join(" · ");
       }
       return "";
     }
@@ -464,7 +535,7 @@ export function sendPage(initial: string, fixed: SendKind) {
       const abroad = $("from_country").value !== "US", st = $("from_state"), zp = $("from_zip");
       st.closest(".addr").classList.toggle("abroad", abroad);
       st.required = zp.required = !abroad;
-      st.maxLength = abroad ? 40 : 2; st.style.textTransform = abroad ? "none" : "uppercase"; st.placeholder = abroad ? "Region (optional)" : "ST";
+      st.maxLength = abroad ? 40 : 24; st.placeholder = abroad ? "Region (optional)" : "ST";
       st.previousElementSibling.textContent = abroad ? "Region" : "State";
       zp.inputMode = abroad ? "text" : "numeric"; zp.maxLength = abroad ? 12 : 10; zp.placeholder = abroad ? "Postcode" : "ZIP";
       zp.previousElementSibling.textContent = abroad ? "Postcode" : "ZIP";
@@ -785,12 +856,18 @@ export function sendPage(initial: string, fixed: SendKind) {
         const ps = prefixes();
         if (ps.length > 1) body.recipients = ps.map(addr); else body.to = addr("to");
         Object.assign(body, { from: addr("from"), customer_email: $("email").value.trim() || undefined });
-        const r = await fetch(url, { method: "POST", headers: Object.assign({ "Content-Type": "application/json", "X-Client": "web" }, window.posthog && posthog.get_distinct_id ? { "X-Analytics-Id": String(posthog.get_distinct_id()) } : {}, spUtm()), body: JSON.stringify(body) });
+        const r = await fetch(url, { method: "POST", headers: Object.assign({ "Content-Type": "application/json", "X-Client": "web" }, sendAnyway ? { "X-Send-Anyway": "1" } : {}, window.posthog && posthog.get_distinct_id ? { "X-Analytics-Id": String(posthog.get_distinct_id()) } : {}, spUtm()), body: JSON.stringify(body) });
         const j = await r.json();
-        if (!r.ok) throw new Error(j.error.fields ? j.error.fields.map(errLine).join(" · ") : j.error.message);
+        // USPS couldn't confirm an address: say exactly what looks wrong and let them send it as typed (Ryan, 2026-12-06).
+        const fl = (j.error && j.error.fields) || [];
+        if (!r.ok && fl.length && fl.every((f) => f.check === "usps")) {
+          $("err").textContent = fl.map(errLine).join(" · ") + " Fix it, or send it anyway if you're sure the address is right.";
+          sendAnyway = true; go.disabled = false; go.textContent = "Send anyway"; return;
+        }
+        if (!r.ok) throw new Error(fl.length ? fl.map(errLine).join(" · ") : j.error.message);
         saveDraft();
         location.href = j.batch ? "/b/" + j.batch.id : "/o/" + j.id;
-      } catch (err) { $("err").textContent = err.message; go.disabled = false; go.textContent = "Preview and pay"; }
+      } catch (err) { $("err").textContent = err.message; go.disabled = false; go.textContent = sendAnyway ? "Send anyway" : "Preview and pay"; }
     });
     // Several recipients (one design to many people): each extra address block copies the first one's fields with a
     // new id prefix (to2_, to3_…); addr(prefix) reads any of them.
@@ -825,6 +902,21 @@ export function sendPage(initial: string, fixed: SendKind) {
     // Only the first letter is lowered, and never in an acronym, so "USPS" and "Apt 4B" survive. PostGrid's own
     // wording in brackets "(Address check: …)" is for agents and support, so people on the form don't see it.
     function errLine(f) {
+      const parts = (f.field || "").split("."), ps = prefixes();
+      const pre = parts[0] === "recipients" ? ps[Number(parts[1])] : parts[0];
+      const key = parts[0] === "recipients" ? parts[2] : parts[1];
+      if ((pre === "from" || /^to[0-9]*$/.test(pre || "")) && key && FIELD_WORDS[key]) {
+        markBad(pre + "_" + key);
+        const msg = f.message.replace(/ \\(Address check: [^)]*\\)$/, "");
+        const plain = /^(Too small|Too big|Invalid)/.test(msg) ? "check the " + FIELD_WORDS[key] : /^[A-Z]{2}/.test(msg) ? msg : msg.charAt(0).toLowerCase() + msg.slice(1);
+        return whoLabel(pre, ps.length) + ": " + plain;
+      }
+      // The USPS address check names the whole address (to, from, recipients.N): outline its street line.
+      if ((pre === "from" || /^to[0-9]*$/.test(pre || "")) && !key) {
+        markBad(pre + "_line1");
+        const m = f.message;
+        return whoLabel(pre, ps.length) + ": " + (/^[A-Z]{2}/.test(m) ? m : m.charAt(0).toLowerCase() + m.slice(1));
+      }
       const where = recipField(f.field || "").replace(/^to(\\.|$)/, "Send to: ").replace(/^from(\\.|$)/, "From: ").replace(/^content\\./, "").trim();
       const msg = f.message.replace(/ \\(Address check: [^)]*\\)$/, "");
       return (where ? where + " " : "") + (/^[A-Z]{2}/.test(msg) ? msg : msg.charAt(0).toLowerCase() + msg.slice(1));
@@ -948,7 +1040,7 @@ export function sendPage(initial: string, fixed: SendKind) {
     $("f").addEventListener("input", () => { $("err").textContent = ""; clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 300); });
     $("f").addEventListener("change", saveDraft);
     window.addEventListener("pageshow", () => {
-      const go = $("go"); go.disabled = false; go.textContent = "Preview and pay";
+      const go = $("go"); go.disabled = false; go.textContent = "Preview and pay"; sendAnyway = false;
       render();
     });
     // Two screens (Ryan, 2026-11-22: "radically simplify", layout C from the concepts canvas): 1 = the letter or

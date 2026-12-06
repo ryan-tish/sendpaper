@@ -32,12 +32,16 @@ function fakePostgrid(answers: Record<string, { status: string; errors?: string 
   return calls;
 }
 
-test("messages: a missing suite, a building name on line 2, and anything else", () => {
-  assert.match(messageFor({ ...harborTower, line2: undefined }, "line1: Missing Value: Suite identifier"), /needs an apartment or suite number.*\(Address check: line1: Missing Value: Suite identifier\)$/);
+test("messages: plain words for each problem, never PostGrid's raw code", () => {
+  const suite = messageFor({ ...harborTower, line2: undefined }, "line1: Missing Value: Suite identifier");
+  assert.equal(suite, "This building needs an apartment or suite number. Add it in the Apt, suite box, e.g. Apt 4B or Suite 1200.");
   const named = messageFor(harborTower, "generic: Missing Value: Complete Street Information");
-  assert.match(named, /^USPS can't confirm this address\./);
-  assert.match(named, /If "Harbor Tower" is the building's name, put the apartment or suite number there instead\./);
-  assert.doesNotMatch(messageFor({ ...harborTower, line2: "Apt 4B" }, "generic: whatever"), /building's name/);
+  assert.match(named, /^USPS couldn't find this street address\. Check the house number and the street name\./);
+  assert.match(named, /"Harbor Tower" looks like a building name; USPS needs the apartment or suite number there instead\./);
+  assert.match(messageFor(good, "postalOrZip: Invalid"), /^The ZIP code doesn't match/);
+  assert.equal(messageFor(good, "generic: whatever"), "USPS couldn't confirm this address. Check the street, city, state and ZIP code.");
+  assert.doesNotMatch(messageFor({ ...harborTower, line2: "Apt 4B" }, "generic: whatever"), /building name/);
+  for (const m of [suite, named]) assert.doesNotMatch(m, /Missing Value|generic:|line1:|Address check/);
   assert.equal(describeField("recipients.2"), "Recipient 3");
   assert.equal(describeField("from"), "Return address");
 });
@@ -71,7 +75,8 @@ test("a failed address is refused with its field; verified and corrected pass; c
       assert.ok(e instanceof AddressCheckError);
       assert.equal(e.fields.length, 1);
       assert.equal(e.fields[0].field, "to");
-      assert.match(e.message, /^Recipient address: USPS can't confirm/);
+      assert.match(e.message, /^Recipient address: USPS couldn't find this street address/);
+      assert.equal(e.fields[0].check, "usps");
       return true;
     },
   );

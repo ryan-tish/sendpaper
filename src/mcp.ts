@@ -114,7 +114,7 @@ const needsAddress = { isError: true as const, content: [{ type: "text" as const
 // USPS can't confirm an address (PostGrid's check, addresscheck.ts): nothing was saved, so the agent can fix it and retry.
 const addressProblem = (e: AddressCheckError) => ({
   isError: true as const,
-  content: [{ type: "text" as const, text: `${e.message} Nothing was ordered. Ask the user for the corrected address (usually the apartment or suite number), then call this tool again.` }],
+  content: [{ type: "text" as const, text: `${e.message} Nothing was ordered. Ask the user for the corrected address (usually the apartment or suite number), then call this tool again. If the user is sure the address is right, they can send it from the web form at sendmypaper.com/send, which lets them send anyway.` }],
 });
 const orAddressProblem = <T,>(work: () => Promise<T>) => work().catch((e) => { if (e instanceof AddressCheckError) return addressProblem(e); throw e; });
 
