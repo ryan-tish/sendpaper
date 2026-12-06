@@ -167,7 +167,7 @@ export function landing() {
         <div class="body">
           <div class="you">Mail my mom, Dana Kim, a birthday postcard. She's at 12 Oak St, Austin TX 78701. Say I'll call Sunday.</div>
           <div class="steps">
-            <div><span class="ok">✓</span><code>create_postcard</code><span class="muted">4×6 · "Happy birthday, Mom!" · $1.99</span></div>
+            <div><span class="ok">✓</span><code>create_postcard</code><span class="muted">4×6 · "Happy birthday, Mom!" · ${usd(PRODUCTS.postcard_4x6.cents)}</span></div>
             <div><span class="ok">✓</span><code>pay_order</code><span class="muted">Link · Visa •• 4242 · approved by you</span></div>
           </div>
           <div class="agent">Your postcard to Dana Kim is paid and goes out tomorrow. It should arrive in 1–5 days, and I'll let you know when it ships.</div>
@@ -194,7 +194,7 @@ export function landing() {
       <div class="section-head"><span class="eyebrow">FAQ</span><h2>Questions</h2></div>
       <div>
         <details class="q"><summary>Is there a first-order discount?</summary><p>${OFFER_ACTIVE ? `Right now, yes: ${FIRST_ORDER_DISCOUNT_PCT}% off your first order, any postcard or letter, one per return address.` : "Not at the moment."} It's taken off the price automatically when the order is created, so the checkout total already includes it. <a href="/reviews">See what senders say</a>.</p></details>
-        <details class="q"><summary>Can you send certified mail?</summary><p>Yes. Letters can go by USPS Certified Mail ($10) with a tracking number and proof of delivery, or with a return receipt ($15) that adds the recipient's signature (<a href="/what-is-certified-mail">what certified mail proves</a>, and <a href="/certified-mail-vs-return-receipt">when a return receipt is worth it</a>). Ask your agent to "send it certified", or choose it under Mailing on the <a href="/send?product=letter_certified">web form</a>.</p></details>
+        <details class="q"><summary>Can you send certified mail?</summary><p>Yes. Letters can go by USPS Certified Mail (${usd(PRODUCTS.letter_certified.cents)}) with a tracking number and proof of delivery, or with a return receipt (${usd(PRODUCTS.letter_certified_rr.cents)}) that adds the recipient's signature (<a href="/what-is-certified-mail">what certified mail proves</a>, and <a href="/certified-mail-vs-return-receipt">when a return receipt is worth it</a>). Ask your agent to "send it certified", or choose it under Mailing on the <a href="/send?product=letter_certified">web form</a>.</p></details>
         <details class="q"><summary>Can I mail my own PDF?</summary><p>Yes. Upload a PDF of up to ${LIMITS.pdfPages} pages (any page size is fitted to 8.5×11) and we print and mail it as a letter, by First-Class, Certified Mail or express. We add an address page in front, so your document needs no room for addresses.</p></details>
         <details class="q"><summary>Can it get there faster?</summary><p>Yes. Express sends postcards and letters by USPS Priority Mail, usually 2 to 3 days with tracking, for ${usd(EXPRESS_CENTS)} more. It can't be combined with Certified Mail, which already includes tracking.</p></details>
         <details class="q"><summary>Do you give legal or tax advice?</summary><p>No. We print and mail what you or your agent writes. For deadlines and the right address, check the notice itself, the agency, or a professional.</p></details>

@@ -55,15 +55,17 @@ export const env = {
 export type ProductId = "postcard_4x6" | "postcard_6x9" | "postcard_6x11" | "letter" | "letter_certified" | "letter_certified_rr";
 
 // Prices include printing, postage (USPS First-Class) and the envelope. US addresses only.
+// Prices (Ryan, 2026-12-06): undercut every no-account rival (research/2026-12-06-pricing-undercut.md in the content
+// repo). Certified + return receipt at $10.99 is BELOW cost (PostGrid ~$10.91 + Stripe ~$0.62) on purpose, for share.
 export const PRODUCTS: Record<ProductId, { name: string; cents: number; blurb: string; size: string }> = {
-  postcard_4x6: { name: "Postcard 4×6", cents: 199, size: "4 × 6 in", blurb: "Full-color front, your message on the back." },
-  postcard_6x9: { name: "Postcard 6×9", cents: 299, size: "6 × 9 in", blurb: "Bigger card, more room for a photo and a note." },
+  postcard_4x6: { name: "Postcard 4×6", cents: 169, size: "4 × 6 in", blurb: "Full-color front, your message on the back." },
+  postcard_6x9: { name: "Postcard 6×9", cents: 179, size: "6 × 9 in", blurb: "Bigger card, more room for a photo and a note." },
   // 6×11 (Ryan, 2026-10-04): PostGrid's largest postcard ("11x6").
-  postcard_6x11: { name: "Postcard 6×11", cents: 449, size: "6 × 11 in", blurb: "Our biggest card: a big photo and a longer note." },
-  letter: { name: "Letter", cents: 300, size: "8.5 × 11 in", blurb: "Up to 3 printed pages, folded into a #10 envelope." },
+  postcard_6x11: { name: "Postcard 6×11", cents: 249, size: "6 × 11 in", blurb: "Our biggest card: a big photo and a longer note." },
+  letter: { name: "Letter", cents: 199, size: "8.5 × 11 in", blurb: "Up to 3 printed pages, folded into a #10 envelope." },
   // Certified Mail (Ryan, 2026-10-04): same letter, sent via USPS Certified Mail through PostGrid's extraService.
-  letter_certified: { name: "Certified letter", cents: 1000, size: "8.5 × 11 in", blurb: "USPS Certified Mail: tracking number and proof of mailing and delivery." },
-  letter_certified_rr: { name: "Certified letter + return receipt", cents: 1500, size: "8.5 × 11 in", blurb: "USPS Certified Mail with a return receipt: the recipient's signature as proof of delivery." },
+  letter_certified: { name: "Certified letter", cents: 999, size: "8.5 × 11 in", blurb: "USPS Certified Mail: tracking number and proof of mailing and delivery." },
+  letter_certified_rr: { name: "Certified letter + return receipt", cents: 1099, size: "8.5 × 11 in", blurb: "USPS Certified Mail with a return receipt: the recipient's signature as proof of delivery." },
 };
 
 // Postcard sizes in one place: the API/MCP size name, our product, PostGrid's size name and the trim size in inches
@@ -80,16 +82,16 @@ export const postcardSpec = (p: ProductId) => Object.values(POSTCARD_SIZES).find
 
 // First-order discount (Ryan): "First postcard free" (10-04) -> "$1 off" (10-04) -> 20% off as a temporary promo
 // (10-05), shown in a site-wide banner. Any product, once per return address. Set to 0 to end the promotion: the
-// discount, the banner and every mention of it switch off together.
-export const FIRST_ORDER_DISCOUNT_PCT = 20;
+// discount, the banner and every mention of it switch off together. Ended 2026-12-06 with the price cut (Ryan).
+export const FIRST_ORDER_DISCOUNT_PCT = 0;
 export const OFFER_ACTIVE = FIRST_ORDER_DISCOUNT_PCT > 0;
 export const OFFER_LINE = `${FIRST_ORDER_DISCOUNT_PCT}% off your first order`;
 export const firstOrderDiscount = (listCents: number) => Math.round((listCents * FIRST_ORDER_DISCOUNT_PCT) / 100);
 
 // Express delivery (Ryan, 2026-10-05): PostGrid mailingClass "express" = USPS Priority Mail, 2–3 days, tracked.
-// Postcards and letters; NOT with Certified Mail (PostGrid rejects express + extraService). PLACEHOLDER PRICE:
-// confirm PostGrid's express cost before relying on the margin.
-export const EXPRESS_CENTS = 1000;
+// Postcards and letters; NOT with Certified Mail (PostGrid rejects express + extraService). Priced at cost (Ryan,
+// 2026-12-06): PostGrid Starter lists express at $19.00; +$19.59 covers that plus Stripe's 2.9% on it.
+export const EXPRESS_CENTS = 1959;
 
 // Letters can carry one photo (Ryan, 2026-10-04); a letter with a photo prints in color for this surcharge.
 export const COLOR_LETTER_CENTS = 100;

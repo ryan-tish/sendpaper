@@ -3,10 +3,12 @@
 // documentation we reviewed" rather than "doesn't support". Competitor prices expire: re-check on each source's
 // expiry trigger (research ledger: the private ryan-tish/sendpaper-content repo, sources/compare-<slug>.md).
 // We don't use the compared service: our printing partner is PostGrid. Say so on the page.
-import { BASE_URL, BRAND, LIMITS } from "./config.ts";
+import { BASE_URL, BRAND, LIMITS, PRODUCTS } from "./config.ts";
 import { ARTICLE_CSS, INDEX_CSS, type IndexCard } from "./guides.ts";
 import { docsUrl, LOGO_FULL, page } from "./layout.ts";
 import { esc, plain, rich } from "./render.ts";
+
+const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 
 
 type Compare = {
@@ -120,7 +122,7 @@ export const COMPARES: Compare[] = [
       ["Trustpilot rating", "1.6 out of 5 from 22 reviews (October 2026)", "No reviews yet"],
     ],
     rivalFits: [
-      "Mailform is the better choice when mail is office work: a 40-page contract, an invoice run, a document that has to arrive the next business day by FedEx, or a letter abroad. **For one-page letters, certified letters with a return receipt and 4×6 postcards, its [prices](https://help.mailform.io/en/articles/528768) are lower than ours,** and it covers more ground, with Word uploads, green-card return receipts, checks, return envelopes and bulk mail from a spreadsheet.",
+      "Mailform is the better choice when mail is office work: a 40-page contract, an invoice run, a document that has to arrive the next business day by FedEx, or a letter abroad. It covers more ground than we do, with Word uploads, green-card return receipts, checks, return envelopes and bulk mail from a spreadsheet.",
       "It also suits teams that want shared accounts, mailing lists and a developer API with test keys and webhooks, and for one letter from the website you don't even need to sign up.",
     ],
     usFits: [
@@ -129,7 +131,7 @@ export const COMPARES: Compare[] = [
     ],
     faqs: [
       [`Is ${BRAND} built on Mailform?`, `No. ${BRAND}'s printing and mailing partner is PostGrid. We don't use Mailform.`],
-      ["Is Mailform cheaper?", `It depends on the piece. A one-page letter, a certified letter with a return receipt and a 4×6 postcard cost less at Mailform (see [Mailform's prices](https://help.mailform.io/en/articles/528768), checked December 6, 2026). A certified letter without a return receipt costs less with ${BRAND}, and so does a letter of two pages or more, because Mailform charges for each extra page. ${BRAND} adds a first-party agent connection, no account for API or group sends, and a person reviewing every piece.`],
+      ["Is Mailform cheaper?", `No, not for the pieces we both mail. At [Mailform's listed prices](https://help.mailform.io/en/articles/528768) (checked December 6, 2026), a letter, a certified letter, a certified letter with a return receipt and a 4×6 postcard each cost less with ${BRAND}, and the gap grows with every extra page because Mailform charges for each one. Mailform mails things we don't, like long documents, FedEx overnight and international mail. ${BRAND} adds a first-party agent connection, no account for API or group sends, and a person reviewing every piece.`],
       ["Can an AI agent send mail through Mailform?", "Not through an MCP server. We found no Mailform MCP server, ChatGPT app or Claude connector on its site, its GitHub, the official MCP Registry, Smithery or Glama as of October 11, 2026. Mailform does publish a [Microsoft connector](https://learn.microsoft.com/en-us/connectors/mailform/) for Power Automate and Copilot Studio, which needs an account with prepaid credit, and a developer could build their own integration with [Mailform's API](https://www.mailform.io/docs/api/), which needs an account and an API key."],
       ["Do I need an account for Mailform?", "Not for a single letter or postcard from its website. You do for bulk mail, prepaid credits and the API."],
     ],
@@ -162,7 +164,7 @@ export const COMPARES: Compare[] = [
     lede: `LetterStream is a low-cost online mailroom for businesses and individuals. ${BRAND} is quick and agentic: mail sent by your AI agent.`,
     checked: "November 9, 2026",
     published: "2026-11-09",
-    modified: "2026-11-09",
+    modified: "2026-12-06",
     card: { date: "2026-11-09", label: "Sendpaper vs. LetterStream", blurb: "When LetterStream's low prices and office tools fit better, and when an agent-first service does." },
     answer: [
       "Mailing from your office every week, in bulk or abroad, or want the lowest price per piece? **Use LetterStream.**",
@@ -182,7 +184,7 @@ export const COMPARES: Compare[] = [
       ["Volume", "Advertises 1 to 1,000,000-piece mailings; bulk discounts considered case by case", "Up to 25 recipients per order; bulk and marketing mail through Enterprise, by agreement"],
     ],
     rivalFits: [
-      "LetterStream is the better choice when mail is routine office work: HOA notices, collection letters, legal and healthcare paperwork, ready to upload or type. **Its [prices](https://www.letterstream.com/pricing/) are much lower than ours** for letters, certified letters and postcards, even for a single letter, and it covers more ground, with 9×12 flats up to 75 sheets, return envelopes, scheduled mailings, FedEx 2Day for approved businesses and Registered Mail abroad.",
+      "LetterStream is the better choice when mail is routine office work: HOA notices, collection letters, legal and healthcare paperwork, ready to upload or type. **Its [prices](https://www.letterstream.com/pricing/) are much lower than ours** for letters, certified letters without a return receipt and postcards, even for a single letter, and it covers more ground, with 9×12 flats up to 75 sheets, return envelopes, scheduled mailings, FedEx 2Day for approved businesses and Registered Mail abroad.",
       "It also suits teams that mail every week: a free account with no monthly fee, multi-user access, a prepaid balance, bulk discounts considered for large mailings, and an API with webhooks for software that sends on your behalf.",
     ],
     usFits: [
@@ -191,7 +193,7 @@ export const COMPARES: Compare[] = [
     ],
     faqs: [
       [`Is ${BRAND} built on LetterStream?`, `No. ${BRAND}'s printing and mailing partner is PostGrid. We don't use LetterStream.`],
-      ["Is LetterStream cheaper?", `Yes, by a wide margin, for letters, certified letters and postcards, even a single letter (see [LetterStream's pricing](https://www.letterstream.com/pricing/)). It needs a free account first; ${BRAND} adds a first-party agent connection, no account for anything, and a person reviewing every piece.`],
+      ["Is LetterStream cheaper?", `For letters, certified letters without a return receipt and postcards, yes, even a single letter (see [LetterStream's pricing](https://www.letterstream.com/pricing/), checked December 6, 2026). A certified letter with a return receipt costs less with ${BRAND}. It needs a free account first; ${BRAND} adds a first-party agent connection, no account for anything, and a person reviewing every piece.`],
       ["Can an AI agent send mail through LetterStream?", "Not through an official MCP server: we found none on LetterStream's site or in the official MCP Registry as of November 9, 2026. An [unofficial, open-source MCP server](https://github.com/ajplotkin/letterstream-mcp) exists. It isn't made or endorsed by LetterStream, and it needs your own LetterStream account and API credentials, which LetterStream grants after reviewing a request. Its web portal does offer AI help with drafting a letter."],
       ["Do I need an account for LetterStream?", "Yes. You create a free account with no monthly fee and log in to send. API access is requested by email after you sign up and turned on once LetterStream approves it, and a prepaid balance becomes available once your first mailing has gone out."],
     ],
@@ -304,7 +306,7 @@ export const COMPARES: Compare[] = [
     ],
     faqs: [
       [`Is ${BRAND} built on Touchnote?`, `No. ${BRAND}'s printing and mailing partner is PostGrid. We don't use Touchnote.`],
-      ["Is Touchnote cheaper?", "Not for one US postcard at list price. Touchnote lists its postcard at $4.99 with postage to any country included ([Send to many](https://www.touchnote.com/us/personalized-cards/p/multi-send/), [birthday cards](https://www.touchnote.com/us/personalized-cards/birthday/), checked November 13, 2026), and our 4×6 postcard is $1.99 with US postage included. A [Touchnote membership](https://touchnote-support.freshdesk.com/support/solutions/articles/103000353205-how-much-is-a-touchnote-membership-) lowers its price per postcard, though at its published rates still not below ours. Its credit packs and business prices aren't published, so people who send a lot may pay less."],
+      ["Is Touchnote cheaper?", `Not for one US postcard at list price. Touchnote lists its postcard at $4.99 with postage to any country included ([Send to many](https://www.touchnote.com/us/personalized-cards/p/multi-send/), [birthday cards](https://www.touchnote.com/us/personalized-cards/birthday/), checked November 13, 2026), and our 4×6 postcard is ${usd(PRODUCTS.postcard_4x6.cents)} with US postage included. A [Touchnote membership](https://touchnote-support.freshdesk.com/support/solutions/articles/103000353205-how-much-is-a-touchnote-membership-) lowers its price per postcard, though at its published rates still not below ours. Its credit packs and business prices aren't published, so people who send a lot may pay less.`],
       ["Can Touchnote mail outside the US?", `Yes, to any country with a working postal system, and that's its biggest edge: ${BRAND} mails only to US addresses. You can send to a US address from anywhere with ${BRAND}, though; here's [how to send a letter to the US from another country](/send-a-letter-to-the-us-from-abroad).`],
       ["Can an AI agent send a Touchnote card?", "Not through anything official we could find. Touchnote's site lists no MCP server or public API, and the official MCP Registry had no Touchnote server as of November 19, 2026. You make cards in its app or on its website."],
       ["Can Touchnote send letters or certified mail?", `Not that we found: its site and help center list only postcards and greeting cards (plus gifts in the UK). ${BRAND} also mails typed letters, PDFs and USPS Certified Mail.`],
@@ -370,7 +372,7 @@ export const COMPARES: Compare[] = [
     ],
     faqs: [
       [`Is ${BRAND} built on MyPostcard?`, `No. ${BRAND}'s printing and mailing partner is PostGrid. We don't use MyPostcard.`],
-      ["Is MyPostcard cheaper?", `Not for one standard postcard to a US address at list price. MyPostcard's [FAQ](https://www.mypostcard.com/en/faq) lists its postcard from $3.49 with printing, taxes and postage to anywhere included (checked November 21, 2026); its [standard size](https://support.mypostcard.com/en/support/solutions/articles/75000054660-what-are-the-dimensions-of-the-products-) is A6, about 4.1×5.8 in. Our 4×6 postcard is $1.99 with US postage included. One of its pages lists [ready-made designs from $2.99](https://www.mypostcard.com/en/send-postcards-online), still more than ours. Its envelope and extra-large cards cost more, and we sell nothing quite like them.`],
+      ["Is MyPostcard cheaper?", `Not for one standard postcard to a US address at list price. MyPostcard's [FAQ](https://www.mypostcard.com/en/faq) lists its postcard from $3.49 with printing, taxes and postage to anywhere included (checked November 21, 2026); its [standard size](https://support.mypostcard.com/en/support/solutions/articles/75000054660-what-are-the-dimensions-of-the-products-) is A6, about 4.1×5.8 in. Our 4×6 postcard is ${usd(PRODUCTS.postcard_4x6.cents)} with US postage included. One of its pages lists [ready-made designs from $2.99](https://www.mypostcard.com/en/send-postcards-online), still more than ours. Its envelope and extra-large cards cost more, and we sell nothing quite like them.`],
       ["Can MyPostcard mail outside the US?", `Yes, to any country, with postage included in its card prices, and that's its biggest edge: ${BRAND} mails only to US addresses. You can send to a US address from anywhere with ${BRAND}, though; here's [how to send a letter to the US from another country](/send-a-letter-to-the-us-from-abroad).`],
       ["Can an AI agent send a MyPostcard card?", "Not through anything official we could find. The official MCP Registry had no MyPostcard server as of November 21, 2026, and we found no AI-agent connection on its site. MyPostcard does offer a [print API for businesses](https://www.mypostcard.com/en/print-api), on request, which a developer could build on with their own credentials."],
       ["Can MyPostcard send letters or certified mail?", `Not for individual senders, as far as we found: its site and help center list cards, prints and gifts, and searches for letters and certified mail came up empty. Its [Customer Mailing](https://www.mypostcard.com/en/customer-mailing) service for businesses offers letters in envelopes through its sales team. ${BRAND} mails typed letters, PDFs and USPS Certified Mail, with no account.`],
