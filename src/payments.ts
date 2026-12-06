@@ -16,8 +16,50 @@ const couponStripe = env.stripeCouponKey ? new Stripe(env.stripeCouponKey) : str
 
 export const checkoutUrlFor = (o: OrderRow) => checkoutFor([o], { kind: "order", id: o.id });
 
+export type CheckoutRef = { kind: "order" | "batch"; id: string };
+export type CheckoutTheme = "light" | "dark";
+
+// Embedded Checkout (2026-12-06): with STRIPE_PUBLISHABLE_KEY set, /o/:id/pay and /b/:id/pay render our own page with
+// Stripe's checkout mounted in it, so customers pay on sendmypaper.com. Without the key everything stays on Stripe's
+// hosted page (a redirect), exactly as before.
+export const embeddedCheckout = () => Boolean(env.stripePublishableKey && stripe);
+
+// Where Stripe sends the customer afterwards. Both modes land on the order or group page with ?session_id=, which
+// confirms the payment (confirmFromRedirect) and drives the ad-conversion frame. Stripe rejects success_url/cancel_url
+// in embedded mode and requires return_url; there is no cancel button there (our page links back to the order).
+export function sessionModeParams(ref: CheckoutRef, embedded: boolean) {
+  const back = `${BASE_URL}/${ref.kind === "batch" ? "b" : "o"}/${ref.id}`;
+  return embedded
+    ? { ui_mode: "embedded_page" as const, return_url: `${back}?session_id={CHECKOUT_SESSION_ID}` }
+    : { success_url: `${back}?session_id={CHECKOUT_SESSION_ID}`, cancel_url: back };
+}
+
+// Stripe's branding for the page. The embedded form follows the visitor's light/dark choice on our site; the hosted
+// page is always light. Dark values are layout.ts's dark tokens (--card, --green).
+export function brandingFor(theme: CheckoutTheme = "light") {
+  return {
+    display_name: BRAND,
+    background_color: theme === "dark" ? "#121a16" : "#ffffff",
+    button_color: theme === "dark" ? "#4fd1a1" : "#0f7a52",
+    border_style: "rounded",
+    font_family: "inter",
+    icon: { type: "url", url: "https://docs.sendmypaper.com/logo/stripe-icon.png" },
+    logo: { type: "url", url: "https://docs.sendmypaper.com/logo/wordmark.png" },
+  };
+}
+
 // One Checkout session for one order, or for every unpaid order in a group (one design to many people).
-export async function checkoutFor(input: OrderRow[], ref: { kind: "order" | "batch"; id: string }): Promise<string> {
+// Hosted: returns the Stripe URL to redirect to.
+export async function checkoutFor(input: OrderRow[], ref: CheckoutRef): Promise<string> {
+  return (await createSession(input, ref, false)).url!;
+}
+
+// Embedded: returns the client secret Stripe.js mounts. A fresh session per page load, as with the hosted redirect.
+export async function embeddedSecretFor(input: OrderRow[], ref: CheckoutRef, theme: CheckoutTheme = "light"): Promise<string> {
+  return (await createSession(input, ref, true, theme)).client_secret!;
+}
+
+async function createSession(input: OrderRow[], ref: CheckoutRef, embedded: boolean, theme: CheckoutTheme = "light"): Promise<Stripe.Checkout.Session> {
   if (!stripe) throw new Error("Payments are not configured (STRIPE_SECRET_KEY missing).");
   const orders: OrderRow[] = [];
   for (const x of input) if (x.status === "awaiting_payment") orders.push(await confirmDiscount(x));
@@ -29,16 +71,8 @@ export async function checkoutFor(input: OrderRow[], ref: { kind: "order" | "bat
   const inline = { name: many ? p.name : `${p.name} to ${o.to_address.name}`, description: EXTRA_SERVICE[o.product] ? `${p.blurb} Printed and mailed by ${BRAND}.` : `${p.blurb} Printed and mailed by ${BRAND} via ${via}.` };
   const catalogId = `sendpaper_${o.product}`;
   const certified = EXTRA_SERVICE[o.product];
-  // Brand the hosted page (Stripe allows this per session; receipts use the Dashboard's account branding instead).
-  const branding = {
-    display_name: BRAND,
-    background_color: "#ffffff",
-    button_color: "#0f7a52",
-    border_style: "rounded",
-    font_family: "inter",
-    icon: { type: "url", url: "https://docs.sendmypaper.com/logo/stripe-icon.png" },
-    logo: { type: "url", url: "https://docs.sendmypaper.com/logo/wordmark.png" },
-  };
+  // Brand the page (Stripe allows this per session; receipts use the Dashboard's account branding instead).
+  const branding = brandingFor(embedded ? theme : "light");
   const each = many ? "every piece" : "every piece";
   const note = certified
     ? `A person reviews ${each} before it's printed. ${many ? "They go" : "It goes"} out by USPS Certified Mail${certified === "certified_return_receipt" ? " with a return receipt" : ""}, and tracking numbers appear on your order page.`
@@ -95,8 +129,7 @@ export async function checkoutFor(input: OrderRow[], ref: { kind: "order" | "bat
       metadata: ref.kind === "batch" ? { batch_id: ref.id } : { order_id: o.id, product: o.product },
       statement_descriptor_suffix: certified ? "CERTIFIED" : isLetter(o.product) ? "LETTER" : "POSTCARD",
     },
-    success_url: `${BASE_URL}/${ref.kind === "batch" ? "b" : "o"}/${ref.id}?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${BASE_URL}/${ref.kind === "batch" ? "b" : "o"}/${ref.id}`,
+    ...sessionModeParams(ref, embedded),
   });
   let session: Stripe.Checkout.Session;
   if (!itemized || missingCatalog.has(catalogId)) session = await create(false);
@@ -110,7 +143,7 @@ export async function checkoutFor(input: OrderRow[], ref: { kind: "order" | "bat
     }
   }
   for (const x of orders) await attachSession(x.id, session.id);
-  return session.url!;
+  return session;
 }
 
 async function markPaid(session: Stripe.Checkout.Session) {

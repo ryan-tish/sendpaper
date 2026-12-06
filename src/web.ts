@@ -14,7 +14,7 @@ import { page, setFooterLinks } from "./layout.ts";
 import { WEBMCP_JS } from "./webmcp.ts";
 import { PREVIEW_IMAGES, previewPng } from "./preview-image.ts";
 import { getBatch, getOrder, groupLines, MAX_RECIPIENTS, priceLines, publicOrder, type OrderRow } from "./orders.ts";
-import { checkoutFor, checkoutUrlFor, confirmBatchFromRedirect, confirmFromRedirect } from "./payments.ts";
+import { checkoutFor, checkoutUrlFor, confirmBatchFromRedirect, confirmFromRedirect, embeddedCheckout, embeddedSecretFor, type CheckoutTheme } from "./payments.ts";
 import { addReview, listReviews, reviewFor, REVIEWS_INDEX_MIN } from "./offer.ts";
 import { addressBlock, esc, printSheet, THEMES } from "./render.ts";
 import { adConversionFrame, adConversionPage } from "./analytics.ts";
@@ -208,6 +208,22 @@ web.get("/o/:id/pay", async (req, res) => {
   if (!o) return res.status(404).send("No such order");
   if (o.status !== "awaiting_payment") return res.redirect(`/o/${o.id}`);
   if (o.batch_id) return res.redirect(303, `/b/${o.batch_id}/pay`);
+  // Embedded Checkout on our own page when STRIPE_PUBLISHABLE_KEY is set; ?hosted=1 (the page's fallback link, e.g.
+  // when an ad blocker stops Stripe.js) and an unset key keep the hosted redirect.
+  if (embeddedCheckout() && req.query.hosted === undefined) {
+    const p = publicOrder(o);
+    return res.send(
+      payPage({
+        title: `Pay for order ${o.id} — ${BRAND}`,
+        eyebrow: `Order ${o.id}`,
+        heading: `${p.product_name} to ${o.to_address.name}`,
+        lines: priceLines(o).map((l) => ({ label: l.label, cents: l.cents, off: l.kind === "discount" })),
+        total: o.price_cents,
+        back: `/o/${o.id}`,
+        backLabel: "Back to your order",
+      }),
+    );
+  }
   try {
     res.redirect(303, await checkoutUrlFor(o));
   } catch (e) {
@@ -216,9 +232,111 @@ web.get("/o/:id/pay", async (req, res) => {
   }
 });
 
+// The embedded page asks for a fresh Checkout Session on every load (as the hosted /pay redirect does), so a stale tab
+// never holds an expired one. ?theme=dark matches Stripe's form to our dark mode.
+const checkoutTheme = (req: express.Request): CheckoutTheme => (req.query.theme === "dark" ? "dark" : "light");
+const UNAVAILABLE = { error: "Checkout is unavailable right now. Try again in a few minutes." };
+
+web.post("/o/:id/pay/session", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const o = await getOrder(String(req.params.id));
+  if (!o) return res.status(404).json({ error: "No such order" });
+  if (o.status !== "awaiting_payment") return res.json({ redirect: `/o/${o.id}` });
+  if (o.batch_id) return res.json({ redirect: `/b/${o.batch_id}/pay` });
+  if (!embeddedCheckout()) return res.json({ redirect: `/o/${o.id}/pay` });
+  try {
+    res.json({ clientSecret: await embeddedSecretFor([o], { kind: "order", id: o.id }, checkoutTheme(req)) });
+  } catch (e) {
+    console.error(e);
+    res.status(503).json(UNAVAILABLE);
+  }
+});
+
 // A group: one design sent to several people, paid in one checkout (2026-10-05).
 const RECEIPT_CSS = `.receipt { display: grid; gap: 10px; max-width: 460px; padding: 22px 24px; } .receipt .rl { display: flex; justify-content: space-between; gap: 16px; font-size: .95rem; } .receipt .rl span:last-child { font-variant-numeric: tabular-nums; } .receipt .off { color: var(--green); } .receipt .rt { border-top: 1px solid var(--rule); padding-top: 10px; font-weight: 600; font-size: 1.05rem; }`;
 const money = (c: number) => `${c < 0 ? "−" : ""}$${(Math.abs(c) / 100).toFixed(2)}`;
+
+// Embedded Stripe Checkout on sendmypaper.com (2026-12-06): our summary beside (wide) or above (phone) Stripe's form.
+// Stripe.js is pinned to the API version of the installed SDK (stripe 22 = 2026-08-26.dahlia). Stripe renamed
+// initEmbeddedCheckout to createEmbeddedCheckoutPage; both exist in that build, so use whichever is there.
+// Stripe returns to `/o/:id` or `/b/:id` with ?session_id= (sessionModeParams), as the hosted page does.
+// The inline script lives in a template literal: no backslash escapes in it (CLAUDE.md Traps).
+const STRIPE_JS = "https://js.stripe.com/dahlia/stripe.js";
+const PAY_CSS = `.pay { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.pay .receipt { max-width: none; }
+.pay .back { font-size: .92rem; text-decoration: none; }
+.pay .note { font-size: .85rem; }
+.co { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; min-height: 560px; overflow: hidden; padding-block: 8px; }
+.co .wait { display: grid; place-items: center; min-height: 540px; color: var(--soft); font-size: .95rem; }
+#payMsg { gap: 10px; }
+@media (min-width: 960px) { .pay { grid-template-columns: 320px minmax(0, 1fr); } .pay aside { position: sticky; top: 96px; display: grid; gap: 14px; } }
+@media (max-width: 959px) { .pay aside { display: grid; gap: 14px; } }
+@media (max-width: 720px) { .co { margin-inline: -24px; border-inline: 0; border-radius: 0; } }`;
+
+function payPage(o: { title: string; eyebrow: string; heading: string; lines: { label: string; cents: number; off?: boolean }[]; total: number; back: string; backLabel: string }) {
+  const session = `${o.back}/pay/session`;
+  const hosted = `${o.back}/pay?hosted=1`;
+  return page(
+    o.title,
+    `<style>${RECEIPT_CSS} ${PAY_CSS}</style>
+    <section style="padding-top:40px;gap:20px">
+      <div><a class="back" href="${esc(o.back)}">← ${esc(o.backLabel)}</a></div>
+      <div class="pay">
+        <aside>
+          <div class="card receipt"><span class="eyebrow">${esc(o.eyebrow)}</span>
+            <h2 style="font-size:1.15rem">${esc(o.heading)}</h2>
+            ${o.lines.map((l) => `<div class="rl${l.off ? " off" : ""}"><span>${esc(l.label)}</span><span>${money(l.cents)}</span></div>`).join("")}
+            <div class="rl rt"><span>Total</span><span>${money(o.total)}</span></div>
+          </div>
+          <p class="soft note">Printing and postage included. A person checks every piece before it prints, and nothing is printed until you pay. Payment is handled securely by Stripe.</p>
+        </aside>
+        <div>
+          <div id="checkout" class="co" aria-live="polite"><div class="wait">Loading secure checkout…</div></div>
+          <div id="payMsg" class="card" hidden><b>Checkout didn't load here.</b><p class="soft">Reload to try again. If it keeps happening, a browser extension may be blocking Stripe: you can pay on Stripe's own checkout page instead.</p><div><a class="btn" href="${esc(hosted)}">Continue to Stripe checkout</a></div></div>
+        </div>
+      </div>
+    </section>
+    <script src="${STRIPE_JS}"></script>
+    <script>(function () {
+      var box = document.getElementById("checkout"), msg = document.getElementById("payMsg");
+      function fail(e) { if (e) console.error(e); box.hidden = true; msg.hidden = false; }
+      if (!window.Stripe) return fail();
+      var stripe = window.Stripe(${JSON.stringify(env.stripePublishableKey)});
+      var dark = document.documentElement.dataset.theme === "dark";
+      function fetchClientSecret() {
+        return fetch(${JSON.stringify(session)} + (dark ? "?theme=dark" : ""), { method: "POST", headers: { Accept: "application/json" } })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d.redirect) { location.href = d.redirect; return new Promise(function () {}); }
+            if (!d.clientSecret) throw new Error(d.error || "No checkout session");
+            return d.clientSecret;
+          })
+          // Stripe mounts its loading skeleton before the secret arrives, so a failed fetch must show our fallback here.
+          .catch(function (e) { fail(e); throw e; });
+      }
+      var make = stripe.createEmbeddedCheckoutPage || stripe.initEmbeddedCheckout;
+      if (!make) return fail();
+      var current = null;
+      function start() {
+        return Promise.resolve(make.call(stripe, { fetchClientSecret: fetchClientSecret }))
+          .then(function (checkout) { current = checkout; box.textContent = ""; checkout.mount(box); })
+          .catch(fail);
+      }
+      start();
+      // The nav's dark-mode toggle: Stripe's colors are fixed per session, so swap in a fresh one (only one embedded
+      // checkout may exist at a time, hence destroy first).
+      addEventListener("themechange", function () {
+        var now = document.documentElement.dataset.theme === "dark";
+        if (now === dark || !current) return;
+        dark = now;
+        try { current.destroy(); } catch (e) {}
+        current = null;
+        start();
+      });
+    })();</script>`,
+    { noindex: true },
+  );
+}
 const STATUS_WORD: Record<string, string> = { awaiting_payment: "Not paid", paid: "Paid", printing: "Printing", mailed: "Mailed", cancelled: "Cancelled", refunded: "Refunded" };
 
 const PAID_STATES = new Set(["paid", "printing", "mailed"]);
@@ -261,12 +379,42 @@ web.get("/b/:id/pay", async (req, res) => {
   const id = String(req.params.id);
   const orders = await getBatch(id);
   if (!orders.length) return res.status(404).send("No such group");
-  if (!orders.some((o) => o.status === "awaiting_payment")) return res.redirect(`/b/${id}`);
+  const unpaid = orders.filter((o) => o.status === "awaiting_payment");
+  if (!unpaid.length) return res.redirect(`/b/${id}`);
+  if (embeddedCheckout() && req.query.hosted === undefined) {
+    const name = PRODUCTS[unpaid[0].product].name;
+    return res.send(
+      payPage({
+        title: `Pay for group ${id} — ${BRAND}`,
+        eyebrow: `Group ${id}`,
+        heading: `${unpaid.length === orders.length ? orders.length : `${unpaid.length} of ${orders.length}`} × ${name}`,
+        lines: groupLines(unpaid).map((l) => ({ label: `${l.label}${l.qty > 1 ? ` × ${l.qty}` : ""}`, cents: l.cents * l.qty, off: l.kind === "discount" })),
+        total: unpaid.reduce((t, o) => t + o.price_cents, 0),
+        back: `/b/${id}`,
+        backLabel: "Back to your group",
+      }),
+    );
+  }
   try {
     res.redirect(303, await checkoutFor(orders, { kind: "batch", id }));
   } catch (e) {
     console.error(e);
     res.status(503).send(page("Checkout unavailable", `<section><h1>Checkout is unavailable right now</h1><p>Your orders are saved. Try again in a few minutes, or email ${esc(SUPPORT_EMAIL)}.</p></section>`, { noindex: true }));
+  }
+});
+
+web.post("/b/:id/pay/session", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const id = String(req.params.id);
+  const orders = await getBatch(id);
+  if (!orders.length) return res.status(404).json({ error: "No such group" });
+  if (!orders.some((o) => o.status === "awaiting_payment")) return res.json({ redirect: `/b/${id}` });
+  if (!embeddedCheckout()) return res.json({ redirect: `/b/${id}/pay` });
+  try {
+    res.json({ clientSecret: await embeddedSecretFor(orders, { kind: "batch", id }, checkoutTheme(req)) });
+  } catch (e) {
+    console.error(e);
+    res.status(503).json(UNAVAILABLE);
   }
 });
 

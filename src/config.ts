@@ -18,6 +18,9 @@ export const env = {
   databaseUrl: process.env.DATABASE_URL ?? "postgres://localhost:5432/sendpaper",
   stripeSecret: process.env.STRIPE_SECRET_KEY ?? "",
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? "",
+  // Public pk_live_… / pk_test_… key from the SAME Stripe account and mode as STRIPE_SECRET_KEY (2026-12-06). Set: the
+  // pay links show Stripe's Embedded Checkout on our own page. Unset: they redirect to Stripe's hosted page as before.
+  stripePublishableKey: process.env.STRIPE_PUBLISHABLE_KEY ?? "",
   // Optional coupon-only restricted key (Ryan, 2026-10-05): creates the first-order discount coupons, so the main
   // checkout key never needs Coupons: Write. Falls back to the main key when unset.
   stripeCouponKey: process.env.STRIPE_COUPON_KEY ?? "",
