@@ -46,9 +46,8 @@ function priceCompare() {
   const rows = [{ name: BRAND, cents: ours, note: "Up to 3 typed pages or a 6-page PDF, postage included", us: true }, ...[...LETTER_RIVALS].sort((a, b) => a.cents - b.cents).map((r) => ({ ...r, us: false }))];
   const max = Math.max(...rows.map((r) => r.cents));
   return `<div class="cmp">
-        <div class="cmp-txt"><span class="eyebrow">Compare</span><h2 id="cmp-h">The lowest price for a letter, no account needed</h2></div>
+        <div class="cmp-txt"><span class="eyebrow">Compare</span><h2 id="cmp-h">The lowest price for a letter, no account needed</h2><p>One-page letter with postage, at posted prices as of ${LETTER_RIVALS_CHECKED}.</p></div>
         <ol class="bars" aria-labelledby="cmp-h">${rows.map((r, i) => `<li${r.us ? ' class="us"' : ""} style="--i:${i}" tabindex="0"><span class="nm">${esc(r.name)}</span><span class="bar"><i style="--w:${((r.cents / max) * 100).toFixed(1)}%"></i></span><b>${usd(r.cents)}</b><span class="tip" role="tooltip">${esc(r.note)}</span></li>`).join("")}</ol>
-        <p class="cmp-note">One-page letter with postage. Posted prices, checked ${LETTER_RIVALS_CHECKED}.</p>
       </div>`;
 }
 
@@ -126,7 +125,7 @@ const CSS = `
 .cmp { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 20px 48px; align-items: center; }
 .cmp-txt { display: grid; gap: 8px; }
 .cmp-txt h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: -0.025em; line-height: 1.2; }
-.cmp-txt p { color: var(--soft); }
+.cmp-txt p { color: var(--soft); font-size: 1.05rem; }
 .cmp .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .cmp .bars li { position: relative; display: grid; grid-template-columns: 128px minmax(0, 1fr) 56px; align-items: center; gap: 14px; font-size: .92rem; color: var(--soft); border-radius: 6px; outline-offset: 4px; }
 .cmp .bars li.us { color: var(--ink); font-weight: 600; }
@@ -137,7 +136,6 @@ const CSS = `
 .cmp .bars li:not(.us) b { font-weight: 500; color: var(--soft); }
 .cmp .tip { position: absolute; left: 142px; bottom: calc(100% + 6px); z-index: 2; padding: 6px 10px; border-radius: 8px; background: var(--btn-bg); color: var(--btn-fg); font: 500 .8rem var(--f-ui); white-space: nowrap; opacity: 0; transform: translateY(3px); pointer-events: none; transition: opacity .15s, transform .15s; }
 .cmp .bars li:hover .tip, .cmp .bars li:focus-visible .tip { opacity: 1; transform: none; }
-.cmp .cmp-note { grid-column: 1 / -1; font-size: .82rem; color: var(--faint); }
 .cmp.reveal { transform: translateY(32px) scale(.96); transition: opacity .7s ease, transform .8s cubic-bezier(.2, .8, .2, 1); }
 .cmp.reveal.in { transform: none; }
 .cmp.reveal .bar i { transition-delay: calc(.35s + var(--i) * .14s); }
