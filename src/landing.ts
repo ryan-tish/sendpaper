@@ -123,6 +123,9 @@ const CSS = `
 /* Price comparison (Ryan, 2026-12-07): one series, so no legend; Sendpaper is the green bar, rivals are neutral.
    Bars are anchored at the left, 4px rounded at the data end, and every bar carries its price. */
 .cmp { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 20px 48px; align-items: center; }
+/* Extra room below the chart: without its box it sat too close to "From prompt to post" (Ryan, 2026-12-07). */
+.cmp-sec { padding-bottom: 64px; }
+@media (max-width: 720px) { .cmp-sec { padding-bottom: 32px; } }
 .cmp-txt { display: grid; gap: 8px; }
 .cmp-txt h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: -0.025em; line-height: 1.2; }
 .cmp-txt p { color: var(--soft); font-size: 1.05rem; }
