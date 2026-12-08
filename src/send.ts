@@ -215,12 +215,14 @@ export const KIND_ART: Record<SendKind, string> = {
 // #pricing section and the /send chooser (Ryan, 2026-11-13: "/send should match the pricing page, less details,
 // really easy to click"). The button's ::after stretches over the card, so the whole card is one click target.
 // `h` is the card title's heading level: h3 under the homepage's Pricing h2, h2 on /send (straight under the h1).
-export const kindCards = (h: "h2" | "h3" = "h3") => `<div class="prices three">
+// `extra` appends more cards with the same five rows (the homepage adds an Enterprise card; Ryan, 2026-12-07) and
+// switches the grid to four columns (`.four`, styled in landing.ts).
+export const kindCards = (h: "h2" | "h3" = "h3", extra = "") => `<div class="prices three${extra ? " four" : ""}">
 ${SEND_KINDS.map((k) => `<div class="card pcard"><div class="kart" aria-hidden="true">${KIND_ART[k]}</div>
           <${h}>${KIND_INFO[k].title}</${h}>
           <p class="purpose">${KIND_INFO[k].purpose}</p>
           <div class="price"><small>from</small>${usd(KIND_INFO[k].cents)}</div>
-          <a class="btn" href="/send/${k}">${KIND_INFO[k].cta}</a></div>`).join("")}
+          <a class="btn" href="/send/${k}">${KIND_INFO[k].cta}</a></div>`).join("")}${extra}
       </div>`;
 
 export const KIND_CARDS_CSS = `

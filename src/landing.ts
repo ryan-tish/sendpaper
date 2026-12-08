@@ -28,12 +28,44 @@ const CLIENTS: [string, string][] = [
   ["VS Code", "/agents/other-clients"],
 ];
 
+// No-account competitors for ONE one-page black-and-white letter with First-Class postage, at each service's posted
+// price (research: sendpaper-content/research/2026-12-06-pricing-undercut.md, fetched 2026-12-06). Only services
+// that let you send without creating an account. Letter IRL only sells prepaid packs, so it's shown at its smallest
+// pack (2 for $5 = $2.50 a letter; Ryan, 2026-12-07); its bigger packs cost less per letter. Re-check these before changing a price or the date; landing.test.ts fails
+// if any rival is ever cheaper than our letter, so the chart can't claim "lowest" when it isn't.
+export const LETTER_RIVALS_CHECKED = "December 6, 2026";
+export const LETTER_RIVALS: { name: string; cents: number; note: string }[] = [
+  { name: "Letter IRL", cents: 250, note: "Per letter in its smallest pack (2 for $5)" },
+  { name: "Mailform", cents: 299, note: "Posted price; extra pages cost more" },
+  { name: "PostalForm", cents: 300, note: "Base price; an address page is added to each letter" },
+  { name: "The Letter Pilot", cents: 499, note: "Plus tax" },
+];
+
+function priceCompare() {
+  const ours = PRODUCTS.letter.cents;
+  const rows = [{ name: BRAND, cents: ours, note: "Up to 3 typed pages or a 6-page PDF, postage included", us: true }, ...[...LETTER_RIVALS].sort((a, b) => a.cents - b.cents).map((r) => ({ ...r, us: false }))];
+  const max = Math.max(...rows.map((r) => r.cents));
+  const less = Math.round((1 - ours / Math.min(...LETTER_RIVALS.map((r) => r.cents))) * 100);
+  return `<div class="cmp">
+        <div class="cmp-txt"><h3 id="cmp-h">The lowest price for a letter, no account needed</h3><p>${less}% less than the next-cheapest service that lets you send without signing up.</p></div>
+        <ol class="bars" aria-labelledby="cmp-h">${rows.map((r) => `<li${r.us ? ' class="us"' : ""} tabindex="0"><span class="nm">${esc(r.name)}</span><span class="bar"><i style="--w:${((r.cents / max) * 100).toFixed(1)}%"></i></span><b>${usd(r.cents)}</b><span class="tip" role="tooltip">${esc(r.note)}</span></li>`).join("")}</ol>
+        <p class="cmp-note">One-page black-and-white letter with First-Class postage, at each service's posted price, checked ${LETTER_RIVALS_CHECKED}. <a href="/guides">See the full comparisons</a>.</p>
+      </div>`;
+}
+
+// Fourth pricing card on the homepage (Ryan, 2026-12-07: replaces the separate Enterprise band). Same five rows as the
+// product cards so the subgrid lines up.
+const ENTERPRISE_CARD = `<div class="card pcard"><div class="kart" aria-hidden="true"><svg viewBox="0 0 160 100" width="168" height="105"><rect class="pp" x="44" y="6" width="96" height="58" rx="5"/><rect class="pp" x="32" y="20" width="96" height="58" rx="5"/><rect class="pp" x="20" y="34" width="96" height="58" rx="5"/><path class="ln" d="M24 38l44 28 44-28"/></svg></div>
+          <h3>Enterprise</h3>
+          <p class="purpose">For bulk or monthly sending</p>
+          <div class="price">Custom</div>
+          <a class="btn" href="/enterprise">Talk to us</a></div>`;
 
 const CSS = `
 .hero-wrap { position: relative; margin-inline: -24px; padding-inline: 24px; }
 .art { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .art canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hero { position: relative; display: grid; grid-template-columns: minmax(0, 640px); padding-block: 104px 112px; }
+.hero { position: relative; display: grid; grid-template-columns: minmax(0, 640px); padding-block: 136px 144px; }
 .hero .stack { display: grid; gap: 24px; min-width: 0; }
 .stat { display: inline-flex; align-items: center; gap: 8px; justify-self: start; border: 1px solid var(--rule); background: var(--card); border-radius: 8px; padding: 5px 6px 5px 12px; font-size: .86rem; color: var(--soft); text-decoration: none; }
 .stat b { font: 500 .8rem var(--f-mono); color: var(--green); background: var(--green-soft); padding: 3px 8px; border-radius: 5px; }
@@ -69,20 +101,45 @@ const CSS = `
 .shot .bar span { margin-left: 8px; }
 .shot .body { padding: 20px; display: grid; gap: 14px; font-size: .92rem; }
 .you { justify-self: end; background: var(--btn-bg); color: var(--btn-fg); padding: 10px 13px; border-radius: 14px 14px 4px 14px; max-width: 86%; }
-.works { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding-block: 28px; border-block: 1px solid var(--rule); color: var(--faint); font-size: .9rem; }
+.works { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding-block: 40px; border-block: 1px solid var(--rule); color: var(--faint); font-size: .9rem; }
 .works a { color: var(--soft); text-decoration: none; font-weight: 500; }
 .works a:hover { color: var(--ink); }
 .section-head { display: grid; gap: 12px; max-width: 640px; }
 .section-head .soft { font-size: 1.05rem; }
-/* Enterprise band: near-black in light mode; a card in dark mode so it doesn't vanish into the page. */
-.ent { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 40px; padding: 36px 40px; border-radius: 20px; background: #0d1512; color: #e6ede9; }
-.ent > div { display: grid; gap: 8px; flex: 1 1 420px; min-width: 0; }
-.ent .eyebrow { color: #8fd16a; }
-.ent h3 { color: #ffffff; font-size: clamp(1.4rem, 2.4vw, 1.75rem); letter-spacing: -0.025em; line-height: 1.2; }
-.ent p { color: #a1aea7; max-width: 60ch; }
-.ent .btn { background: #ffffff; border-color: #ffffff; color: #0d1512; padding: 13px 26px; border-radius: 10px; }
-:root[data-theme="dark"] .ent { background: var(--card); border: 1px solid var(--rule); }
-@media (max-width: 720px) { .ent { padding: 28px 24px; } }
+/* Hero button (Ryan, 2026-12-07: "make it pop"): bigger, a soft green glow, a glint that sweeps across every few
+   seconds, and an arrow whose shaft grows on hover. Reduced-motion visitors get the static button. */
+.btn.pop { position: relative; overflow: hidden; isolation: isolate; padding: 15px 22px 15px 26px; font-size: 1.05rem; border-radius: 10px; gap: 10px; box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--green) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, .18); transition: transform .2s ease, box-shadow .2s ease; }
+.btn.pop:hover, .btn.pop:focus-visible { opacity: 1; transform: translateY(-1px); box-shadow: 0 16px 34px -12px color-mix(in srgb, var(--green) 90%, transparent), inset 0 1px 0 rgba(255, 255, 255, .22); }
+.btn.pop::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .38) 50%, transparent 70%); transform: translateX(-130%); animation: glint 4s ease-in-out 1.5s infinite; pointer-events: none; }
+@keyframes glint { 0% { transform: translateX(-130%); } 30%, 100% { transform: translateX(130%); } }
+.btn.pop .arr { width: 22px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; transition: transform .25s ease; }
+.btn.pop .shaft { transform-box: fill-box; transform-origin: right center; transform: scaleX(.3); transition: transform .25s ease; }
+.btn.pop:hover .arr, .btn.pop:focus-visible .arr { transform: translateX(3px); }
+.btn.pop:hover .shaft, .btn.pop:focus-visible .shaft { transform: none; }
+@media (prefers-reduced-motion: reduce) { .btn.pop::after { display: none; } .btn.pop, .btn.pop .arr, .btn.pop .shaft { transition: none; } }
+/* Pricing: four cards on the homepage (three products + Enterprise). */
+.prices.three.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1020px) { .prices.three.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .prices.three.four { grid-template-columns: minmax(0, 1fr); } }
+/* Price comparison (Ryan, 2026-12-07): one series, so no legend; Sendpaper is the green bar, rivals are neutral.
+   Bars are anchored at the left, 4px rounded at the data end, and every bar carries its price. */
+.cmp { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 20px 48px; align-items: center; padding: 32px 36px; border: 1px solid var(--rule); border-radius: 20px; background: var(--card); }
+.cmp-txt { display: grid; gap: 8px; }
+.cmp-txt h3 { font-size: clamp(1.3rem, 2.2vw, 1.6rem); letter-spacing: -0.025em; line-height: 1.2; }
+.cmp-txt p { color: var(--soft); }
+.cmp .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.cmp .bars li { position: relative; display: grid; grid-template-columns: 128px minmax(0, 1fr) 56px; align-items: center; gap: 14px; font-size: .92rem; color: var(--soft); border-radius: 6px; outline-offset: 4px; }
+.cmp .bars li.us { color: var(--ink); font-weight: 600; }
+.cmp .bar { height: 16px; }
+.cmp .bar i { display: block; height: 100%; width: var(--w); border-radius: 0 4px 4px 0; background: color-mix(in srgb, var(--ink) 16%, transparent); transition: width .9s cubic-bezier(.2, .7, .2, 1); }
+.cmp .us .bar i { background: var(--green); }
+.cmp .bars b { font: 600 .95rem var(--f-mono); color: var(--ink); text-align: right; }
+.cmp .bars li:not(.us) b { font-weight: 500; color: var(--soft); }
+.cmp .tip { position: absolute; left: 142px; bottom: calc(100% + 6px); z-index: 2; padding: 6px 10px; border-radius: 8px; background: var(--btn-bg); color: var(--btn-fg); font: 500 .8rem var(--f-ui); white-space: nowrap; opacity: 0; transform: translateY(3px); pointer-events: none; transition: opacity .15s, transform .15s; }
+.cmp .bars li:hover .tip, .cmp .bars li:focus-visible .tip { opacity: 1; transform: none; }
+.cmp .cmp-note { grid-column: 1 / -1; font-size: .82rem; color: var(--faint); }
+.cmp.reveal:not(.in) .bar i { width: 0; }
+@media (max-width: 860px) { .cmp { grid-template-columns: minmax(0, 1fr); padding: 26px 22px; } .cmp .bars li { grid-template-columns: 104px minmax(0, 1fr) 52px; gap: 10px; } .cmp .tip { left: 0; white-space: normal; } }
 .faq { max-width: 760px; gap: 20px; }
 .guides-home .glist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .guides-home .glist a { color: var(--ink); text-decoration: none; transition: border-color .15s; }
@@ -98,7 +155,7 @@ details.q summary::-webkit-details-marker { display: none; }
 details.q summary::after { content: "+"; color: var(--faint); font-family: var(--f-mono); }
 details.q[open] summary::after { content: "−"; }
 details.q p { color: var(--soft); margin-top: 10px; }
-@media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); padding-block: 48px 56px; } .showcase { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+@media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); padding-block: 72px 80px; } .showcase { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 `;
 
 // Structured data (schema.org) so search and answer engines know what Sendpaper is and what it costs.
@@ -147,7 +204,7 @@ export function landing() {
           ${OFFER_ACTIVE ? `<a class="stat" href="/send"><b>${FIRST_ORDER_DISCOUNT_PCT}% off</b> Your first order, any product →</a>` : ""}
           <h1>Send mail without going to the post office</h1>
           <p class="lede">We print and mail your <b>tax letters</b>, <b>gym cancellations</b> and <b>birthday cards</b>.</p>
-          <div class="ctas"><a class="btn green" href="/send">Send mail now</a></div>
+          <div class="ctas"><a class="btn green pop" href="/send">Send mail now<svg class="arr" viewBox="0 0 22 12" aria-hidden="true"><path class="shaft" d="M2 6h14"/><path d="M11.5 1.5 16 6l-4.5 4.5"/></svg></a></div>
         </div>
       </div>
     </div>
@@ -155,12 +212,9 @@ export function landing() {
     <div class="works"><span>Works with</span>${CLIENTS.map(([n, p]) => `<a href="${esc(docsUrl(p))}">${esc(n)}</a>`).join("")}<span>and anything that speaks MCP or REST</span></div>
 
     <section id="pricing">
-      <div class="section-head"><span class="eyebrow">Pricing</span><h2>Pay per piece. No subscription or account needed.</h2><p class="soft">Send a postcard, a letter, certified mail or your own PDF.</p></div>
-      ${kindCards()}
-      <div class="ent">
-        <div><span class="eyebrow">Enterprise</span><h3>Sending in bulk or every month?</h3><p>We'll set volume rates, send one monthly invoice and help connect your app or agent. Marketing mail and campaigns welcome.</p></div>
-        <a class="btn" href="/enterprise">Talk to us</a>
-      </div>
+      <div class="section-head"><span class="eyebrow">Pricing</span><h2>Pay per piece.</h2><p class="soft">No subscription or account needed.</p></div>
+      ${kindCards("h3", ENTERPRISE_CARD)}
+      ${priceCompare()}
     </section>
 
     <section class="showcase">
@@ -217,7 +271,7 @@ export function landing() {
       }
       // Sections fade up once as they scroll in.
       const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
-      document.querySelectorAll(".wrap > section, .works").forEach((el) => { el.classList.add("reveal"); io.observe(el); });
+      document.querySelectorAll(".wrap > section, .works, .cmp").forEach((el) => { el.classList.add("reveal"); io.observe(el); });
       // The chat demo plays itself while it's on screen: type the ask, tick the two tool calls, then the agent's reply. Loops.
       const shot = document.querySelector(".shot");
       if (shot) {
