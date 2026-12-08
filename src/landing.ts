@@ -106,17 +106,15 @@ const CSS = `
 .works a:hover { color: var(--ink); }
 .section-head { display: grid; gap: 12px; max-width: 640px; }
 .section-head .soft { font-size: 1.05rem; }
-/* Hero button (Ryan, 2026-12-07: "make it pop"): bigger, a soft green glow, a glint that sweeps across every few
-   seconds, and an arrow whose shaft grows on hover. Reduced-motion visitors get the static button. */
-.btn.pop { position: relative; overflow: hidden; isolation: isolate; padding: 15px 22px 15px 26px; font-size: 1.05rem; border-radius: 10px; gap: 10px; box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--green) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, .18); transition: transform .2s ease, box-shadow .2s ease; }
-.btn.pop:hover, .btn.pop:focus-visible { opacity: 1; transform: translateY(-1px); box-shadow: 0 16px 34px -12px color-mix(in srgb, var(--green) 90%, transparent), inset 0 1px 0 rgba(255, 255, 255, .22); }
-.btn.pop::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .38) 50%, transparent 70%); transform: translateX(-130%); animation: glint 4s ease-in-out 1.5s infinite; pointer-events: none; }
-@keyframes glint { 0% { transform: translateX(-130%); } 30%, 100% { transform: translateX(130%); } }
-.btn.pop .arr { width: 22px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; transition: transform .25s ease; }
-.btn.pop .shaft { transform-box: fill-box; transform-origin: right center; transform: scaleX(.3); transition: transform .25s ease; }
-.btn.pop:hover .arr, .btn.pop:focus-visible .arr { transform: translateX(3px); }
-.btn.pop:hover .shaft, .btn.pop:focus-visible .shaft { transform: none; }
-@media (prefers-reduced-motion: reduce) { .btn.pop::after { display: none; } .btn.pop, .btn.pop .arr, .btn.pop .shaft { transition: none; } }
+/* Hero button = "postage stamp" (Ryan, 2026-12-07, option F of the button canvas
+   https://claude.ai/artifact/CDbD25fPh8FoioCUj1eLLZ): perforated edge (a dotted border in the page colour over the green),
+   a dashed inner frame, and a springy tilt on hover like a stamp being stuck on. The label never moves at rest, and
+   there's no glow or lift (the earlier glow + translate made the text look blurry). */
+.btn.stamp { position: relative; padding: 15px 26px; border: 6px dotted var(--paper); border-radius: 0; background: var(--green); background-clip: border-box; color: var(--btn-fg); font-size: 1.05rem; gap: 10px; transition: rotate .25s cubic-bezier(.3, 1.6, .5, 1); }
+.btn.stamp::before { content: ""; position: absolute; inset: 3px; border: 1.5px dashed color-mix(in srgb, var(--btn-fg) 55%, transparent); pointer-events: none; }
+.btn.stamp:hover, .btn.stamp:focus-visible { opacity: 1; rotate: -4deg; }
+.btn.stamp svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) { .btn.stamp { transition: none; } }
 /* Pricing: four cards on the homepage (three products + Enterprise). */
 .prices.three.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1020px) { .prices.three.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -209,7 +207,7 @@ export function landing() {
           ${OFFER_ACTIVE ? `<a class="stat" href="/send"><b>${FIRST_ORDER_DISCOUNT_PCT}% off</b> Your first order, any product →</a>` : ""}
           <h1>Send mail without going to the post office</h1>
           <p class="lede">We print and mail your <b>tax letters</b>, <b>gym cancellations</b> and <b>birthday cards</b>.</p>
-          <div class="ctas"><a class="btn green pop" href="/send">Send mail now<svg class="arr" viewBox="0 0 22 12" aria-hidden="true"><path class="shaft" d="M2 6h14"/><path d="M11.5 1.5 16 6l-4.5 4.5"/></svg></a></div>
+          <div class="ctas"><a class="btn stamp" href="/send">Send mail now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
         </div>
       </div>
     </div>
