@@ -71,7 +71,7 @@ const CSS = `
 .shot .bar span { margin-left: 8px; }
 .shot .body { padding: 20px; display: grid; gap: 14px; font-size: .92rem; }
 .you { justify-self: end; background: var(--btn-bg); color: var(--btn-fg); padding: 10px 13px; border-radius: 14px 14px 4px 14px; max-width: 86%; }
-.works { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding-block: 28px; border-block: 1px solid var(--rule); color: var(--faint); font-size: .9rem; }
+.works { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; margin-top: 56px; padding-block: 28px; border-block: 1px solid var(--rule); color: var(--faint); font-size: .9rem; }
 .works a { color: var(--soft); text-decoration: none; font-weight: 500; }
 .works a:hover { color: var(--ink); }
 .section-head { display: grid; gap: 12px; max-width: 640px; }
@@ -141,27 +141,31 @@ export function landing() {
   const docs = docsUrl();
   return page(
     // 50–60 characters and 100–130 for the description (Semrush, 2026-11-09; it was 38 and 168).
-    `${BRAND}: physical mail for AI agents | Letters & postcards`,
+    `Send mail online without the post office | ${BRAND}`,
     `${structuredData()}<style>${CSS}${KIND_CARDS_CSS}</style>
     <div class="hero-wrap">
       <div class="art" aria-hidden="true"><canvas id="lines"></canvas></div>
       <div class="hero">
         <div class="stack">
           ${OFFER_ACTIVE ? `<a class="stat" href="/send"><b>${FIRST_ORDER_DISCOUNT_PCT}% off</b> Your first order, any product →</a>` : ""}
-          <h1>Physical mail for AI agents</h1>
-          <p class="lede">Real postcards and letters from <b>Codex</b>, <b>Muse</b> and <b>Claude</b>.</p>
-          <div class="ctas"><a class="btn" href="${esc(docsUrl("/quickstart"))}">Read the quickstart ›</a><a class="btn green" href="/send">Send mail now</a></div>
-          <div class="cmd">
-            <a id="setup" href="${esc(docsUrl("/agents/codex"))}">Full setup for Codex in the docs →</a>
-          </div>
+          <h1>Send mail without going to the post office</h1>
+          <p class="lede">Real postcards and letters for <b>taxes</b>, <b>gym cancellations</b> and <b>birthdays</b>.</p>
+          <div class="ctas"><a class="btn green" href="/send">Send mail now</a></div>
         </div>
       </div>
     </div>
 
-    <div class="works"><span>Works with</span>${CLIENTS.map(([n, p]) => `<a href="${esc(docsUrl(p))}">${esc(n)}</a>`).join("")}<span>and anything that speaks MCP or REST</span></div>
+    <section id="pricing">
+      <div class="section-head"><span class="eyebrow">Pricing</span><h2>Pay per piece. No subscription or account needed.</h2><p class="soft">Send a postcard, a letter, certified mail or your own PDF.</p></div>
+      ${kindCards()}
+      <div class="ent">
+        <div><span class="eyebrow">Enterprise</span><h3>Sending in bulk or every month?</h3><p>We'll set volume rates, send one monthly invoice and help connect your app or agent. Marketing mail and campaigns welcome.</p></div>
+        <a class="btn" href="/enterprise">Talk to us</a>
+      </div>
+    </section>
 
     <section class="showcase">
-      <div class="section-head"><span class="eyebrow">See it in action</span><h2>From prompt to post</h2><p class="soft">Tell your AI agent what to send and where. Review the message, approve the payment, and we'll print and mail it. Your agent lets you know when it's on its way, all from your chat.</p></div>
+      <div class="section-head"><span class="eyebrow">Use your agent to send mail</span><h2>From prompt to post</h2><p class="soft">Tell your AI agent what to send and where. Review the message, approve the payment, and we'll print and mail it. Your agent lets you know when it's on its way, all from your chat.</p></div>
       <div class="shot" aria-label="Example: an agent sending and paying for a postcard">
         <div class="bar"><i></i><i></i><i></i><span>muse · sendpaper</span></div>
         <div class="body">
@@ -175,14 +179,7 @@ export function landing() {
       </div>
     </section>
 
-    <section id="pricing">
-      <div class="section-head"><span class="eyebrow">Pricing</span><h2>Pay per piece. No subscription.</h2><p class="soft">Printing, envelope and USPS postage included. USPS delivers in 1–5 business days, or 2–3 with express. Send from anywhere to any US address.</p></div>
-      ${kindCards()}
-      <div class="ent">
-        <div><span class="eyebrow">Enterprise</span><h3>Sending in bulk or every month?</h3><p>We'll set volume rates, send one monthly invoice and help connect your app or agent. Marketing mail and campaigns welcome.</p></div>
-        <a class="btn" href="/enterprise">Talk to us</a>
-      </div>
-    </section>
+    <div class="works"><span>Works with</span>${CLIENTS.map(([n, p]) => `<a href="${esc(docsUrl(p))}">${esc(n)}</a>`).join("")}<span>and anything that speaks MCP or REST</span></div>
 
     <section class="guides-home">
       <div class="section-head"><span class="eyebrow">Guides</span><h2>Mail that counts, explained</h2></div>
@@ -208,11 +205,11 @@ export function landing() {
 
     <script>
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      // Hero: cycle the agent name ("from Codex" → "Muse" → …). Screen readers keep the full static sentence.
+      // Hero: cycle what people mail ("for taxes" → "gym cancellations" → …). Screen readers keep the full static sentence.
       const lede = document.querySelector(".lede");
       if (lede) {
-        const names = ["Codex", "Muse", "Claude", "ChatGPT", "Cursor"];
-        lede.innerHTML = '<span class="sr-only">Real postcards and letters from Codex, Muse and Claude.</span><span aria-hidden="true">Real postcards and letters from <span class="rot">' + names.map((n, i) => '<b class="' + (i ? "" : "on") + '">' + n + "</b>").join("") + "</span></span>";
+        const names = ["taxes", "gym cancellations", "birthdays", "landlord notices", "thank-you notes"];
+        lede.innerHTML = '<span class="sr-only">Real postcards and letters for taxes, gym cancellations, birthdays, landlord notices and thank-you notes.</span><span aria-hidden="true">Real postcards and letters for <span class="rot">' + names.map((n, i) => '<b class="' + (i ? "" : "on") + '">' + n + "</b>").join("") + "</span></span>";
         const words = [...lede.querySelectorAll(".rot b")];
         let k = 0;
         setInterval(() => {
@@ -284,7 +281,7 @@ export function landing() {
     })();
     </script>`,
     {
-      description: "Let Claude, Codex or Muse send real postcards and letters, including USPS Certified Mail. You approve and pay; we print and mail.",
+      description: "Send real letters, postcards and certified mail online. Pay per piece, no account needed. We print it and mail it via USPS.",
     },
   );
 }
