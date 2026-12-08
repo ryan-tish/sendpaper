@@ -47,8 +47,8 @@ function priceCompare() {
   const max = Math.max(...rows.map((r) => r.cents));
   const less = Math.round((1 - ours / Math.min(...LETTER_RIVALS.map((r) => r.cents))) * 100);
   return `<div class="cmp">
-        <div class="cmp-txt"><h3 id="cmp-h">The lowest price for a letter, no account needed</h3><p>${less}% less than the next-cheapest service that lets you send without signing up.</p></div>
-        <ol class="bars" aria-labelledby="cmp-h">${rows.map((r) => `<li${r.us ? ' class="us"' : ""} tabindex="0"><span class="nm">${esc(r.name)}</span><span class="bar"><i style="--w:${((r.cents / max) * 100).toFixed(1)}%"></i></span><b>${usd(r.cents)}</b><span class="tip" role="tooltip">${esc(r.note)}</span></li>`).join("")}</ol>
+        <div class="cmp-txt"><span class="eyebrow">Compare</span><h2 id="cmp-h">The lowest price for a letter, no account needed</h2><p>${less}% less than the next-cheapest service that lets you send without signing up.</p></div>
+        <ol class="bars" aria-labelledby="cmp-h">${rows.map((r, i) => `<li${r.us ? ' class="us"' : ""} style="--i:${i}" tabindex="0"><span class="nm">${esc(r.name)}</span><span class="bar"><i style="--w:${((r.cents / max) * 100).toFixed(1)}%"></i></span><b>${usd(r.cents)}</b><span class="tip" role="tooltip">${esc(r.note)}</span></li>`).join("")}</ol>
         <p class="cmp-note">One-page black-and-white letter with First-Class postage, at each service's posted price, checked ${LETTER_RIVALS_CHECKED}. <a href="/guides">See the full comparisons</a>.</p>
       </div>`;
 }
@@ -125,7 +125,7 @@ const CSS = `
    Bars are anchored at the left, 4px rounded at the data end, and every bar carries its price. */
 .cmp { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 20px 48px; align-items: center; padding: 32px 36px; border: 1px solid var(--rule); border-radius: 20px; background: var(--card); }
 .cmp-txt { display: grid; gap: 8px; }
-.cmp-txt h3 { font-size: clamp(1.3rem, 2.2vw, 1.6rem); letter-spacing: -0.025em; line-height: 1.2; }
+.cmp-txt h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: -0.025em; line-height: 1.2; }
 .cmp-txt p { color: var(--soft); }
 .cmp .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .cmp .bars li { position: relative; display: grid; grid-template-columns: 128px minmax(0, 1fr) 56px; align-items: center; gap: 14px; font-size: .92rem; color: var(--soft); border-radius: 6px; outline-offset: 4px; }
@@ -138,7 +138,12 @@ const CSS = `
 .cmp .tip { position: absolute; left: 142px; bottom: calc(100% + 6px); z-index: 2; padding: 6px 10px; border-radius: 8px; background: var(--btn-bg); color: var(--btn-fg); font: 500 .8rem var(--f-ui); white-space: nowrap; opacity: 0; transform: translateY(3px); pointer-events: none; transition: opacity .15s, transform .15s; }
 .cmp .bars li:hover .tip, .cmp .bars li:focus-visible .tip { opacity: 1; transform: none; }
 .cmp .cmp-note { grid-column: 1 / -1; font-size: .82rem; color: var(--faint); }
+.cmp.reveal { transform: translateY(32px) scale(.96); transition: opacity .7s ease, transform .8s cubic-bezier(.2, .8, .2, 1); }
+.cmp.reveal.in { transform: none; }
+.cmp.reveal .bar i { transition-delay: calc(.35s + var(--i) * .14s); }
+.cmp.reveal .bars b { transition: opacity .4s ease calc(.75s + var(--i) * .14s); }
 .cmp.reveal:not(.in) .bar i { width: 0; }
+.cmp.reveal:not(.in) .bars b { opacity: 0; }
 @media (max-width: 860px) { .cmp { grid-template-columns: minmax(0, 1fr); padding: 26px 22px; } .cmp .bars li { grid-template-columns: 104px minmax(0, 1fr) 52px; gap: 10px; } .cmp .tip { left: 0; white-space: normal; } }
 .faq { max-width: 760px; gap: 20px; }
 .guides-home .glist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -214,6 +219,9 @@ export function landing() {
     <section id="pricing">
       <div class="section-head"><span class="eyebrow">Pricing</span><h2>Pay per piece.</h2><p class="soft">No subscription or account needed.</p></div>
       ${kindCards("h3", ENTERPRISE_CARD)}
+    </section>
+
+    <section class="cmp-sec">
       ${priceCompare()}
     </section>
 
