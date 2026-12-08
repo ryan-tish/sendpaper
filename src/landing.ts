@@ -18,7 +18,6 @@ function homeGuides() {
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 
-
 // Setup lives in the docs (one source of truth); the homepage keeps one copyable command and these links.
 const CLIENTS: [string, string][] = [
   ["Codex", "/agents/codex"],
@@ -28,7 +27,6 @@ const CLIENTS: [string, string][] = [
   ["Cursor", "/agents/other-clients"],
   ["VS Code", "/agents/other-clients"],
 ];
-
 
 
 const CSS = `
@@ -71,7 +69,7 @@ const CSS = `
 .shot .bar span { margin-left: 8px; }
 .shot .body { padding: 20px; display: grid; gap: 14px; font-size: .92rem; }
 .you { justify-self: end; background: var(--btn-bg); color: var(--btn-fg); padding: 10px 13px; border-radius: 14px 14px 4px 14px; max-width: 86%; }
-.works { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; margin-top: 56px; padding-block: 28px; border-block: 1px solid var(--rule); color: var(--faint); font-size: .9rem; }
+.works { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding-block: 28px; border-block: 1px solid var(--rule); color: var(--faint); font-size: .9rem; }
 .works a { color: var(--soft); text-decoration: none; font-weight: 500; }
 .works a:hover { color: var(--ink); }
 .section-head { display: grid; gap: 12px; max-width: 640px; }
@@ -102,7 +100,6 @@ details.q[open] summary::after { content: "−"; }
 details.q p { color: var(--soft); margin-top: 10px; }
 @media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); padding-block: 48px 56px; } .showcase { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 `;
-
 
 // Structured data (schema.org) so search and answer engines know what Sendpaper is and what it costs.
 // Prices come from PRODUCTS, so they never drift from the site.
@@ -149,11 +146,13 @@ export function landing() {
         <div class="stack">
           ${OFFER_ACTIVE ? `<a class="stat" href="/send"><b>${FIRST_ORDER_DISCOUNT_PCT}% off</b> Your first order, any product →</a>` : ""}
           <h1>Send mail without going to the post office</h1>
-          <p class="lede">Real postcards and letters for <b>taxes</b>, <b>gym cancellations</b> and <b>birthdays</b>.</p>
+          <p class="lede">We print and mail your <b>tax letters</b>, <b>gym cancellations</b> and <b>birthday cards</b>.</p>
           <div class="ctas"><a class="btn green" href="/send">Send mail now</a></div>
         </div>
       </div>
     </div>
+
+    <div class="works"><span>Works with</span>${CLIENTS.map(([n, p]) => `<a href="${esc(docsUrl(p))}">${esc(n)}</a>`).join("")}<span>and anything that speaks MCP or REST</span></div>
 
     <section id="pricing">
       <div class="section-head"><span class="eyebrow">Pricing</span><h2>Pay per piece. No subscription or account needed.</h2><p class="soft">Send a postcard, a letter, certified mail or your own PDF.</p></div>
@@ -179,8 +178,6 @@ export function landing() {
       </div>
     </section>
 
-    <div class="works"><span>Works with</span>${CLIENTS.map(([n, p]) => `<a href="${esc(docsUrl(p))}">${esc(n)}</a>`).join("")}<span>and anything that speaks MCP or REST</span></div>
-
     <section class="guides-home">
       <div class="section-head"><span class="eyebrow">Guides</span><h2>Mail that counts, explained</h2></div>
       <div class="glist">${homeGuides().map((a) => `<a class="card" href="/${esc(a.slug)}"><b>${esc(a.navLabel)}</b> <span>${esc(a.card.blurb)}</span></a>`).join("")}</div>
@@ -205,11 +202,11 @@ export function landing() {
 
     <script>
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      // Hero: cycle what people mail ("for taxes" → "gym cancellations" → …). Screen readers keep the full static sentence.
+      // Hero: cycle what we mail for people ("your tax letters" → "gym cancellations" → …). Screen readers keep the full static sentence.
       const lede = document.querySelector(".lede");
       if (lede) {
-        const names = ["taxes", "gym cancellations", "birthdays", "landlord notices", "thank-you notes"];
-        lede.innerHTML = '<span class="sr-only">Real postcards and letters for taxes, gym cancellations, birthdays, landlord notices and thank-you notes.</span><span aria-hidden="true">Real postcards and letters for <span class="rot">' + names.map((n, i) => '<b class="' + (i ? "" : "on") + '">' + n + "</b>").join("") + "</span></span>";
+        const names = ["tax letters", "gym cancellations", "birthday cards", "landlord notices", "thank-you notes"];
+        lede.innerHTML = '<span class="sr-only">We print and mail your tax letters, gym cancellations, birthday cards, landlord notices and thank-you notes.</span><span aria-hidden="true">We print and mail your <span class="rot">' + names.map((n, i) => '<b class="' + (i ? "" : "on") + '">' + n + "</b>").join("") + "</span></span>";
         const words = [...lede.querySelectorAll(".rot b")];
         let k = 0;
         setInterval(() => {
