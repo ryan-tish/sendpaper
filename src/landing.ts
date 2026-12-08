@@ -45,20 +45,19 @@ function priceCompare() {
   const ours = PRODUCTS.letter.cents;
   const rows = [{ name: BRAND, cents: ours, note: "Up to 3 typed pages or a 6-page PDF, postage included", us: true }, ...[...LETTER_RIVALS].sort((a, b) => a.cents - b.cents).map((r) => ({ ...r, us: false }))];
   const max = Math.max(...rows.map((r) => r.cents));
-  const less = Math.round((1 - ours / Math.min(...LETTER_RIVALS.map((r) => r.cents))) * 100);
   return `<div class="cmp">
-        <div class="cmp-txt"><span class="eyebrow">Compare</span><h2 id="cmp-h">The lowest price for a letter, no account needed</h2><p>${less}% less than the next-cheapest service that lets you send without signing up.</p></div>
+        <div class="cmp-txt"><span class="eyebrow">Compare</span><h2 id="cmp-h">The lowest price for a letter, no account needed</h2></div>
         <ol class="bars" aria-labelledby="cmp-h">${rows.map((r, i) => `<li${r.us ? ' class="us"' : ""} style="--i:${i}" tabindex="0"><span class="nm">${esc(r.name)}</span><span class="bar"><i style="--w:${((r.cents / max) * 100).toFixed(1)}%"></i></span><b>${usd(r.cents)}</b><span class="tip" role="tooltip">${esc(r.note)}</span></li>`).join("")}</ol>
-        <p class="cmp-note">One-page black-and-white letter with First-Class postage, at each service's posted price, checked ${LETTER_RIVALS_CHECKED}. <a href="/guides">See the full comparisons</a>.</p>
+        <p class="cmp-note">One-page letter with postage. Posted prices, checked ${LETTER_RIVALS_CHECKED}.</p>
       </div>`;
 }
 
 // Fourth pricing card on the homepage (Ryan, 2026-12-07: replaces the separate Enterprise band). Same five rows as the
 // product cards so the subgrid lines up.
-const ENTERPRISE_CARD = `<div class="card pcard"><div class="kart" aria-hidden="true"><svg viewBox="0 0 160 100" width="168" height="105"><rect class="pp" x="44" y="6" width="96" height="58" rx="5"/><rect class="pp" x="32" y="20" width="96" height="58" rx="5"/><rect class="pp" x="20" y="34" width="96" height="58" rx="5"/><path class="ln" d="M24 38l44 28 44-28"/></svg></div>
+const ENTERPRISE_CARD = `<div class="card pcard ent-card"><div class="kart" aria-hidden="true"><svg viewBox="0 0 160 100" width="168" height="105"><rect class="pp" x="44" y="6" width="96" height="58" rx="5"/><rect class="pp" x="32" y="20" width="96" height="58" rx="5"/><rect class="pp" x="20" y="34" width="96" height="58" rx="5"/><path class="ln" d="M24 38l44 28 44-28"/></svg></div>
           <h3>Enterprise</h3>
           <p class="purpose">For bulk or monthly sending</p>
-          <div class="price">Custom</div>
+          <div class="price" aria-hidden="true"></div>
           <a class="btn" href="/enterprise">Talk to us</a></div>`;
 
 const CSS = `
@@ -115,13 +114,16 @@ const CSS = `
 .btn.stamp:hover, .btn.stamp:focus-visible { opacity: 1; rotate: -4deg; }
 .btn.stamp svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (prefers-reduced-motion: reduce) { .btn.stamp { transition: none; } }
-/* Pricing: four cards on the homepage (three products + Enterprise). */
+/* Pricing: four cards on the homepage (three products + Enterprise). Enterprise wears the soft green so it reads as
+   a different kind of offer (Ryan, 2026-12-07). */
+.pcard.ent-card { background: var(--green-soft); border-color: var(--green-line); }
+.pcard.ent-card .kart { background: color-mix(in srgb, var(--card) 70%, transparent); }
 .prices.three.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1020px) { .prices.three.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .prices.three.four { grid-template-columns: minmax(0, 1fr); } }
 /* Price comparison (Ryan, 2026-12-07): one series, so no legend; Sendpaper is the green bar, rivals are neutral.
    Bars are anchored at the left, 4px rounded at the data end, and every bar carries its price. */
-.cmp { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 20px 48px; align-items: center; padding: 32px 36px; border: 1px solid var(--rule); border-radius: 20px; background: var(--card); }
+.cmp { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 20px 48px; align-items: center; }
 .cmp-txt { display: grid; gap: 8px; }
 .cmp-txt h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); letter-spacing: -0.025em; line-height: 1.2; }
 .cmp-txt p { color: var(--soft); }
@@ -142,7 +144,7 @@ const CSS = `
 .cmp.reveal .bars b { transition: opacity .4s ease calc(.75s + var(--i) * .14s); }
 .cmp.reveal:not(.in) .bar i { width: 0; }
 .cmp.reveal:not(.in) .bars b { opacity: 0; }
-@media (max-width: 860px) { .cmp { grid-template-columns: minmax(0, 1fr); padding: 26px 22px; } .cmp .bars li { grid-template-columns: 104px minmax(0, 1fr) 52px; gap: 10px; } .cmp .tip { left: 0; white-space: normal; } }
+@media (max-width: 860px) { .cmp { grid-template-columns: minmax(0, 1fr); } .cmp .bars li { grid-template-columns: 104px minmax(0, 1fr) 52px; gap: 10px; } .cmp .tip { left: 0; white-space: normal; } }
 .faq { max-width: 760px; gap: 20px; }
 .guides-home .glist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .guides-home .glist a { color: var(--ink); text-decoration: none; transition: border-color .15s; }
@@ -215,7 +217,7 @@ export function landing() {
     <div class="works"><span>Works with</span>${CLIENTS.map(([n, p]) => `<a href="${esc(docsUrl(p))}">${esc(n)}</a>`).join("")}<span>and anything that speaks MCP or REST</span></div>
 
     <section id="pricing">
-      <div class="section-head"><span class="eyebrow">Pricing</span><h2>Pay per piece.</h2><p class="soft">No subscription or account needed.</p></div>
+      <div class="section-head"><span class="eyebrow">Pricing</span><h2>Pay per piece</h2><p class="soft">No subscription or account needed.</p></div>
       ${kindCards("h3", ENTERPRISE_CARD)}
     </section>
 
