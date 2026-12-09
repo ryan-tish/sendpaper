@@ -6,6 +6,7 @@
 import { BASE_URL, BRAND, COLOR_LETTER_CENTS, EXPRESS_CENTS, LIMITS, PRODUCTS } from "./config.ts";
 import { docsUrl, page } from "./layout.ts";
 import { esc } from "./render.ts";
+import { CARD_GLYPHS, type CardGlyph } from "./card-art.ts";
 import { GUARDRAIL } from "./usecases.ts";
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -39,11 +40,14 @@ type Guide = {
 };
 export type CardCat = "proof" | "documents" | "agents" | "compare";
 // The thumbnail must depict what the article is about (Ryan, 2026-11-13: two comparison cards showed "Lob").
-// track = certified mail / tracking / delivery (caption "USPS Certified Mail"); letter = a letter someone writes
-// (caption "Re:"); pdf = uploading or mailing a document file; chat = AI agents; postcard = postcards and cards;
-// compare = comparisons ONLY, and it always draws the card's own rival (compareList passes `vs`).
-// `caption` replaces the small mono line on track/letter/pdf/postcard when the default would be wrong for the topic.
-export type CardArt = "track" | "letter" | "pdf" | "chat" | "postcard" | "compare";
+// Since 2026-12-08 (Ryan picked option C) every card is a tilted postage stamp holding a drawing from card-art.ts,
+// and each article gets its OWN drawing: certified = what certified mail is, steps = a how-to, receipt = return
+// receipt, label = forms/labels, online = sending online, regcert = registered vs certified, gym = gym contracts,
+// cancel = cancelling by mail, claims = court/evidence, abroad = mail from another country, agent = AI agents,
+// letter = a letter someone writes, pdf = a document file, postcard = postcards. compare = comparisons ONLY (the
+// card's label names the rival). Old names still work for retired guides: track -> certified, chat -> agent.
+// For a new topic, add a drawing to card-art.ts rather than reusing a sibling's. `caption` is no longer drawn.
+export type CardArt = CardGlyph | "track" | "chat";
 
 // Every guide ever published. Retired ones (Ryan, 2026-10-08: "remove all articles except the Lob comparison") stay here so
 // they can be restored by deleting `retired`; their URLs 301 to /guides (RETIRED_PATHS, in web.ts) and leave the sitemap.
@@ -390,29 +394,14 @@ export const INDEX_CSS = `
 export type IndexCard = { href: string; title: string; blurb: string; tag: string; cat: CardCat; date: string; art: CardArt; label: string; caption?: string; vs?: string };
 const CATS: [CardCat | "all", string][] = [["all", "All guides"], ["proof", "Proof of delivery"], ["documents", "Documents"], ["agents", "AI agents"], ["compare", "Comparisons"]];
 const fmtDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
-const bars = (ws: number[], cls = "") => ws.map((w, i) => `<i class="bar ${cls}${i % 3 === 1 ? " b2" : i % 3 === 2 ? " b3" : ""}" style="width:${w}%"></i>`).join("");
 
+const GLYPH_FOR: Partial<Record<CardArt, CardGlyph>> = { track: "certified", chat: "agent" };
 function thumbArt(c: IndexCard) {
-  const cap = (fallback: string) => esc(c.caption ?? fallback);
-  switch (c.art) {
-    case "track":
-      return `<div class="mock"><span class="mk">${cap("USPS Certified Mail")}</span><div class="trk"><span><i class="dot on"></i>Mailed</span><span><i class="dot on"></i>In transit</span><span><i class="dot"></i>Delivered</span></div>${bars([80, 55])}</div>`;
-    case "letter":
-      return `<div class="mock page"><span class="mk">${cap("Re:")}</span>${bars([90, 70, 84, 46])}<svg class="sig" viewBox="0 0 80 20" aria-hidden="true"><path d="M2 14c6-10 10-10 12 0s6-12 10-2 6 4 10-4 8 10 14 2 10-6 30 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>`;
-    case "pdf":
-      return `<div class="stack"><div class="mock page back"></div><div class="mock page back2"></div><div class="mock page"><span class="pdf">PDF</span>${bars([88, 64, 76])}<span class="mk dim">${cap("8.5 × 11")}</span></div></div>`;
-    case "chat":
-      return `<div class="mock"><span class="bub">Mail a letter to Sam…</span><span class="tool"><i class="dot on"></i>create_letter</span><span class="bub you">Preview and checkout link ready.</span></div>`;
-    case "postcard":
-      return `<div class="mock post"><svg class="ph" viewBox="0 0 60 80" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="80"/><circle cx="42" cy="20" r="7"/><path d="M0 70 18 44 30 56 42 40 60 62V80H0Z"/></svg><div class="pb"><i class="stp"></i><span class="mk">${cap("Wish you were here")}</span>${bars([92, 70, 80])}</div></div>`;
-    case "compare":
-      // Rows, not side-by-side columns, so a long rival name ("LetterStream", "Certified Mail Labels") has the full width.
-      return `<div class="mock vs"><div><span class="mk">${esc(c.vs ?? "")}</span>${bars([86, 60])}</div><div><span class="mk us">${esc(BRAND)}</span>${bars([94, 74], "g")}</div></div>`;
-  }
+  const g = GLYPH_FOR[c.art] ?? (c.art as CardGlyph);
+  return `<div class="stamp"><div class="sti"><svg viewBox="0 0 160 100" aria-hidden="true">${CARD_GLYPHS[g]}</svg></div></div>`;
 }
-
 function indexCard(c: IndexCard) {
-  return `<a class="gcard" href="${esc(c.href)}" data-cat="${c.cat}"><div class="thumb" aria-hidden="true"><span class="tl">${esc(c.label)}</span>${thumbArt(c)}</div>
+  return `<a class="gcard" href="${esc(c.href)}" data-cat="${c.cat}"><div class="thumb" aria-hidden="true">${thumbArt(c)}<div class="tx"><span class="tk">${c.cat === "compare" ? "Comparison" : `${esc(BRAND)} guide`}</span><span class="tl">${esc(c.label)}</span></div></div>
     <div class="gmeta"><span class="chip">${esc(c.tag)}</span><time datetime="${c.date}">${fmtDate(c.date)}</time></div><b>${esc(c.title)}</b><span class="gx">${esc(c.blurb)}</span></a>`;
 }
 
@@ -431,30 +420,22 @@ const CARDS_CSS = `
 .gcard .gx { color: var(--soft); font: 400 .98rem/1.55 var(--f-ui); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .gmeta { display: flex; align-items: center; gap: 12px; font-size: .9rem; color: var(--faint); margin-top: 6px; }
 .chip { background: var(--tint); border: 1px solid var(--rule); color: var(--ink); font: 500 .8rem var(--f-ui); padding: 3px 9px; border-radius: 6px; }
-.thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; border: 1px solid var(--rule); background: var(--tint); overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 14px; padding: 0 18px 0 22px; transition: border-color .15s; container-type: inline-size; }
+/* Thumbnail = a tilted postage stamp + the label (Ryan, 2026-12-08, option C). The stamp's dotted border is the
+   card's own background colour, so it reads as perforations; same idea as the hero's .btn.stamp. */
+.thumb { --tb: color-mix(in srgb, var(--green) 9%, var(--tint)); position: relative; aspect-ratio: 16 / 9; border-radius: 12px; border: 1px solid var(--rule); background: var(--tb); overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 6%; padding: 0 5% 0 6%; transition: border-color .15s; container-type: inline-size; }
 .gcard:hover .thumb { border-color: var(--green-line); }
-/* The label is sized to the CARD (container units), not the window: cards stop growing at 340px on wide screens while
-   vw kept growing, so "Sendpaper vs. LetterStream" ran under the mock (2026-11-13). 7.2cqi fits a 12-letter word in the
-   label column at every card width; break-word is only a safety net (check-article.ts caps label words at 12 letters). */
-.thumb .tl { font: 400 clamp(1rem, 7.2cqi, 2.1rem)/1.12 var(--f-ui); letter-spacing: -0.035em; color: var(--ink); overflow-wrap: break-word; min-width: 0; }
-.thumb .mock { background: var(--card); border: 1px solid var(--rule); border-radius: 9px; padding: 12px; display: grid; gap: 7px; box-shadow: 0 6px 18px rgba(13, 21, 18, .06); }
-.thumb .mk { font: 500 .62rem var(--f-mono); color: var(--faint); text-transform: uppercase; letter-spacing: .06em; } .thumb .mk.dim { justify-self: end; }
-.thumb .bar { display: block; height: 5px; border-radius: 3px; background: var(--rule); } .thumb .bar.b2 { background: var(--green-line); } .thumb .bar.g { background: var(--green); opacity: .75; } .thumb .bar.g.b2 { background: var(--lime); opacity: 1; }
-.thumb .trk { display: grid; gap: 5px; font: 500 .66rem var(--f-ui); color: var(--soft); } .thumb .trk span { display: flex; align-items: center; gap: 6px; }
-.thumb .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--rule); flex: none; } .thumb .dot.on { background: var(--green); }
-.thumb .page { aspect-ratio: 8.5 / 11; max-height: 86%; justify-self: center; width: 62%; align-content: start; padding: 10px; }
-.thumb .sig { width: 60%; color: var(--green); margin-top: 4px; }
-.thumb .stack { position: relative; height: 100%; display: grid; align-items: center; justify-items: center; }
-.thumb .stack .page { grid-area: 1 / 1; width: 54%; max-height: 74%; position: relative; z-index: 2; }
-.thumb .stack .back { transform: translate(14px, -8px) rotate(6deg); z-index: 0; } .thumb .stack .back2 { transform: translate(7px, -4px) rotate(3deg); z-index: 1; }
-.thumb .pdf { justify-self: start; font: 700 .6rem var(--f-mono); color: #fff; background: var(--green); border-radius: 3px; padding: 2px 5px; }
-.thumb .bub { font: 400 .66rem/1.35 var(--f-ui); background: var(--tint); border: 1px solid var(--rule); border-radius: 8px; padding: 6px 8px; color: var(--ink); justify-self: end; max-width: 92%; }
-.thumb .bub.you { justify-self: start; background: var(--green-soft); border-color: var(--green-line); }
-.thumb .tool { display: flex; align-items: center; gap: 6px; font: 500 .62rem var(--f-mono); color: var(--soft); }
-.thumb .vs { gap: 12px; } .thumb .vs > div { display: grid; gap: 6px; min-width: 0; } .thumb .vs .mk { overflow-wrap: anywhere; } .thumb .vs .mk.us { color: var(--green); }
-.thumb .post { grid-template-columns: 1fr 1fr; gap: 9px; padding: 8px; aspect-ratio: 3 / 2; }
-.thumb .post .ph { width: 100%; height: 100%; border-radius: 5px; } .thumb .post .ph rect { fill: var(--green-line); } .thumb .post .ph circle { fill: var(--lime); } .thumb .post .ph path { fill: var(--green); }
-.thumb .post .pb { display: grid; gap: 6px; align-content: start; padding-top: 2px; } .thumb .post .stp { justify-self: end; width: 16px; height: 19px; border: 1.5px dashed var(--green); border-radius: 2px; } .thumb .post .mk { font-family: var(--f-ui); text-transform: none; letter-spacing: 0; font-style: italic; }
+.thumb .stamp { aspect-ratio: 4 / 3; background: var(--card); border: 7px dotted var(--tb); padding: 7px; display: grid; rotate: -2.5deg; box-shadow: 0 6px 16px rgba(13, 21, 18, .08); transition: rotate .25s cubic-bezier(.3, 1.6, .5, 1); }
+.gcard:nth-child(3n+2) .thumb .stamp { rotate: 2deg; } .gcard:nth-child(3n) .thumb .stamp { rotate: -1.2deg; }
+.gcard:hover .thumb .stamp { rotate: 0deg; }
+.thumb .sti { border: 1.5px dashed var(--green-line); display: grid; place-items: center; padding: 4px; min-height: 0; }
+.thumb svg { width: 100%; height: 100%; color: var(--green); overflow: visible; }
+.thumb svg .w { fill: var(--card); } .thumb svg .ws { stroke: var(--card); } .thumb svg .k { fill: var(--ink); } .thumb svg .ks { stroke: var(--ink); }
+.thumb .tx { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.thumb .tk { font: 600 clamp(.5rem, 2.6cqi, .66rem) var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--green); border: 1.5px solid var(--green); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+/* Sized to the CARD (container units), not the window (2026-11-13: "Sendpaper vs. LetterStream" overflowed); fits a
+   12-letter word in the label column (check-article.ts caps label words at 12 letters). */
+.thumb .tl { font: 400 clamp(.95rem, 6.2cqi, 1.9rem)/1.12 var(--f-ui); letter-spacing: -0.035em; color: var(--ink); overflow-wrap: break-word; min-width: 0; max-width: 100%; }
+@media (prefers-reduced-motion: reduce) { .thumb .stamp { transition: none; } }
 .more-uc { display: grid; gap: 4px; padding: 18px 20px; border: 1px solid var(--rule); border-radius: 12px; background: var(--tint); color: var(--ink); text-decoration: none; margin-top: 18px; } .more-uc b { font-weight: 600; } .more-uc span { color: var(--soft); font-size: .95rem; } .more-uc:hover b { color: var(--green); }
 `;
 

@@ -53,6 +53,8 @@ if (card && entry) {
     if (!card.label.includes(entry.rival)) problems.push(`comparison card label should name ${entry.rival}`);
     if (longWords(entry.rival).length) problems.push(`rival name has a word over ${MAX_WORD} letters; check its card thumbnail by eye`);
   } else if (card.art === "compare") problems.push("only comparison pages may use the compare art");
+  // Each article has its own drawing (Ryan, 2026-12-08: six certified cards all showed the same picture).
+  else if (articleList().some((c) => c.href !== path && c.art === card.art)) problems.push(`card art "${card.art}" is already used by another article; add a new drawing to src/card-art.ts`);
   // No OTHER competitor's name anywhere on this card's thumbnail.
   const thumbText = `${card.label} ${card.caption ?? ""} ${card.vs ?? ""}`.toLowerCase();
   for (const r of COMPARES.map((c) => c.rival)) {
