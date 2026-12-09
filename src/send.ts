@@ -211,7 +211,8 @@ export const KIND_ART: Record<SendKind, string> = {
   certified: `<svg viewBox="0 0 160 100" width="168" height="105"><rect class="pp" x="20" y="16" width="120" height="72" rx="5"/><path class="ln" d="M32 34h44M32 44h56M32 54h40"/><rect class="seal" x="98" y="24" width="32" height="26" rx="3"/><path class="tick" d="m106 37 5 5 10-10"/><path class="bar" d="M32 68v10M35 68v10M39 68v10M44 68v10M47 68v10M52 68v10M55 68v10M60 68v10M64 68v10M67 68v10M72 68v10M75 68v10M80 68v10"/></svg>`,
 };
 
-// The three product cards: drawing, name, purpose line, "from" price, near-black button. Used by the homepage
+// The three product cards: drawing, name, purpose line, "from" price, green button (Ryan, 2026-12-08: product
+// buttons green so they stand out; the homepage Enterprise card's "Talk to us" stays near-black). Used by the homepage
 // #pricing section and the /send chooser (Ryan, 2026-11-13: "/send should match the pricing page, less details,
 // really easy to click"). The button's ::after stretches over the card, so the whole card is one click target.
 // `h` is the card title's heading level: h3 under the homepage's Pricing h2, h2 on /send (straight under the h1).
@@ -222,7 +223,7 @@ ${SEND_KINDS.map((k) => `<div class="card pcard"><div class="kart" aria-hidden="
           <${h}>${KIND_INFO[k].title}</${h}>
           <p class="purpose">${KIND_INFO[k].purpose}</p>
           <div class="price"><small>from</small>${usd(KIND_INFO[k].cents)}</div>
-          <a class="btn" href="/send/${k}">${KIND_INFO[k].cta}</a></div>`).join("")}${extra}
+          <a class="btn green" href="/send/${k}">${KIND_INFO[k].cta}</a></div>`).join("")}${extra}
       </div>`;
 
 export const KIND_CARDS_CSS = `
