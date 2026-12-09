@@ -109,7 +109,7 @@ export const ARTICLES: Article[] = [
     faqs: [
       ["Does certified mail need a signature?", "Normally, yes: the recipient or someone accepting it for them signs, and USPS keeps the signature with its delivery record. To have a copy sent to you, add a return receipt."],
       ["What happens if no one is home?", "USPS records a delivery attempt and leaves a notice. The recipient can pick it up at the post office or request redelivery; if it isn't claimed within 15 days, it's returned to the sender. Tracking shows the attempt, which isn't the same as delivery."],
-      ["Is certified mail the same as registered mail?", "No. Registered Mail is a separate, more secure and more expensive USPS service for valuables, with insurance up to $50,000 included based on declared value. Certified Mail is for proof of mailing and delivery, not for protecting what's inside."],
+      ["Is certified mail the same as registered mail?", "No. Registered Mail is a separate, more secure and more expensive USPS service for valuables, with insurance up to $50,000 included based on declared value. Certified Mail is for proof of mailing and delivery, not for protecting what's inside. See [registered vs. certified mail, side by side](/registered-vs-certified-mail)."],
       [`Can I send certified mail online with ${BRAND}?`, `Yes. Type a letter or [upload a PDF](/send/letter?source=pdf), choose Certified, and we print it and mail it by USPS Certified Mail, or have an AI agent like Claude send it for you. More on [sending certified mail online](/certified-mail-online).`],
     ],
     sources: [
@@ -1105,6 +1105,106 @@ Sincerely,
       ["LetterStream: Certified Mail", "https://www.letterstream.com/certified-mail/"],
     ],
     sourceNote: "USPS rules checked December 6, 2026. Online services change their features and prices; check each one's own page before you buy.",
+  },
+  {
+    // Certified-mail slate #5 (content-ops seo/2026-11-24-certified-mail-slate.md): "registered mail vs certified
+    // mail" 3,600/mo at difficulty 0, "registered mail" 5,400/mo. Ledger: sources/registered-vs-certified-mail.md.
+    // No USPS dollar fees on the page (Ryan's 2026-10-08 call for the hub); the price gap is stated as a ratio.
+    slug: "registered-vs-certified-mail",
+    navLabel: "Registered vs. certified mail",
+    kicker: "Certified mail",
+    title: "Registered mail vs. certified mail: proof of delivery, or maximum security?",
+    metaTitle: "Registered Mail vs. Certified Mail: Which One Do You Need?",
+    description: "Certified Mail proves you sent a letter and whether it was delivered. Registered Mail is USPS's most secure, insured service for valuables. Compare the two.",
+    lede: "Certified Mail is for proof. Registered Mail is for valuables.",
+    checked: "December 8, 2026",
+    published: "2026-12-08",
+    modified: "2026-12-08",
+    card: { cat: "proof", date: "2026-12-08", art: "track", label: "Registered vs Certified", blurb: "Proof of delivery or maximum security: what each one gives you, what it costs, and which one your letter needs." },
+    answer: [
+      "**For an ordinary letter you need proof of, send it certified. Use Registered Mail when what's inside is valuable.** Certified Mail gives you a mailing receipt and a USPS record of delivery.",
+      "Registered Mail is USPS's most secure service. It's tracked with receipts from the counter to delivery and insured up to $50,000. But it costs at least about four times as much, and you have to hand it to a postal employee.",
+    ],
+    sections: [
+      {
+        id: "what",
+        h: "First, what each one is",
+        ps: [
+          "Both are **extra services** you add to a letter or package sent by First-Class Mail or Priority Mail. Neither is a separate kind of mail, and neither changes the mail class. Certified Mail adds a record. Registered Mail adds records, insurance and secure handling.",
+          "**Certified Mail** is about proof. You get [a mailing receipt and a record of delivery](https://pe.usps.com/text/dmm300/503.htm), so you can show you sent the letter and whether it was delivered. People use it for notices, disputes and letters to agencies. More on [what certified mail proves, with examples](/what-is-certified-mail).",
+          "**Registered Mail** is about security. USPS calls it [the most secure service it offers](https://pe.usps.com/text/dmm300/503.htm): it uses a system of receipts to monitor the item from acceptance to delivery, and it includes insurance for items with a value. People use it for valuables and documents that would be costly to lose.",
+        ],
+      },
+      {
+        id: "side",
+        h: "Registered vs. certified mail, side by side",
+        ps: ["The same questions for each, from USPS's rules:"],
+        table: {
+          head: ["", "Certified Mail", "Registered Mail"],
+          rows: [
+            ["What it's for", "Proof you mailed it and whether it was delivered", "Protecting something valuable in transit"],
+            ["How it's handled", "Like ordinary mail, with a delivery record", "Receipts at each step; kept apart from other mail in a secure area"],
+            ["Insurance", "None (except what Priority Mail already includes)", "Included, up to $50,000. You must declare the full value"],
+            ["Mailing receipt and delivery record", "Yes", "Yes"],
+            ["Return receipt (the signature, sent to you)", "Can be added", "Can be added"],
+            ["Where you mail it", "At a post office counter, or a mailbox if you don't need a postmarked receipt", "Handed to a postal employee, or a rural carrier (no collection box)"],
+            ["Packaging rules", "None beyond the usual", "Sealed envelope; no padded, plastic or Tyvek mailers; strict tape rules"],
+            ["To other countries", "No, domestic mail only (includes APO/FPO and US territories)", "Yes, for documents sent by First-Class Mail International"],
+            ["USPS fee", "The lower of the two", "At least about 4 times the Certified Mail fee, more for higher declared values"],
+            ["Common uses", "Landlord notices, cancellations, payment demands, replies to the IRS", "Jewelry, coins, stock certificates, original documents with a cash value"],
+          ],
+        },
+        after: [
+          "**In one line:** if you need proof a letter was delivered, send it certified. If you need what's inside to be protected and insured, send it registered.",
+          "These are common choices, not rules: if a lease, contract, law or notice names the method, use that one. Browse [ready-made certified letters by situation](/use-cases).",
+        ],
+      },
+      {
+        id: "secure",
+        h: "Why Registered Mail is the most secure",
+        ps: [
+          "USPS's mail manual says registered items are [handled separately](https://pe.usps.com/text/imm/immc3_007.htm) from all other mail and kept in a secure area with restricted access. Each item carries a red **Label 200**, and receipts follow it from acceptance to delivery ([DMM 503, 2.1](https://pe.usps.com/text/dmm300/503.htm)).",
+          "That security comes with rules. You must hand it to a postal employee at a post office, or to your carrier on a rural route. It can't go in a collection box or a street mailbox. The envelope must be securely sealed, and tape must be the kind that visibly damages the envelope if removed. Padded envelopes and plastic, glossy or Tyvek mailers aren't accepted, and clerks aren't allowed to help you seal it ([DMM 503, 2.1.1 and 2.3](https://pe.usps.com/text/dmm300/503.htm)).",
+          "You also declare the item's **full value**. The insurance and the fee are based on it, up to $50,000. Something with no value can still be registered, but without insurance.",
+        ],
+      },
+      {
+        id: "when",
+        h: "When Registered Mail is worth it",
+        ps: [
+          "**It's worth it when losing the item would cost you money.** Jewelry, coins, bonds and other originals with a cash value are the classic cases. It's also the one of the two that works abroad: USPS sells Registered Mail for documents sent by First-Class Mail International, ([IMM 332](https://pe.usps.com/text/imm/immc3_008.htm)). Certified Mail is for domestic mail only, which includes military (APO/FPO) addresses and US territories ([DMM 503, Exhibit 1.4.2](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**For a letter, Certified Mail usually does the job.** A notice, a cancellation or a reply to an agency has no cash value to insure. What matters is showing it was delivered. Certified Mail gives you that for a fraction of the price, and you can [add a return receipt](/certified-mail-vs-return-receipt) to get the signature.",
+          "**From our research:** we checked gym-contract law in all 50 states and DC. For cancelling in the cooling-off window, Tennessee's law names only registered mail, and Louisiana's names registered mail or delivering it in person ([see the state-by-state table](/gym-cancellation-laws-by-state)). When a law names the method like that, use it.",
+        ],
+      },
+      {
+        id: "how",
+        h: "How to send each one",
+        ps: [
+          "**Registered Mail:** take the sealed letter or package to a post office counter. Tell the clerk you want Registered Mail and declare the full value. Keep the receipt: its number tracks the item.",
+          `**Certified Mail:** buy it at the counter with PS Form 3800, print a label through an online postage service and mail it yourself, or have a service print and mail the letter for you. Here's [how to send certified mail, step by step](/how-to-send-certified-mail). ${BRAND} mails certified letters for ${CERT}, or ${RR} with a return receipt. We don't offer Registered Mail.`,
+        ],
+      },
+    ],
+    cta: {
+      title: "Send a certified letter without the post office",
+      primary: ["Send a certified letter", "/send/certified"],
+      secondary: ["Ask your AI agent to send it", docsUrl("/quickstart")],
+    },
+    faqs: [
+      ["Is registered mail faster than certified mail?", "No. Neither service is meant to speed up delivery, and USPS doesn't publish a separate delivery time for either. Both are added to a mail class like First-Class Mail or Priority Mail. If speed matters, choose a faster mail class."],
+      ["Can I put registered mail in a mailbox?", "No. Registered Mail has to be handed to a postal employee at a post office, or to a rural carrier on a rural route ([DMM 503, 2.1.3](https://pe.usps.com/text/dmm300/503.htm)). Certified Mail can go in a mailbox with the postage and fees on it, but then you don't get a receipt postmarked by a clerk."],
+      ["Does registered mail come with a return receipt?", "Not automatically. You can add a return receipt to either Registered Mail or Certified Mail at the time of mailing, to get the recipient's signature sent to you."],
+      ["Is registered mail more legally valid than certified mail?", "Neither is more valid in general. What counts is the method a law, contract or notice names. Some name certified mail, some registered, some accept either. We print and mail letters and don't give legal advice; if you're not sure, check the document or ask a professional."],
+      [`Can I send registered mail with ${BRAND}?`, `No. We send letters by USPS Certified Mail, with or without a return receipt. For Registered Mail, go to a post office counter.`],
+    ],
+    sources: [
+      ["USPS Domestic Mail Manual 503: domestic eligibility (Exhibit 1.4.2), delivery options (1.5.1), Registered Mail (2.0), Certified Mail (3.0)", "https://pe.usps.com/text/dmm300/503.htm"],
+      ["USPS International Mail Manual 331: Registered Mail description and handling", "https://pe.usps.com/text/imm/immc3_007.htm"],
+      ["USPS International Mail Manual 332: Registered Mail availability", "https://pe.usps.com/text/imm/immc3_008.htm"],
+      ["USPS: insurance and extra services (Registered Mail, Certified Mail)", "https://www.usps.com/ship/insurance-extra-services.htm"],
+      ["USPS Notice 123: price list (effective October 4, 2026)", "https://pe.usps.com/text/dmm300/Notice123.htm"],
+    ],
   },
 ];
 
