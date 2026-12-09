@@ -5,7 +5,7 @@ import { page } from "./layout.ts";
 import { AddressSchema, getOrder, listOrders, SenderAddressSchema, setAddresses, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
 import { stripe } from "./payments.ts";
 import { postgridMode, printProofUrl, sendToPrint, syncPrint } from "./fulfill.ts";
-import { AddressCheckError, assertDeliverable } from "./addresscheck.ts";
+import { AddressCheckError, assertDeliverable, explainPrintRefusal } from "./addresscheck.ts";
 import { addressBlock, esc, printSheet } from "./render.ts";
 import { listReviews, setReviewApproved } from "./offer.ts";
 import { resetStats, statsPage } from "./stats.ts";
@@ -63,7 +63,7 @@ admin.get("/", async (req, res) => {
 // Fix an address before printing, e.g. one PostGrid's live check refused. Validated by the same schemas as new orders.
 const editable = (o: OrderRow) => !o.print_id && (o.status === "paid" || o.status === "awaiting_payment");
 const FIELDS = ["name", "company", "line1", "line2", "city", "state", "zip"] as const;
-function addressForm(o: OrderRow) {
+function addressForm(o: OrderRow, open = false) {
   const inputs = (p: "to" | "from", a: SenderAddress) =>
     FIELDS.map((k) => `<label>${k}<input name="${p}_${k}" value="${esc((a as Record<string, string | undefined>)[k] ?? "")}"></label>`).join("") +
     (p === "from"
@@ -71,7 +71,7 @@ function addressForm(o: OrderRow) {
           .map((c) => `<option value="${c.code}"${c.code === ("country" in a && a.country ? a.country : "US") ? " selected" : ""}>${esc(c.name)}</option>`)
           .join("")}</select></label>`
       : "");
-  return `<details class="card"><summary><b>Edit addresses</b> <span class="soft">(before printing only; the old ones are kept in History)</span></summary>
+  return `<details class="card" id="edit"${open ? " open" : ""}><summary><b>Edit addresses</b> <span class="soft">(before printing only; the old ones are kept in History)</span></summary>
     <form method="post" action="/admin/orders/${o.id}/address" style="display:grid;gap:12px;margin-top:10px">
       <div class="grid"><fieldset style="display:grid;gap:6px"><legend>To (US only)</legend>${inputs("to", o.to_address)}</fieldset>
       <fieldset style="display:grid;gap:6px"><legend>From (any country; outside the US, state = region and zip = postcode, both optional)</legend>${inputs("from", o.from_address)}</fieldset></div>
@@ -134,7 +134,7 @@ admin.get("/orders/:id", async (req, res) => {
       <p><b>${esc(PRODUCTS[o.product].name)}</b> · ${esc(o.status)} · ${o.free_offer ? `<span class="pill ok">FREE · first postcard</span> (reject with "Cancel without refund")` : `$${(o.price_cents / 100).toFixed(2)}${o.discount_cents ? ` (after $${(o.discount_cents / 100).toFixed(2)} first-order discount)` : ""}`} · ${esc(o.customer_email ?? "no email")} · via ${esc(o.source)} ${esc(o.client ?? "")}</p>
       ${EXTRA_SERVICE[o.product] ? `<p><span class="pill ok">USPS ${EXTRA_SERVICE[o.product] === "certified_return_receipt" ? "Certified + return receipt" : "Certified"}</span> ${o.tracking_number ? `Tracking <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${esc(o.tracking_number)}" target="_blank" rel="noopener">${esc(o.tracking_number)}</a>` : "Tracking number appears after PostGrid hands it to USPS."}</p>` : ""}
       <div class="grid"><div class="card"><b>To</b>${addressBlock(o.to_address)}</div><div class="card"><b>From</b>${addressBlock(o.from_address)}</div></div>
-      ${editable(o) ? addressForm(o) : ""}
+      ${editable(o) ? addressForm(o, req.query.edit === "1") : ""}
       <p><a class="btn alt" href="/admin/orders/${o.id}/print" target="_blank">Open print sheet</a></p>
       ${printPanel}
       <div style="display:grid;gap:12px">
@@ -244,7 +244,17 @@ admin.post("/orders/:id/print-send", async (req, res) => {
     await sendToPrint(o);
     res.redirect(303, `/admin/orders/${o.id}`);
   } catch (e) {
-    res.status(409).send(page("Not sent", `<section><h1>Not sent to print</h1><p class="err">${esc(e instanceof Error ? e.message : String(e))}</p><p><a href="/admin/orders/${o.id}">Back to order</a></p></section>`, { noindex: true }));
+    const raw = e instanceof Error ? e.message : String(e);
+    console.error("print send", o.id, raw);
+    // An address refusal names the address and says what to fix, in plain words (2026-12-09, Ryan: the raw PostGrid
+    // text was unclear). Anything else shows PostGrid's own message as before.
+    const addr = explainPrintRefusal(raw, o.to_address, o.from_address);
+    const body = addr
+      ? `<p class="err"><b>${addr.field === "to" ? "Recipient address" : "Return address"} problem.</b> ${esc(addr.message)}</p>
+         <p>Nothing was printed or charged by PostGrid. Fix the ${addr.field === "to" ? "<b>To</b>" : "<b>From</b>"} address under <b>Edit addresses</b> on the order (it's re-checked with USPS when you save), then click Approve again.</p>
+         <details><summary class="soft">PostGrid's exact words (for support)</summary><p class="soft"><code>${esc(raw)}</code></p></details>`
+      : `<p class="err">${esc(raw)}</p>`;
+    res.status(409).send(page("Not sent", `<section><h1>Not sent to print</h1>${body}<p><a href="/admin/orders/${o.id}${addr ? "?edit=1#edit" : ""}">${addr ? "Fix the address" : "Back to order"}</a></p></section>`, { noindex: true }));
   }
 });
 

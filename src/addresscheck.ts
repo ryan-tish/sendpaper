@@ -46,13 +46,30 @@ export const verifyKey = () => env.postgridVerifyKey || (env.postgridKey.startsW
 // Exactly what looks wrong, in plain words, and nothing else: PostGrid's raw codes ("line1: Missing Value: Suite
 // identifier") are logged for support but never shown (2026-12-06, Ryan: no error codes; say what's wrong). Each
 // known code becomes one sentence; anything unrecognised gets the general check-the-address sentence.
+// Order matters: the more specific rules come first, and at most two sentences are shown.
 const RULES: [RegExp, string][] = [
-  [/suite identifier|secondary|apartment|unit number/i, "This building needs an apartment or suite number. Add it in the Apt, suite box, e.g. Apt 4B or Suite 1200."],
+  // "Incorrect Value: Suite identifier" = a unit was given but USPS doesn't list it here (not a missing one).
+  [/incorrect value: (suite identifier|secondary)/i, "USPS doesn't list that apartment or suite number at this address. Check the unit number, or leave it out if the building has none."],
+  [/missing value: (suite identifier|secondary)|apartment|unit number/i, "This building needs an apartment or suite number. Add it in the Apt, suite box, e.g. Apt 4B or Suite 1200."],
+  // Grid addresses (Utah and elsewhere: "9400 S 700 E") need their N/S/E/W; USPS fails them without it.
+  [/street direction|directional/i, "The street is missing its direction (N, S, E or W). Grid addresses need both, e.g. 9400 S 700 E or 123 W Main St."],
+  [/street type|suffix/i, "The street type looks wrong (St, Ave, Rd, Dr, Way…). Check it against the real address, or for a grid address like 700 E, leave it out."],
   [/primary number|house number|street number|range/i, "USPS couldn't find that house number on this street. Check the number."],
   [/complete street|street information|street name|street not found|address not found/i, "USPS couldn't find this street address. Check the house number and the street name."],
   [/zip|postal/i, "The ZIP code doesn't match this street and city. Check the ZIP code."],
-  [/city|state|province/i, "The city and state don't match this ZIP code. Check the city, state and ZIP code."],
+  [/city|state|province|municipality/i, "The city and state don't match this ZIP code. Check the city, state and ZIP code."],
 ];
+
+// PostGrid's refusal when a print job is created, e.g. "You cannot send to '350 EXAMPLE STREET' …
+// ['generic: Missing Value: Complete Street Information']". Returns which address it means and the plain-words
+// reason (same sentences as the pre-checkout check), or null if it isn't an address refusal.
+export function explainPrintRefusal(raw: string, to: Addr, from: Addr): { field: "to" | "from"; message: string } | null {
+  const m = /cannot send (to|from)\b/i.exec(raw);
+  if (!m) return null;
+  const field = m[1].toLowerCase() === "to" ? "to" : "from";
+  const codes = /\[(.*)\]/s.exec(raw)?.[1] ?? raw;
+  return { field, message: messageFor(field === "to" ? to : from, codes) };
+}
 export function messageFor(a: Addr, errors: string) {
   const raw = errors.trim();
   const hits = [...new Set(RULES.filter(([re]) => re.test(raw)).map(([, m]) => m))];

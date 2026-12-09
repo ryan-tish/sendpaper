@@ -1,7 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { env } from "./config.ts";
-import { AddressCheckError, _resetAddressCache, assertDeliverable, describeField, messageFor, verifyKey } from "./addresscheck.ts";
+import { AddressCheckError, _resetAddressCache, assertDeliverable, describeField, explainPrintRefusal, messageFor, verifyKey } from "./addresscheck.ts";
 
 // A made-up address shaped like the real case (2026-11-19): a building's name on line 2 and no suite number. The
 // PostGrid answers are what its live check said about the real address on 2026-11-20.
@@ -102,4 +102,26 @@ test("PostGrid down or refusing the call never blocks an order (fail open, not c
   await assertDeliverable([{ field: "to", address: harborTower }, { field: "from", address: good }]);
   await assertDeliverable([{ field: "to", address: harborTower }]);
   assert.equal(calls.filter((c) => c.method === "POST").length, 3);
+});
+
+// Codes seen from PostGrid's live check in December 2026; the addresses here are made up.
+test("messages: street direction, street type, a wrong unit and a wrong city each get their own sentence", () => {
+  const grid = { line1: "1234 Example 700", city: "Exampleton", state: "UT", zip: "84000" };
+  assert.match(messageFor(grid, "line1: Missing Value: Street direction"), /^The street is missing its direction \(N, S, E or W\)/);
+  assert.match(messageFor(grid, "generic: Incorrect Value: Complete Street Information; line1: Incorrect Value: Street type"), /^The street type looks wrong/);
+  const wrongUnit = messageFor({ ...good, line2: "Apt 99" }, "line1: Incorrect Value: Suite identifier");
+  assert.match(wrongUnit, /^USPS doesn't list that apartment or suite number/);
+  assert.doesNotMatch(wrongUnit, /needs an apartment/);
+  assert.match(messageFor(good, "line1: Missing Value: Suite identifier"), /^This building needs an apartment/);
+  assert.match(messageFor(good, "city: Incorrect Value: Municipality"), /city and state don't match/);
+});
+
+test("a print-time refusal names the right address in plain words", () => {
+  const to = { line1: "1234 Example 700", city: "Exampleton", state: "UT", zip: "84000" };
+  const r = explainPrintRefusal("You cannot send to '1234 EXAMPLE 700' because it failed verification: ['line1: Missing Value: Street direction']", to, good);
+  assert.deepEqual(r?.field, "to");
+  assert.match(r!.message, /missing its direction/);
+  assert.doesNotMatch(r!.message, /Missing Value|line1:/);
+  assert.equal(explainPrintRefusal("You cannot send from 'X' ['generic: Missing Value: Complete Street Information']", to, harborTower)?.field, "from");
+  assert.equal(explainPrintRefusal("org_missing_payment_method_error", to, good), null);
 });
