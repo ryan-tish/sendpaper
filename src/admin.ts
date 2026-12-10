@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import express, { Router, type NextFunction, type Request, type Response } from "express";
 import { COUNTRIES, EXTRA_SERVICE, PRODUCTS, env } from "./config.ts";
+import { pool } from "./db.ts";
 import { page } from "./layout.ts";
 import { AddressSchema, getOrder, listOrders, SenderAddressSchema, setAddresses, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
 import { stripe } from "./payments.ts";
@@ -34,10 +35,67 @@ admin.use((_req, res, next) => {
 });
 admin.use(express.urlencoded({ extended: false }));
 
+// Revenue on the admin home page (Ryan, 2026-12-09): by month, YTD and run-rate. Counts what customers paid us (gross,
+// before Stripe and PostGrid costs) for orders that are paid, printing or mailed, dated by payment. Refunded and
+// cancelled orders, test orders and old free postcards are left out. Months and the year are Eastern time.
+const TZ = "America/New_York";
+const REVENUE_WHERE = `paid_at IS NOT NULL AND NOT is_test AND NOT free_offer AND status IN ('paid','printing','mailed')`;
+const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export async function revenueSummary() {
+  const [{ rows: months }, { rows: [t] }] = await Promise.all([
+    pool.query<{ month: string; orders: string; cents: string }>(
+      `SELECT to_char(date_trunc('month', paid_at AT TIME ZONE '${TZ}'), 'YYYY-MM') AS month, count(*) AS orders, COALESCE(sum(price_cents), 0) AS cents
+       FROM orders WHERE ${REVENUE_WHERE} GROUP BY 1 ORDER BY 1 DESC LIMIT 12`,
+    ),
+    pool.query<Record<string, string>>(
+      `SELECT
+         COALESCE(sum(price_cents) FILTER (WHERE paid_at AT TIME ZONE '${TZ}' >= date_trunc('month', now() AT TIME ZONE '${TZ}')), 0) AS mtd,
+         COALESCE(sum(price_cents) FILTER (WHERE paid_at AT TIME ZONE '${TZ}' >= date_trunc('year', now() AT TIME ZONE '${TZ}')), 0) AS ytd,
+         count(*) FILTER (WHERE paid_at AT TIME ZONE '${TZ}' >= date_trunc('year', now() AT TIME ZONE '${TZ}')) AS ytd_orders,
+         COALESCE(sum(price_cents) FILTER (WHERE paid_at >= now() - interval '30 days'), 0) AS last30,
+         count(*) FILTER (WHERE paid_at >= now() - interval '30 days') AS last30_orders,
+         COALESCE(sum(price_cents) FILTER (WHERE paid_at >= now() - interval '60 days' AND paid_at < now() - interval '30 days'), 0) AS prev30
+       FROM orders WHERE ${REVENUE_WHERE}`,
+    ),
+  ]);
+  const n = (k: string) => Number(t?.[k] ?? 0);
+  return {
+    months: months.map((m) => ({ month: m.month, orders: Number(m.orders), cents: Number(m.cents) })),
+    mtd: n("mtd"), ytd: n("ytd"), ytdOrders: n("ytd_orders"), last30: n("last30"), last30Orders: n("last30_orders"), prev30: n("prev30"),
+    // Run-rate = the last 30 days, annualized.
+    annualRunRate: Math.round((n("last30") * 365) / 30),
+  };
+}
+
+// A "← Back" link at the top of every admin page but the home page (Ryan, 2026-12-09). It goes to the page's parent,
+// not browser history, so it still works after a form post redirected back to the same page.
+const backLink = (href: string, label: string) => `<p style="margin:0 0 8px"><a href="${href}" class="soft" style="text-decoration:none">← ${label}</a></p>`;
+
+function revenuePanel(r: Awaited<ReturnType<typeof revenueSummary>>) {
+  const tile = (label: string, value: string, sub: string) =>
+    `<div class="card" style="gap:4px"><span class="soft" style="font-size:.82rem">${label}</span><b style="font-size:1.5rem">${value}</b><span class="soft" style="font-size:.8rem">${sub}</span></div>`;
+  const change = r.prev30 ? `${r.last30 >= r.prev30 ? "+" : "−"}${Math.abs(Math.round(((r.last30 - r.prev30) / r.prev30) * 100))}% vs the 30 days before` : "nothing in the 30 days before";
+  const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const rows = r.months.map((m) => `<tr><td>${monthName(m.month)}</td><td>${m.orders}</td><td>${usd(m.cents)}</td><td>${usd(Math.round(m.cents / m.orders))}</td></tr>`).join("");
+  return `<section><h2>Revenue</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">
+      ${tile("This month", usd(r.mtd), "month to date")}
+      ${tile("Year to date", usd(r.ytd), `${r.ytdOrders} order${r.ytdOrders === 1 ? "" : "s"}`)}
+      ${tile("Last 30 days", usd(r.last30), change)}
+      ${tile("Annual run-rate", usd(r.annualRunRate), "last 30 days × 12.2")}
+    </div>
+    <details style="margin-top:12px"${r.months.length ? " open" : ""}><summary><b>By month</b> <span class="soft">(last 12 with sales)</span></summary><div class="scroll"><table>
+      <tr><th>Month</th><th>Orders</th><th>Revenue</th><th>Avg order</th></tr>
+      ${rows || `<tr><td colspan="4" class="soft">No paid orders yet.</td></tr>`}</table></div></details>
+    <p class="soft" style="font-size:.82rem">What customers paid, before Stripe and PostGrid costs. Counts paid, printing and mailed orders by payment date (Eastern time); refunded, cancelled and test orders are left out.</p></section>`;
+}
+
 admin.get("/", async (req, res) => {
   const status = typeof req.query.status === "string" ? req.query.status : "paid";
   const orders = await listOrders(status === "all" ? undefined : status);
   const newInquiries = (await listInquiries()).filter((i) => !i.handled_at).length;
+  const revenue = await revenueSummary().catch((e) => (console.error("revenue summary", e), null));
   const tabs = ["paid", "printing", "mailed", "awaiting_payment", "cancelled", "refunded", "all", "tests"]
     .map((s) => (s === status ? `<b>${s}</b>` : `<a href="?status=${s}">${s}</a>`))
     .join(" · ");
@@ -52,9 +110,10 @@ admin.get("/", async (req, res) => {
   res.send(
     page(
       "Admin",
-      `<section><h1>Orders</h1><p>${tabs}</p><p class="soft"><a href="/admin/stats"><b>Stats</b></a> · <a href="/admin/reviews">Reviews</a> · <a href="/admin/inquiries">Enterprise inquiries${newInquiries ? ` <b>(${newInquiries} new)</b>` : ""}</a></p><div class="scroll"><table>
+      `${revenue ? revenuePanel(revenue) : `<section><p class="err">Revenue couldn't be loaded (see the server log).</p></section>`}
+      <section><h1>Orders</h1><p>${tabs}</p><p class="soft"><a href="/admin/stats"><b>Stats</b></a> · <a href="/admin/reviews">Reviews</a> · <a href="/admin/inquiries">Enterprise inquiries${newInquiries ? ` <b>(${newInquiries} new)</b>` : ""}</a></p><div class="scroll"><table>
       <tr><th>Id</th><th>Product</th><th>Status</th><th>To</th><th>Source</th><th>Price</th><th>Created (UTC)</th></tr>
-      ${rows || `<tr><td colspan="7" class="soft">No ${esc(status)} orders.</td></tr>`}</table></div></section>`,
+      ${rows || `<tr><td colspan="7" class="soft">No ${esc(status)} orders.</td></tr>`}</table></div></section>`,
       { noindex: true },
     ),
   );
@@ -130,7 +189,7 @@ admin.get("/orders/:id", async (req, res) => {
   res.send(
     page(
       `Admin · ${o.id}`,
-      `<section><h1>${esc(o.id)}</h1>
+      `<section>${backLink(`/admin?status=${o.is_test ? "tests" : o.status}`, `${o.is_test ? "Test" : o.status === "awaiting_payment" ? "Unpaid" : o.status[0].toUpperCase() + o.status.slice(1)} orders`)}<h1>${esc(o.id)}</h1>
       <p><b>${esc(PRODUCTS[o.product].name)}</b> · ${esc(o.status)} · ${o.free_offer ? `<span class="pill ok">FREE · first postcard</span> (reject with "Cancel without refund")` : `$${(o.price_cents / 100).toFixed(2)}${o.discount_cents ? ` (after $${(o.discount_cents / 100).toFixed(2)} first-order discount)` : ""}`} · ${esc(o.customer_email ?? "no email")} · via ${esc(o.source)} ${esc(o.client ?? "")}</p>
       ${EXTRA_SERVICE[o.product] ? `<p><span class="pill ok">USPS ${EXTRA_SERVICE[o.product] === "certified_return_receipt" ? "Certified + return receipt" : "Certified"}</span> ${o.tracking_number ? `Tracking <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${esc(o.tracking_number)}" target="_blank" rel="noopener">${esc(o.tracking_number)}</a>` : "Tracking number appears after PostGrid hands it to USPS."}</p>` : ""}
       <div class="grid"><div class="card"><b>To</b>${addressBlock(o.to_address)}</div><div class="card"><b>From</b>${addressBlock(o.from_address)}</div></div>
@@ -162,7 +221,7 @@ admin.get("/orders/:id", async (req, res) => {
 });
 
 admin.get("/stats", async (_req, res) => {
-  res.send(page("Admin · Stats", await statsPage(), { noindex: true }));
+  res.send(page("Admin · Stats", `<section style="padding-bottom:0">${backLink("/admin", "Orders")}</section>` + (await statsPage()), { noindex: true }));
 });
 
 // Reviews come in from customers' order pages after mailing; only approved ones are shown on /reviews.
@@ -194,7 +253,7 @@ admin.get("/reviews", async (_req, res) => {
   res.send(
     page(
       "Admin · Reviews",
-      `<section><h1>Reviews</h1><p class="soft">Approve honest reviews, good or bad; reviews of free postcards are labelled publicly. <a href="/admin">Orders</a></p>
+      `<section>${backLink("/admin", "Orders")}<h1>Reviews</h1><p class="soft">Approve honest reviews, good or bad; reviews of free postcards are labelled publicly. <a href="/admin">Orders</a></p>
       <div class="scroll"><table><tr><th>Rating</th><th>Review</th><th>Name</th><th>Order</th><th>Status</th><th></th></tr>
       ${rows || `<tr><td colspan="6" class="soft">No reviews yet.</td></tr>`}</table></div></section>`,
       { noindex: true },
@@ -219,7 +278,7 @@ admin.get("/inquiries", async (_req, res) => {
   res.send(
     page(
       "Admin · Enterprise inquiries",
-      `<section><h1>Enterprise inquiries</h1><p class="soft">From the /enterprise form and <code>POST /v1/enterprise-inquiries</code>. Each one is also emailed to NOTIFY_EMAIL with Reply-To set to the sender. <a href="/admin">Orders</a></p>
+      `<section>${backLink("/admin", "Orders")}<h1>Enterprise inquiries</h1><p class="soft">From the /enterprise form and <code>POST /v1/enterprise-inquiries</code>. Each one is also emailed to NOTIFY_EMAIL with Reply-To set to the sender. <a href="/admin">Orders</a></p>
       <div class="scroll"><table><tr><th>When (UTC)</th><th>Who</th><th>Volume</th><th>Sends</th><th>How</th><th>Message</th><th></th></tr>
       ${rows || `<tr><td colspan="7" class="soft">No inquiries yet.</td></tr>`}</table></div></section>`,
       { noindex: true },
