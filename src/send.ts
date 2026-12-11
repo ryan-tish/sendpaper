@@ -382,6 +382,7 @@ export function sendPage(initial: string, fixed: SendKind) {
           <button type="button" class="linkbtn" id="addRecip" style="justify-self:start">+ Send it to more people</button></div>
         <div class="step" data-step="4"><h2 class="sub">From</h2>${addressFields("from", "Return address")}
           <label class="field"><span class="sr">Your email</span><input id="email" type="email" required autocomplete="email" placeholder="Your email, for the receipt and updates"></label>
+          <p class="fine">We'll also send occasional reminders before holidays and tax deadlines. Unsubscribe anytime.</p>
           <p class="fine">By paying you agree to our <a href="/content-policy" target="_blank">content policy</a>. A person checks every piece before it prints.</p>
         </div>
       </form>

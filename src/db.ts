@@ -130,6 +130,13 @@ export async function migrate() {
       sent_at     timestamptz NOT NULL DEFAULT now()
     );
 
+    -- Addresses that unsubscribed from campaign emails (2026-12-10, subscribers.ts). Lower-cased; never deleted.
+    CREATE TABLE IF NOT EXISTS email_unsubscribes (
+      email       text PRIMARY KEY,
+      source      text NOT NULL,
+      at          timestamptz NOT NULL DEFAULT now()
+    );
+
     -- Enterprise / volume inquiries from /enterprise and POST /v1/enterprise-inquiries (2026-11-08, enterprise.ts).
     CREATE TABLE IF NOT EXISTS inquiries (
       id          text PRIMARY KEY,

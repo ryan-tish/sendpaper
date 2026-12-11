@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import express, { Router, type NextFunction, type Request, type Response } from "express";
 import { COUNTRIES, EXTRA_SERVICE, PRODUCTS, env } from "./config.ts";
 import { pool } from "./db.ts";
+import { listSubscribers, subscriberCounts, subscribersCsv } from "./subscribers.ts";
 import { page } from "./layout.ts";
 import { AddressSchema, getOrder, listOrders, SenderAddressSchema, setAddresses, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
 import { stripe } from "./payments.ts";
@@ -111,7 +112,7 @@ admin.get("/", async (req, res) => {
     page(
       "Admin",
       `${revenue ? revenuePanel(revenue) : `<section><p class="err">Revenue couldn't be loaded (see the server log).</p></section>`}
-      <section><h1>Orders</h1><p>${tabs}</p><p class="soft"><a href="/admin/stats"><b>Stats</b></a> · <a href="/admin/reviews">Reviews</a> · <a href="/admin/inquiries">Enterprise inquiries${newInquiries ? ` <b>(${newInquiries} new)</b>` : ""}</a></p><div class="scroll"><table>
+      <section><h1>Orders</h1><p>${tabs}</p><p class="soft"><a href="/admin/stats"><b>Stats</b></a> · <a href="/admin/reviews">Reviews</a> · <a href="/admin/subscribers">Email list</a> · <a href="/admin/inquiries">Enterprise inquiries${newInquiries ? ` <b>(${newInquiries} new)</b>` : ""}</a></p><div class="scroll"><table>
       <tr><th>Id</th><th>Product</th><th>Status</th><th>To</th><th>Source</th><th>Price</th><th>Created (UTC)</th></tr>
       ${rows || `<tr><td colspan="7" class="soft">No ${esc(status)} orders.</td></tr>`}</table></div></section>`,
       { noindex: true },
@@ -218,6 +219,26 @@ admin.get("/orders/:id", async (req, res) => {
       { noindex: true },
     ),
   );
+});
+
+// Email list for campaigns (2026-12-10, subscribers.ts): counts, the newest addresses, and a CSV for Resend.
+admin.get("/subscribers", async (_req, res) => {
+  const [c, list] = await Promise.all([subscriberCounts(), listSubscribers()]);
+  const rows = list.slice(0, 50).map((s) => `<tr><td>${esc(s.email)}</td><td>${s.orders}</td><td>${s.paid_orders}</td><td>${esc(s.sender_country)}</td><td>${s.last_order.toISOString().slice(0, 10)}</td></tr>`).join("");
+  res.send(page("Admin · Email list", `<section>${backLink("/admin", "Orders")}<h1>Email list</h1>
+    <p><b>${c.subscribed}</b> addresses (${c.paid} have paid for an order) · ${c.unsubscribed} unsubscribed</p>
+    <p><a class="btn" href="/admin/subscribers.csv">Download CSV</a></p>
+    <p class="soft">Everyone who ordered with an email, minus test orders and unsubscribes. Each row has its own unsubscribe link: every campaign email must include it (plus a postal address), or Gmail and Yahoo will send it to spam. Senders outside the US (sender_country) have stricter rules; consider leaving them out.</p>
+    <div class="scroll"><table><tr><th>Email</th><th>Orders</th><th>Paid</th><th>Sender country</th><th>Last order</th></tr>
+    ${rows || `<tr><td colspan="5" class="soft">No addresses yet.</td></tr>`}</table></div>
+    ${list.length > 50 ? `<p class="soft">Showing the newest 50; the CSV has all ${list.length}.</p>` : ""}</section>`, { noindex: true }));
+});
+
+admin.get("/subscribers.csv", async (_req, res) => {
+  res.set("Content-Type", "text/csv; charset=utf-8");
+  res.set("Content-Disposition", `attachment; filename="sendpaper-email-list-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.set("Cache-Control", "no-store");
+  res.send(subscribersCsv(await listSubscribers()));
 });
 
 admin.get("/stats", async (_req, res) => {

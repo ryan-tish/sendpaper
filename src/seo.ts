@@ -29,6 +29,7 @@ seo.get("/robots.txt", (_req, res) => {
       "Disallow: /v1/",
       "Disallow: /webhooks/",
       "Disallow: /files/",
+      "Disallow: /unsubscribe",
       "",
       `Sitemap: ${BASE_URL}/sitemap.xml`,
       ...(DOCS_URL ? [`Sitemap: ${DOCS_URL}/sitemap.xml`] : []),

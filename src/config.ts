@@ -25,6 +25,8 @@ export const env = {
   // checkout key never needs Coupons: Write. Falls back to the main key when unset.
   stripeCouponKey: process.env.STRIPE_COUPON_KEY ?? "",
   adminToken: process.env.ADMIN_TOKEN ?? "",
+  // Signs unsubscribe links (subscribers.ts); falls back to a value derived from ADMIN_TOKEN.
+  unsubscribeSecret: process.env.UNSUBSCRIBE_SECRET ?? "",
   // Optional: email the operator when an order is paid. Without it, paid orders only show in /admin.
   resendKey: process.env.RESEND_API_KEY ?? "",
   notifyEmail: process.env.NOTIFY_EMAIL ?? "",
