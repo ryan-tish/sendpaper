@@ -6,7 +6,7 @@
 import { BASE_URL, BRAND, LIMITS, PRODUCTS } from "./config.ts";
 import { ARTICLE_CSS, INDEX_CSS, type CardArt, type CardCat, type IndexCard } from "./guides.ts";
 import { docsUrl, page } from "./layout.ts";
-import { esc, plain, rich } from "./render.ts";
+import { competitorLinks, esc, plain, rich, sourceItem } from "./render.ts";
 import { CERTIFIED_LETTER_SVG, ENVELOPE_SVG, PS3800_SVG } from "./article-figures.ts";
 import { GYM_SOURCES, GYM_STATE_ROWS } from "./gym-laws.ts";
 
@@ -1360,7 +1360,8 @@ export function articlePage(slug: string) {
   const toc = [["answer", "Short answer"], ...a.sections.map((s) => [s.id, s.h]), ["questions", "Common questions"]];
   return page(
     a.metaTitle,
-    `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script><style>${ARTICLE_CSS}${INDEX_CSS}${CSS}</style>
+    // competitorLinks: links to competitors' sites pass no ranking credit (render.ts COMPETITOR_LINKS).
+    competitorLinks(`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script><style>${ARTICLE_CSS}${INDEX_CSS}${CSS}</style>
     <div class="art">
       <article>
         <header><div class="crumbs"><a href="/guides">Guides</a> › ${esc(a.kicker)}</div><h1>${esc(a.title)}</h1><p class="dek">${esc(a.lede)}</p>
@@ -1374,12 +1375,12 @@ export function articlePage(slug: string) {
           <h2 id="questions">Common questions</h2>
           ${a.faqs.map(([q, ans]) => `<details class="faq"><summary><h3>${esc(q)}</h3></summary><p>${rich(ans)}</p></details>`).join("")}
           <details class="srcbox" id="sources"><summary><h2>Sources</h2><span class="note">${a.sources.length} links</span></summary>
-          <ul class="srcs">${a.sources.map(([t, u]) => `<li><a href="${esc(u)}" rel="noopener">${esc(t)}</a></li>`).join("")}</ul>
+          <ul class="srcs">${a.sources.map((x) => sourceItem(x)).join("")}</ul>
           <p class="note">Accessed ${esc(a.checked)}. ${esc(a.sourceNote ?? "USPS rules and fees change; check USPS before relying on a detail.")}</p></details>
         </div>
       </article>
       <nav class="toc" aria-label="On this page"><span>On this page</span>${toc.map(([id, t]) => `<a href="#${id}">${esc(t)}</a>`).join("")}</nav>
-    </div>`,
+    </div>`),
     { description: a.description },
   );
 }

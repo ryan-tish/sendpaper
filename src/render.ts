@@ -188,6 +188,34 @@ export function printSheet(o: OrderRow, opts: { operator?: boolean } = {}) {
 export const rich = (t: string) =>
   esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\[([^\]]+?)\]\((\/[a-z0-9\/#?=&_-]*)\)/g, '<a href="$2">$1</a>')
     .replace(/\[([^\]]+?)\]\((https:\/\/[^\s)"<>]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
+// Links to competitors (Ryan, 2026-12-13: outbound source links may boost competitors' SEO). "nofollow": keep the link
+// so claims stay checkable, but pass no ranking credit. "none": no link at all, the text stays and sources show the
+// address as plain text. USPS, government and every other site are untouched.
+export const COMPETITOR_LINKS: "nofollow" | "none" = "nofollow";
+export const COMPETITOR_DOMAINS = [
+  "lob.com", "mailform.io", "letterstream.com", "stamps.com", "touchnote.com", "touchnote-support.freshdesk.com",
+  "mypostcard.com", "click2mail.com", "simplecertifiedmail.com", "pirateship.com", "certifiedmaillabels.com", "sendcertifiedmail.com",
+];
+export function isCompetitorUrl(u: string) {
+  try {
+    const host = new URL(u).hostname.toLowerCase();
+    return COMPETITOR_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+}
+// Rewrites every <a href="https://…"> to a competitor in an HTML fragment (rich() and sources output).
+export const competitorLinks = (html: string, mode: "nofollow" | "none" = COMPETITOR_LINKS) =>
+  html.replace(/<a href="(https?:\/\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (m, href: string, text: string) => {
+    if (!isCompetitorUrl(href.replace(/&amp;/g, "&"))) return m;
+    return mode === "none" ? `<span class="xlink">${text}</span>` : `<a href="${href}" rel="nofollow noopener">${text}</a>`;
+  });
+// One line of a page's Sources list. With "none", a competitor source shows its address as text, not a link.
+export function sourceItem([t, u]: [string, string], mode: "nofollow" | "none" = COMPETITOR_LINKS) {
+  if (!isCompetitorUrl(u)) return `<li><a href="${esc(u)}" rel="noopener">${esc(t)}</a></li>`;
+  if (mode === "none") return `<li>${esc(t)}: <span class="xlink">${esc(u.replace(/^https?:\/\/(www\.)?/, ""))}</span></li>`;
+  return `<li><a href="${esc(u)}" rel="nofollow noopener">${esc(t)}</a></li>`;
+}
 // Link text can't contain "]": otherwise an external link followed by an internal one in the same paragraph was
 // swallowed by the internal-link pass (2026-10-17).
 export const plain = (t: string) => t.replace(/\*\*(.+?)\*\*/g, "$1").replace(/\[([^\]]+?)\]\(.+?\)/g, "$1");

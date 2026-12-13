@@ -17,6 +17,8 @@ td.remove((n) => n.nodeName.toLowerCase() === "svg");
 td.addRule("chrome", { filter: (n) => n.nodeName === "NAV" && /\b(toc|gtabs)\b/.test(n.getAttribute("class") ?? ""), replacement: () => "" });
 // Decorative bits marked aria-hidden (guide-card thumbnails, icons) carry no meaning for a reader.
 td.remove((n) => n.getAttribute?.("aria-hidden") === "true");
+// Elements hidden until a script runs (the comparison price calculator) have no content of their own.
+td.remove((n) => n.hasAttribute?.("hidden") ?? false);
 // Guide index cards become one list line each: title, link, blurb.
 td.addRule("gcard", {
   filter: (n) => n.nodeName === "A" && /\bgcard\b/.test(n.getAttribute("class") ?? ""),
