@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { composeEmail } from "./email.ts";
+import { composeEmail, trustpilotSnippet } from "./email.ts";
 import type { OrderRow } from "./orders.ts";
 
 const base = {
@@ -60,4 +60,12 @@ test("payment_failed: only the order number, no names, addresses, product or con
     assert.ok(!html.includes(secret) && !subject.includes(secret), `leaks ${secret}`);
   }
   assert.match(html, /\/send"/);
+});
+
+test("Trustpilot snippet carries name, email and order id only, and can't close its script tag", () => {
+  const snip = trustpilotSnippet({ ...base, from_address: { ...base.from_address, name: "Sam </script><b>" } } as OrderRow);
+  const json = JSON.parse(snip.replace(/^<script type="application\/json\+trustpilot">/, "").replace(/<\/script>$/, ""));
+  assert.deepEqual(json, { recipientName: "Sam </script><b>", recipientEmail: "sam@example.com", referenceId: "ord_test1" });
+  assert.equal(snip.match(/<\/script>/g)?.length, 1);
+  assert.ok(!snip.includes("PRIVATE LETTER TEXT") && !snip.includes("1 Main St"));
 });

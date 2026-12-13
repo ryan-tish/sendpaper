@@ -151,15 +151,18 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
   };
 }
 
-async function send(to: string, subject: string, html: string) {
+// `extra.toName` puts the person's name in the To header; `extra.bcc` adds blind copies (Trustpilot's invitation address).
+async function send(to: string, subject: string, html: string, extra: { toName?: string; bcc?: string[] } = {}) {
   if (!env.resendKey) return { id: null, skipped: true };
+  const bcc = [...(env.customerEmailBcc && env.customerEmailBcc !== to ? [env.customerEmailBcc] : []), ...(extra.bcc ?? [])];
+  const name = extra.toName?.replace(/[<>"\\,;\r\n]/g, " ").replace(/\s+/g, " ").trim();
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env.resendKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: env.customerEmailFrom,
-      to: [to],
-      ...(env.customerEmailBcc && env.customerEmailBcc !== to ? { bcc: [env.customerEmailBcc] } : {}),
+      to: [name ? `"${name}" <${to}>` : to],
+      ...(bcc.length ? { bcc } : {}),
       reply_to: SUPPORT_EMAIL,
       subject,
       html,
@@ -185,6 +188,27 @@ export async function sendTestEmail(kind: Kind = "paid") {
   return { to: env.notifyEmail, ...(await send(env.notifyEmail, `[TEST] ${subject}`, html)) };
 }
 
+// Trustpilot invitations (Ryan, 2026-12-13): blind-copy Trustpilot's Automatic Feedback Service address on a
+// customer's FIRST "mailed" email, so Trustpilot invites them itself and their review is marked Verified. Once per
+// email address ever (a group of 25 mailed pieces is one invitation), claimed in customer_emails like the others.
+// Every customer who gets a mailed email is invited, never a chosen few: Trustpilot forbids selective invitations.
+// Set the invitation delay in Trustpilot (about 7 days) so it arrives after the mail does.
+async function claimTrustpilotInvite(o: OrderRow) {
+  if (!env.trustpilotBcc || !env.resendKey || !o.customer_email) return false;
+  const r = await pool.query(
+    `INSERT INTO customer_emails (key, order_id, kind, to_email) VALUES ($1, $2, 'trustpilot', $3) ON CONFLICT (key) DO NOTHING RETURNING key`,
+    [`trustpilot:${o.customer_email.trim().toLowerCase()}`, o.id, o.customer_email],
+  );
+  return Boolean(r.rowCount);
+}
+// Trustpilot's structured-data snippet for AFS, so it reads the name, email and order number without guessing. Mail
+// clients drop <script>, so the customer never sees it. UNVERIFIED against Trustpilot's docs (their help centre didn't
+// load for us on 2026-12-13); without it AFS falls back to the To header, which carries the name and address.
+export function trustpilotSnippet(o: OrderRow) {
+  const data = { recipientName: o.from_address.name, recipientEmail: o.customer_email, referenceId: o.id };
+  return `<script type="application/json+trustpilot">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
+}
+
 // Called after a status change. Never throws: an email problem must not undo or block the status change.
 export async function emailCustomer(kind: Kind, o: OrderRow) {
   try {
@@ -201,8 +225,9 @@ export async function emailCustomer(kind: Kind, o: OrderRow) {
       ? (await pool.query<OrderRow>(`SELECT * FROM orders WHERE batch_id = $1 ${kind === "unpaid" ? "AND status = 'awaiting_payment'" : ""} ORDER BY created_at`, [o.batch_id])).rows
       : [o];
     const { subject, html } = composeEmail(kind, o, group);
+    const invite = kind === "mailed" ? await claimTrustpilotInvite(o) : false;
     try {
-      const r = await send(o.customer_email, subject, html);
+      const r = await send(o.customer_email, subject, invite ? html + trustpilotSnippet(o) : html, invite ? { toName: o.from_address.name, bcc: [env.trustpilotBcc] } : {});
       await pool.query(`UPDATE customer_emails SET resend_id = $2, error = $3 WHERE key = $1`, [key, r.id, r.skipped ? "skipped: RESEND_API_KEY not set" : null]);
       console.log(`email ${kind} ${o.id}${r.skipped ? " (skipped, no RESEND_API_KEY)" : ` sent ${r.id}`}`);
     } catch (e) {

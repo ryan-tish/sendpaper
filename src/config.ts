@@ -4,6 +4,9 @@ export const BRAND = process.env.BRAND_NAME ?? "Sendpaper";
 export const BASE_URL = (process.env.BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 // Mintlify docs site (https://sendpaper.mintlify.site, later docs.sendmypaper.com); unset = built-in /docs page.
 export const DOCS_URL = (process.env.DOCS_URL ?? "").replace(/\/$/, "");
+// Public "write a review" page on Trustpilot (shown after checkout). Reviews from this link are NOT marked Verified;
+// those come only from Trustpilot's own invitations (env.trustpilotBcc).
+export const TRUSTPILOT_REVIEW_URL = "https://www.trustpilot.com/evaluate/sendmypaper.com";
 export const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "support@sendmypaper.com";
 // Sendpaper's own social profiles: linked in every page footer and listed as the Organization's sameAs (homepage
 // JSON-LD). Semrush (2026-11-09) flags a site with no X or LinkedIn link. X and LinkedIn from Ryan 2026-11-09.
@@ -36,6 +39,10 @@ export const env = {
   customerEmailFrom: process.env.CUSTOMER_EMAIL_FROM ?? "Sendpaper <orders@sendmypaper.com>",
   // Optional blind copy of every customer email, so the operator can see they're going out (Ryan, 2026-10-31).
   customerEmailBcc: process.env.CUSTOMER_EMAIL_BCC ?? "",
+  // Trustpilot Automatic Feedback Service (Ryan, 2026-12-13): the private BCC address from Trustpilot Business
+  // (Get reviews > Automatic Feedback Service). Copied on a customer's FIRST "mailed" email, so Trustpilot sends them
+  // its own invitation and the review is marked Verified. Unset = no invitations.
+  trustpilotBcc: process.env.TRUSTPILOT_BCC ?? "",
   // Our Stripe business profile network id (profile_…). Agents scope shared payment tokens to it.
   stripeNetworkId: process.env.STRIPE_NETWORK_ID ?? "",
   // PostGrid print & mail. test_sk_… renders proofs but never mails; live_sk_… PRINTS AND MAILS FOR REAL.

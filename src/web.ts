@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import express, { Router } from "express";
 import { readFileSync } from "node:fs";
-import { BASE_URL, BRAND, FIRST_ORDER_DISCOUNT_PCT, OFFER_ACTIVE, OFFER_LINE, COLOR_LETTER_CENTS, DOCS_URL, EXPRESS_CENTS, LIMITS, PRODUCTS, SUPPORT_EMAIL, env, EXTRA_SERVICE, isLetter, postcardSpec, POSTCARD_SIZES } from "./config.ts";
+import { BASE_URL, BRAND, FIRST_ORDER_DISCOUNT_PCT, OFFER_ACTIVE, OFFER_LINE, COLOR_LETTER_CENTS, DOCS_URL, EXPRESS_CENTS, LIMITS, PRODUCTS, SUPPORT_EMAIL, env, EXTRA_SERVICE, isLetter, postcardSpec, POSTCARD_SIZES, TRUSTPILOT_REVIEW_URL } from "./config.ts";
 import { pool } from "./db.ts";
 import { landing } from "./landing.ts";
 import { SEND_KINDS, type SendKind, kindFromQuery, sendChooser, sendPage, STEPPER_CSS, stepNav } from "./send.ts";
@@ -179,7 +179,7 @@ web.get("/o/:id", async (req, res) => {
             : ""}</div>
         ${o.status === "mailed"
           ? review
-            ? `<div class="card"><b>Thanks for your review!</b><p class="soft">We read every one.</p></div>`
+            ? `<div class="card"><b>Thanks for your review!</b><p class="soft">We read every one.</p></div>${trustpilotCard("Would you share it on Trustpilot too?")}`
             : `<form method="post" action="/o/${esc(o.id)}/review" class="card offer-card">
                 <span class="eyebrow">How did it go?</span><h2 style="margin:0">Leave a review</h2>
                 <fieldset class="stars"><legend>Rating</legend>${stars}</fieldset>
@@ -190,7 +190,7 @@ web.get("/o/:id", async (req, res) => {
                 <div><button class="btn" type="submit">Send review</button></div>
                 ${o.free_offer ? `<p class="soft" style="font-size:.85rem">Your review will note that this postcard was free. Honest reviews only, good or bad.</p>` : ""}
               </form>`
-          : ""}
+          : o.status === "paid" || o.status === "printing" ? trustpilotCard() : ""}
         <div class="grid">
           <div class="card"><span class="eyebrow">To</span><div>${addressBlock(o.to_address)}</div></div>
           <div class="card"><span class="eyebrow">From</span><div>${addressBlock(o.from_address)}</div></div>
@@ -344,6 +344,16 @@ const STATUS_WORD: Record<string, string> = { awaiting_payment: "Not paid", paid
 
 const PAID_STATES = new Set(["paid", "printing", "mailed"]);
 
+// After checkout (Ryan, 2026-12-13): ask for a Trustpilot review on the paid order and group pages. Worded neutrally on
+// purpose: Trustpilot's guidelines forbid asking only for positive reviews. Reviews from this public link aren't marked
+// Verified; the Verified ones come from Trustpilot's own email invitation (email.ts claimTrustpilotInvite).
+const TRUSTPILOT_CSS = `.tp-card { display: grid; gap: 8px; max-width: 420px; } .tp-card p { margin: 0; }`;
+function trustpilotCard(heading = `Like using ${BRAND}?`) {
+  return `<style>${TRUSTPILOT_CSS}</style><div class="card tp-card"><b>${esc(heading)}</b>
+    <p class="soft">We're a small team, and a quick review on Trustpilot helps other people find us. Tell them how it went.</p>
+    <div><a class="btn" href="${TRUSTPILOT_REVIEW_URL}" target="_blank" rel="noopener">Review us on Trustpilot</a></div></div>`;
+}
+
 function batchPage(id: string, orders: OrderRow[], adFrame = "") {
   const first = orders[0], n = orders.length, unpaid = orders.filter((o) => o.status === "awaiting_payment");
   const name = PRODUCTS[first.product].name;
@@ -361,6 +371,7 @@ function batchPage(id: string, orders: OrderRow[], adFrame = "") {
         <div class="rl rt"><span>Total${unpaid.length ? "" : " paid"}</span><span>${money(total)}</span></div>
         ${unpaid.length ? `<a class="btn" href="/b/${esc(id)}/pay" style="justify-content:center">Pay ${money(due)} for ${unpaid.length === n ? `all ${n}` : `${unpaid.length} of ${n}`}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe.</span>` : ""}
       </div>
+      ${unpaid.length === 0 && orders.some((o) => PAID_STATES.has(o.status)) ? `<div style="margin-top:20px">${trustpilotCard()}</div>` : ""}
       <h2 style="margin-top:28px">Recipients</h2>
       ${EDIT_JS}
       <div class="who">${orders.map((o) => `<a href="/o/${esc(o.id)}"><span><b>${esc(o.to_address.name)}</b><br><small>${esc([o.to_address.city, o.to_address.state].filter(Boolean).join(", "))}</small></span><span class="st">${STATUS_WORD[o.status] ?? esc(o.status)} · see preview →</span></a>`).join("")}</div>${adFrame}
