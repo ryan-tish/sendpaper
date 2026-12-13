@@ -35,8 +35,7 @@ type Compare = {
   pricesChecked: string; // when the competitor prices were last checked
   published: string; // ISO date, for Article JSON-LD
   modified: string; // ISO date of the last substantive change (JSON-LD, "Updated" line, sitemap)
-  answer: string[]; // the verdict, as short paragraphs
-  bestFor: [string, string]; // one line each: who the rival is for, who we're for
+  bestFor: [string, string]; // the summary: the 1–2 things each side is better for (shown once, at the top)
   about: string; // 2–3 sentences on the rival
   prices: Price[];
   priceNote?: string;
@@ -67,11 +66,7 @@ export const COMPARES: Compare[] = [
     published: "2026-10-08",
     modified: "2026-12-13",
     card: { date: "2026-10-08", label: "Sendpaper vs. Lob", blurb: "An honest look at when Lob fits better, and when we do." },
-    answer: [
-      "Sending thousands of pieces, from a CRM, or abroad? **Use Lob.**",
-      `Want your AI agent to send a letter, a certified letter or a few postcards right now, with no account or prepaid credits? **Use ${BRAND}.**`,
-    ],
-    bestFor: ["Business mail at volume, from a CRM or abroad", "One letter or a few postcards, sent by you or your AI agent"],
+    bestFor: ["Business mail at volume, with developer tools and mail abroad", "One-off mail with no account, plan or prepaid credits, and AI agents"],
     about: "Lob is a print-and-mail API for businesses. Companies use it for marketing mail, statements and notices at volume, often triggered from a CRM, in the US and abroad.",
     prices: [
       { item: "Letter", them: "Less per piece, especially at volume", us: "letter", win: "them" },
@@ -145,11 +140,7 @@ export const COMPARES: Compare[] = [
     published: "2026-10-11",
     modified: "2026-12-13",
     card: { date: "2026-10-11", label: "Sendpaper vs. Mailform", blurb: "When Mailform's wider range fits better, and when an agent-first service does." },
-    answer: [
-      "Mailing long documents, overnight by FedEx, abroad, or in bulk from your office? **Use Mailform.**",
-      `Want your AI agent to write and send a letter, a certified letter or a few postcards, for less and with a person checking it before it prints? **Use ${BRAND}.**`,
-    ],
-    bestFor: ["Office documents: long, overnight or abroad", "A letter or postcard from you or your AI agent, for less"],
+    bestFor: ["More document types, plus overnight and international delivery", "Lower prices, no account needed, and AI agents"],
     about: "Mailform is a web mailroom for offices: you upload a PDF or Word file and it prints and mails it, in the US or abroad, including bulk mailings and overnight delivery. It mails through Lob.",
     prices: [
       { item: "Letter, 1 page", them: "$2.99 ($0.49 for each extra page)", themCents: 299, us: "letter", calc: true },
@@ -229,11 +220,7 @@ export const COMPARES: Compare[] = [
     published: "2026-11-09",
     modified: "2026-12-13",
     card: { date: "2026-11-09", label: "Sendpaper vs. LetterStream", blurb: "When LetterStream's low prices and office tools fit better, and when an agent-first service does." },
-    answer: [
-      "Mailing from your office every week, in bulk or abroad, or want the lowest price per piece? **Use LetterStream.**",
-      `Want your AI agent to write and send a letter, a certified letter or a few postcards, with no account and a person checking it before it prints? **Use ${BRAND}.**`,
-    ],
-    bestFor: ["Routine office mail at the lowest price per piece", "No-account mail from you or your AI agent, checked by a person"],
+    bestFor: ["The lowest price per piece for regular office mail", "No account needed, a person checking every piece, and AI agents"],
     about: "LetterStream is a low-cost online mailroom for businesses and individuals. People use it for HOA notices, legal and healthcare paperwork and collection letters, uploaded or typed in its web portal or sent by API.",
     prices: [
       { item: "Letter", them: "Less, even for one letter", us: "letter", win: "them" },
@@ -308,11 +295,7 @@ export const COMPARES: Compare[] = [
     published: "2026-11-09",
     modified: "2026-12-13",
     card: { date: "2026-11-09", label: "Sendpaper vs. Stamps.com", blurb: "Sending a certified letter: when printing it yourself fits better, and when we should mail it for you." },
-    answer: [
-      "Sending certified mail several times a week from an office with a printer? **Use Stamps.com.**",
-      `Need one certified letter mailed without a printer, envelopes or a monthly plan, or want your AI agent to send it? **Use ${BRAND}.**`,
-    ],
-    bestFor: ["Offices sending certified mail several times a week", "One certified letter, printed and mailed for you"],
+    bestFor: ["Frequent certified mail, printed at your own desk", "One certified letter printed and mailed for you, with no account, and AI agents"],
     about: "Stamps.com sells postage you print yourself, for letters and packages, with USPS and other carriers. For certified mail, you print the Certified Mail label at your desk and mail the letter yourself.",
     prices: [
       { item: "A certified letter or two a month", them: "Monthly plan, plus USPS postage and fees for each letter", us: "letter_certified", win: "us" },
@@ -377,11 +360,7 @@ export const COMPARES: Compare[] = [
     published: "2026-11-19",
     modified: "2026-12-13",
     card: { date: "2026-11-13", label: "Sendpaper vs. Touchnote", blurb: "When Touchnote's photo cards and worldwide delivery fit better, and when an agent-first service does." },
-    answer: [
-      "Sending photo cards to family and friends, in other countries as well as at home, or want folded greeting cards from an app on your phone? **Use Touchnote.**",
-      `Want your AI agent to send a postcard or a letter to a US address, with no account and a person checking it before it prints? **Use ${BRAND}.**`,
-    ],
-    bestFor: ["Photo and greeting cards to family, anywhere", "A postcard or letter to a US address, from you or your AI agent"],
+    bestFor: ["More card types, and cards to other countries", "Lower prices, no account needed, and AI agents"],
     about: "Touchnote is a photo card app for sending postcards and greeting cards to family and friends in almost any country. Cards are printed near the recipient, and postage is included in the price.",
     prices: [
       { item: "Postcard", them: "$4.99, postage to any country included", themCents: 499, us: "postcard_4x6", calc: true },
@@ -457,11 +436,7 @@ export const COMPARES: Compare[] = [
     published: "2026-11-21",
     modified: "2026-12-13",
     card: { date: "2026-11-21", label: "Sendpaper vs. MyPostcard", blurb: "When MyPostcard's worldwide cards and app extras fit better, and when an agent-first service does." },
-    answer: [
-      "Sending photo cards to family and friends abroad as well as at home, or want greeting cards, extra-large cards or audio cards from an app on your phone? **Use MyPostcard.**",
-      `Want your AI agent to send a postcard or a letter to a US address, with no account and a person checking it before it prints? **Use ${BRAND}.**`,
-    ],
-    bestFor: ["Photo, greeting and extra-large cards to anyone, anywhere", "A postcard or letter to a US address, from you or your AI agent"],
+    bestFor: ["More variety: more card types and ways to customize them", "Lower prices, no account needed, and AI agents"],
     about: "MyPostcard is a photo card app from Berlin (MyPostcard.com GmbH) for postcards and greeting cards sent anywhere in the world, with postage included. Cards for US addresses are printed in the US.",
     prices: [
       { item: "Standard postcard", them: "From $3.49 (A6, about 4.1×5.8 in), postage to anywhere included", themCents: 349, us: "postcard_4x6", calc: true },
@@ -486,14 +461,15 @@ export const COMPARES: Compare[] = [
       { id: "trust", h: "Review", rows: [REVIEW_ROW("You check a preview; its quality check comes after printing. We found no step where a person checks each card first")] },
     ],
     rivalFits: [
-      "Cards to family and friends abroad, postage included.",
-      "Greeting cards, cards in an envelope, XL, XXL and audio cards, with lots of ready-made designs.",
-      "Birthday reminders, phone-contact import and cards scheduled ahead in the app.",
+      "**You want to schedule cards ahead**, like birthdays, with reminders in the app.",
+      "**You want more variety**: greeting cards, cards in an envelope, XL, XXL and audio cards, and lots of designs.",
+      "**You're sending abroad**: any country, postage included.",
     ],
     usFits: [
-      `**An AI agent is doing the work**: no account, app or prepaid credit. ${CONNECT}.`,
-      "**Our postcards cost less** than MyPostcard's at list price, and Express usually takes 2–3 days.",
-      "Letters, PDFs and [certified mail](/what-is-certified-mail), **checked by a person** before printing.",
+      "**You want it cheaper**: our postcards cost less than MyPostcard's at list price.",
+      "**You want it quick**: no account or app to set up, and Express usually arrives in 2–3 days.",
+      `**Your AI agent is sending it**: Claude, Codex or any MCP client connects with no key. ${CONNECT}.`,
+      "**It's a letter**: typed, a PDF or [certified mail](/what-is-certified-mail), which MyPostcard doesn't send for individuals.",
     ],
     faqs: [
       [`Is ${BRAND} built on MyPostcard?`, `No. ${BRAND}'s printing and mailing partner is PostGrid. We don't use MyPostcard.`],
@@ -548,14 +524,11 @@ const fmtDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString
 const CSS = `
 .verdict { position: relative; margin: 26px 0 30px; padding: 30px 26px 22px; border: 1px solid var(--green-line); border-radius: 14px; background: var(--green-soft); }
 .verdict .tab { position: absolute; top: -13px; left: 20px; background: var(--green); color: var(--btn-fg); font: 600 .82rem var(--f-ui); padding: 4px 12px; border-radius: 999px; }
-.verdict p { font-size: 1.08rem; margin: 0 0 8px; }
-.verdict .best { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; margin-top: 14px; }
-.verdict .best div { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 10px 14px; font-size: .95rem; }
-.verdict .best b { display: block; font: 600 .8rem var(--f-ui); color: var(--soft); margin-bottom: 2px; }
+.verdict .best { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
+.verdict .best div { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; font-size: 1.08rem; font-weight: 500; }
+.verdict .best div.us { border-color: var(--green-line); }
+.verdict .best b { display: block; font: 600 .82rem var(--f-ui); color: var(--soft); margin-bottom: 4px; }
 .prose .about { color: var(--soft); }
-.jump { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 4px 0 6px; }
-.jump a { font-size: .88rem; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 999px; text-decoration: none; color: var(--ink); }
-.jump a:hover { border-color: var(--green); }
 .cmp { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: .97rem; line-height: 1.5; margin: 6px 0 18px; }
 .cmp col.k { width: 22%; } .cmp col.v { width: 39%; }
 .cmp th, .cmp td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
@@ -634,7 +607,6 @@ export function comparePage(slug: string) {
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: c.faqs.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: plain(a) } })) },
   ];
   const calc = calcItems(c);
-  const groups = [{ id: "price", h: "Price" }, ...c.groups];
   const others = COMPARES.filter((x) => x.slug !== c.slug);
   const usesUsps = c.sources.some(([, u]) => /usps\.com/.test(u));
   return page(
@@ -645,14 +617,11 @@ export function comparePage(slug: string) {
         <header><div class="crumbs"><a href="/guides">Guides</a> › Comparisons</div><h1>${esc(c.title)}</h1></header>
         <div class="prose">
           <section class="verdict" id="answer" aria-label="Summary"><span class="tab">The short answer</span>
-            ${c.answer.map((p) => `<p>${rich(p)}</p>`).join("")}
-            <div class="best"><div><b>${esc(c.rival)} is best for</b>${esc(c.bestFor[0])}</div><div><b>${esc(BRAND)} is best for</b>${esc(c.bestFor[1])}</div></div>
+            <div class="best"><div><b>${esc(c.rival)} is better for</b>${esc(c.bestFor[0])}</div><div class="us"><b>${esc(BRAND)} is better for</b>${esc(c.bestFor[1])}</div></div>
           </section>
           <h2 id="about">About ${esc(c.rival)}</h2>
           <p class="about">${rich(c.about)} We're not affiliated with ${esc(c.rival)}; our printing partner is PostGrid.</p>
-          <h2 id="side">Side by side</h2>
-          <nav class="jump" aria-label="Categories">${groups.map((g) => `<a href="#${g.id}">${esc(g.h)}</a>`).join("")}</nav>
-          <h3 id="price">Price</h3>
+          <h2 id="price">Price</h2>
           ${table(c, priceTable(c))}
           <p class="note">Prices from ${esc(c.rival)}'s website, checked ${esc(c.pricesChecked)}. ${BRAND} prices include printing, the envelope and USPS postage.${c.priceNote ? ` ${esc(c.priceNote)}` : ""}</p>
           ${calc.length ? `<div class="calc" hidden data-items="${esc(JSON.stringify(calc))}"><b>Price calculator</b>
@@ -661,7 +630,8 @@ export function comparePage(slug: string) {
             <div class="out" aria-live="polite"><div><span>${esc(c.rival)}</span><b></b></div><div><span>${esc(BRAND)}</span><b></b></div><div class="save"><span>You save with ${esc(BRAND)}</span><b></b></div></div>
             <p class="note" style="margin:0">List prices for single pieces, from the table above. Discounts, credits and memberships aren't included unless listed.</p></div>
             <script>${CALC_JS}</script>` : ""}
-          ${c.groups.map((g) => `<h3 id="${g.id}">${esc(g.h)}</h3>${table(c, rowsHtml(g.rows))}`).join("")}
+          <h2 id="side">Side by side</h2>
+          ${table(c, rowsHtml(c.groups.flatMap((g) => g.rows)))}
           <h2 id="fit">Which fits</h2>
           <div class="fits"><div><h3>Choose ${esc(c.rival)} if</h3><ul>${c.rivalFits.map((p) => `<li>${rich(p)}</li>`).join("")}</ul></div>
             <div class="us"><h3>Choose ${esc(BRAND)} if</h3><ul>${c.usFits.map((p) => `<li>${rich(p)}</li>`).join("")}</ul></div></div>
