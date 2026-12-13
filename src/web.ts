@@ -162,7 +162,7 @@ web.get("/o/:id", async (req, res) => {
       `<style>${STEPPER_CSS}</style><style>.receipt { display: grid; gap: 10px; max-width: 420px; padding: 22px 24px; } .receipt .rl { display: flex; justify-content: space-between; gap: 16px; font-size: .95rem; } .receipt .rl span:last-child { font-variant-numeric: tabular-nums; } .receipt .off { color: var(--green); } .receipt .rt { border-top: 1px solid var(--rule); padding-top: 10px; font-weight: 600; font-size: 1.05rem; }</style>
       <section${paid ? "" : ' class="flow"'}>${o.status === "awaiting_payment" ? `<div class="toprow">${o.batch_id ? "" : `<a class="back-link editOrder" href="${esc(editHref(o))}">← Back to edit</a>`}${stepNav(kindOf(o), 3)}</div>` : `<span class="eyebrow">Order ${esc(o.id)}</span>`}
         <h1>${esc(p.product_name)} to ${esc(o.to_address.name)}</h1>
-        ${paid ? `<div><span class="pill ok">${esc(o.status.replace("_", " "))}</span></div>
+        ${paid && o.status !== "paid" ? `<div><span class="pill ok">${esc(o.status.replace("_", " "))}</span></div>
         <p>${esc(p.status_detail)}</p>` : ""}
         ${o.free_offer ? `<p><span class="pill ok">Free</span> Your first postcard is on us.</p>` : ""}
         ${o.express ? `<p><span class="pill ok">Express · USPS Priority Mail</span> Usually delivered 2–3 days after mailing, with tracking.</p>` : ""}
@@ -329,6 +329,8 @@ const STATUS_WORD: Record<string, string> = { awaiting_payment: "Not paid", paid
 
 const PAID_STATES = new Set(["paid", "printing", "mailed"]);
 
+// Right after checkout (status "paid") the page shows only the receipt, then this card: no status pill or line
+// (Ryan, 2026-12-13); they return once it is printing or mailed. Green button (Ryan).
 // After checkout (Ryan, 2026-12-13): ask for a Trustpilot review on the paid order and group pages. Worded neutrally on
 // purpose: Trustpilot's guidelines forbid asking only for positive reviews. Reviews from this public link aren't marked
 // Verified; the Verified ones come from Trustpilot's own email invitation (email.ts claimTrustpilotInvite).
@@ -336,7 +338,7 @@ const TRUSTPILOT_CSS = `.tp-card { display: grid; gap: 8px; max-width: 420px; } 
 function trustpilotCard(heading = `Like using ${BRAND}?`) {
   return `<style>${TRUSTPILOT_CSS}</style><div class="card tp-card"><b>${esc(heading)}</b>
     <p class="soft">We're a small team, and a quick review on Trustpilot helps other people find us. Tell them how it went.</p>
-    <div><a class="btn" href="${TRUSTPILOT_REVIEW_URL}" target="_blank" rel="noopener">Review us on Trustpilot</a></div></div>`;
+    <div><a class="btn green" href="${TRUSTPILOT_REVIEW_URL}" target="_blank" rel="noopener">Review us on Trustpilot</a></div></div>`;
 }
 
 function batchPage(id: string, orders: OrderRow[], adFrame = "") {
