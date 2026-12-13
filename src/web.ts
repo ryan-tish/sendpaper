@@ -15,7 +15,7 @@ import { WEBMCP_JS } from "./webmcp.ts";
 import { PREVIEW_IMAGES, previewPng } from "./preview-image.ts";
 import { getBatch, getOrder, groupLines, MAX_RECIPIENTS, priceLines, publicOrder, type OrderRow } from "./orders.ts";
 import { checkoutFor, checkoutUrlFor, confirmBatchFromRedirect, confirmFromRedirect, embeddedCheckout, embeddedSecretFor, type CheckoutTheme } from "./payments.ts";
-import { addReview, listReviews, reviewFor, REVIEWS_INDEX_MIN } from "./offer.ts";
+import { listReviews, REVIEWS_INDEX_MIN } from "./offer.ts";
 import { addressBlock, esc, printSheet, THEMES } from "./render.ts";
 import { adConversionFrame, adConversionPage } from "./analytics.ts";
 
@@ -154,10 +154,8 @@ web.get("/o/:id", async (req, res) => {
   if (!o) return res.status(404).send(page("Not found", `<section><h1>No such order</h1></section>`, { noindex: true }));
   const p = publicOrder(o);
   const paid = o.status !== "awaiting_payment";
-  const review = o.status === "mailed" ? await reviewFor(o.id) : null;
   // Back from Stripe Checkout and paid: report it to OpenAI ads if this visitor came from one (analytics.ts).
   const adFrame = req.query.session_id && PAID_STATES.has(o.status) ? adConversionFrame(req.headers.cookie, o.id, o.price_cents) : "";
-  const stars = [5, 4, 3, 2, 1].map((n) => `<label class="star"><input type="radio" name="rating" value="${n}" required> ${"★".repeat(n)}</label>`).join("");
   res.send(
     page(
       `Order ${o.id} — ${BRAND}`,
@@ -177,20 +175,7 @@ web.get("/o/:id", async (req, res) => {
             : o.status === "awaiting_payment"
             ? `<a class="btn" href="/o/${esc(o.id)}/pay" style="justify-content:center">Pay ${esc(p.price.display)}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe.</span>`
             : ""}</div>
-        ${o.status === "mailed"
-          ? review
-            ? `<div class="card"><b>Thanks for your review!</b><p class="soft">We read every one.</p></div>${trustpilotCard("Would you share it on Trustpilot too?")}`
-            : `<form method="post" action="/o/${esc(o.id)}/review" class="card offer-card">
-                <span class="eyebrow">How did it go?</span><h2 style="margin:0">Leave a review</h2>
-                <fieldset class="stars"><legend>Rating</legend>${stars}</fieldset>
-                <label for="body">What did you send, and how did it land?</label>
-                <textarea id="body" name="body" required maxlength="1000" rows="4"></textarea>
-                <label for="name">Name to show <span class="soft">(for example "Alex, Denver")</span></label>
-                <input id="name" name="name" required maxlength="60">
-                <div><button class="btn" type="submit">Send review</button></div>
-                ${o.free_offer ? `<p class="soft" style="font-size:.85rem">Your review will note that this postcard was free. Honest reviews only, good or bad.</p>` : ""}
-              </form>`
-          : o.status === "paid" || o.status === "printing" ? trustpilotCard() : ""}
+        ${PAID_STATES.has(o.status) ? trustpilotCard() : ""}
         <div class="grid">
           <div class="card"><span class="eyebrow">To</span><div>${addressBlock(o.to_address)}</div></div>
           <div class="card"><span class="eyebrow">From</span><div>${addressBlock(o.from_address)}</div></div>
@@ -431,17 +416,6 @@ web.post("/b/:id/pay/session", async (req, res) => {
     console.error(e);
     res.status(503).json(UNAVAILABLE);
   }
-});
-
-web.post("/o/:id/review", express.urlencoded({ extended: false, limit: "8kb" }), async (req, res) => {
-  const o = await getOrder(String(req.params.id));
-  if (!o) return res.status(404).send("No such order");
-  const rating = Number(req.body?.rating);
-  const body = String(req.body?.body ?? "").trim().slice(0, 1000);
-  const name = String(req.body?.name ?? "").trim().slice(0, 60);
-  if (o.status !== "mailed" || !(rating >= 1 && rating <= 5) || !body || !name) return res.redirect(303, `/o/${o.id}`);
-  await addReview(o, Math.round(rating), body, name);
-  res.redirect(303, `/o/${o.id}`);
 });
 
 web.get("/reviews", async (_req, res) => {
