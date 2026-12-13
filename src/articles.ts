@@ -145,7 +145,7 @@ export const ARTICLES: Article[] = [
         after: [
           "**What you bring:** the letter in its envelope, plus a copy for your records, since Certified Mail doesn't prove what was inside. You also need the recipient's full address: any US address works, including PO boxes, US territories and APO/FPO/DPO, but not addresses abroad ([USPS](https://faq.usps.com/s/article/Certified-Mail-The-Basics)).",
           "**What you pick up at the post office:** PS Form 3800, the green Certified Mail form ([what each part is for](/certified-mail-labels#what)). Add PS Form 3811, the green card, only if you want a return receipt mailed back to you ([do you need one?](/certified-mail-vs-return-receipt)). Both are free from the USPS Postal Store ([PS 3800](https://www.usps.com/store/product/certified-mail-receipt-forms-P_FORM_3800), [PS 3811](https://store.usps.com/store/product/domestic-return-receipt-forms-P_FORM_3811)).",
-          "**What you pay:** postage plus the Certified Mail fee, and the return receipt fee if you add one. Pay at the counter, or with stamps if you mail it yourself ([DMM 503, 1.3](https://pe.usps.com/text/dmm300/503.htm)). Current fees are on USPS's [price list](https://pe.usps.com/text/dmm300/Notice123.htm).",
+          "**What you pay:** postage plus the Certified Mail fee, and the return receipt fee if you add one. Pay at the counter, or with stamps if you mail it yourself ([DMM 503, 1.3](https://pe.usps.com/text/dmm300/503.htm)). Current fees are on USPS's [price list](https://pe.usps.com/text/dmm300/Notice123.htm); here's [what certified mail costs, fee by fee](/certified-mail-cost).",
         ],
       },
       {
@@ -975,7 +975,7 @@ Sincerely,
       ["Do I need Label 3800-N for a letter?", "No. Label 3800-N has no barcode and is only used with a prepaid shipping label that already carries the Certified Mail barcode, mostly on packages. A letter needs PS Form 3800 or a printed Certified Mail label, not both."],
       ["Do I need a special printer or labels?", "You don't need a label printer. SimpleCertifiedMail prints on plain paper or adhesive labels from your own printer and supplies envelopes; Stamps.com prints onto Certified Mail forms it sells, or a label on any standard printer."],
       ["Is a printed label as good as PS Form 3800?", "As Certified Mail, yes: USPS accepts the approved forms and labels that online postage services print. The proof is different: you get the service's online record instead of a receipt postmarked by a clerk. A label you design yourself or copy from a template isn't allowed."],
-      ["How much does a certified mail label cost?", `PS Form 3800 is free at post offices and from the USPS Postal Store; USPS charges the Certified Mail fee on top of postage (see its [current price list](https://pe.usps.com/text/dmm300/Notice123.htm)). Online services charge for their part: Stamps.com adds a monthly plan and sells its Certified Mail forms, and SimpleCertifiedMail charges one price per letter. With ${BRAND}, ${CERT} covers printing, the envelope, postage and the Certified Mail fee.`],
+      ["How much does a certified mail label cost?", `PS Form 3800 is free at post offices and from the USPS Postal Store; USPS charges the Certified Mail fee on top of postage (see [the USPS fees and what a letter costs in total](/certified-mail-cost)). Online services charge for their part: Stamps.com adds a monthly plan and sells its Certified Mail forms, and SimpleCertifiedMail charges one price per letter. With ${BRAND}, ${CERT} covers printing, the envelope, postage and the Certified Mail fee.`],
     ],
     sources: [
       ["USPS Domestic Mail Manual 503: Certified Mail (3.0), where to mail (1.5.1), forms and privately printed labels (1.7), receipts (1.10)", "https://pe.usps.com/text/dmm300/503.htm"],
@@ -1087,7 +1087,7 @@ Sincerely,
     faqs: [
       ["Is it legit to send certified mail online?", "Yes, if the service sells real USPS Certified Mail. USPS's rules allow extra services to be bought online, and they describe the online receipt a postage service gives you ([DMM 503, 1.5.1 and 1.10](https://pe.usps.com/text/dmm300/503.htm)). Check that you get a USPS tracking number you can look up at [USPS Tracking](https://tools.usps.com/go/TrackConfirmAction_input)."],
       ["Do I need PS Form 3800 to send certified mail online?", "No. A label service creates the barcode and gives you a label to print. With a print-and-mail service, you don't handle a form or label at all. PS Form 3800 is what you use at the post office ([what it looks like](/certified-mail-labels#what))."],
-      ["How much does it cost to send certified mail online?", `It depends on the service. Label services charge the USPS postage and Certified Mail fee, plus their own per-letter price or monthly plan; USPS lists its fees on its [price list](https://pe.usps.com/text/dmm300/Notice123.htm). With ${BRAND}, ${CERT} covers printing, the envelope, postage and the Certified Mail fee, or ${RR} with a return receipt.`],
+      ["How much does it cost to send certified mail online?", `It depends on the service. Label services charge the USPS postage and Certified Mail fee, plus their own per-letter price or monthly plan; here's [what certified mail costs at the post office](/certified-mail-cost). With ${BRAND}, ${CERT} covers printing, the envelope, postage and the Certified Mail fee, or ${RR} with a return receipt.`],
       ["Can I send certified mail online to another country?", `No. USPS sells Certified Mail for domestic mail, which includes US territories and APO/FPO/DPO addresses ([DMM 503, 1.4](https://pe.usps.com/text/dmm300/503.htm)). With ${BRAND}, the recipient has to be in the US, but you can [send from abroad](/send-a-letter-to-the-us-from-abroad).`],
       ["Can my AI agent send certified mail for me?", `Yes. AI agents like Claude can create a certified letter through ${BRAND}, and you approve and pay before anything is printed. See [how AI agents send mail](/can-ai-send-mail).`],
       ["Is certified mail sent online slower?", `Not in transit: Certified Mail travels like ordinary mail ([DMM 503, 3.1.1](https://pe.usps.com/text/dmm300/503.htm)), and First-Class Mail usually takes 1–5 days ([USPS](https://www.usps.com/ship/mail-shipping-services.htm)). The difference is the start: a letter printed for you is mailed after it's printed. ${BRAND} doesn't offer Express with Certified Mail.`],
@@ -1205,6 +1205,112 @@ Sincerely,
       ["USPS: insurance and extra services (Registered Mail, Certified Mail)", "https://www.usps.com/ship/insurance-extra-services.htm"],
       ["USPS Notice 123: price list (effective October 4, 2026)", "https://pe.usps.com/text/dmm300/Notice123.htm"],
     ],
+  },
+  {
+    // USPS dollar fees ARE on this page (Ryan lifted the hub's 2026-10-08 rule for it on 2026-12-13). Every fee is
+    // from Notice 123 effective 2026-10-04; recheck it when USPS changes prices and bump `checked` (ledger:
+    // sources/certified-mail-cost.md).
+    slug: "certified-mail-cost",
+    navLabel: "Certified mail cost",
+    kicker: "Certified mail",
+    title: "How much does certified mail cost? $6.37 for a one-ounce letter",
+    metaTitle: "How Much Does Certified Mail Cost? USPS Fees for 2026",
+    description: "Certified Mail costs $5.55 plus postage: $6.37 for a 1-ounce letter. A return receipt adds $2.91 or $4.65. The USPS fees, and what changes the total.",
+    lede: "The USPS fees, what a typical letter costs in total, and what makes it cost more.",
+    checked: "December 13, 2026",
+    published: "2026-12-13",
+    modified: "2026-12-13",
+    card: { cat: "proof", date: "2026-12-13", art: "cost", label: "Certified Mail Cost", blurb: "The USPS fees for a certified letter, what a typical one costs in total, and what pushes the price up." },
+    answer: [
+      "**A one-ounce certified letter costs $6.37 at the post office: $0.82 First-Class postage plus the $5.55 Certified Mail fee.** That's USPS's price list effective October 4, 2026.",
+      "A return receipt adds $2.91 for an emailed copy or $4.65 for the green card by mail, so $9.28 or $11.02 in total. That's before printing, the envelope and, for a postmarked receipt, a trip to the counter.",
+    ],
+    sections: [
+      {
+        id: "what",
+        h: "First, what you're paying for",
+        ps: [
+          "Certified Mail is an add-on to an ordinary letter. You pay normal postage for the letter, then the Certified Mail fee on top ([DMM 503, 3.1.1](https://pe.usps.com/text/dmm300/503.htm)).",
+          "The fee buys proof. You get a mailing receipt and a tracking number. USPS keeps a record of when the letter was delivered, or when delivery was attempted. It doesn't make the letter faster, and it doesn't insure it. More on [what certified mail proves, with examples](/what-is-certified-mail).",
+        ],
+      },
+      {
+        id: "fees",
+        h: "USPS certified mail fees for 2026",
+        ps: ["From USPS's price list, [Notice 123](https://pe.usps.com/text/dmm300/Notice123.htm), effective October 4, 2026. Each fee is per letter and is added to postage."],
+        table: {
+          head: ["What you pay for", "USPS price", "What it is"],
+          rows: [
+            ["First-Class postage, 1 oz letter", "$0.82 with a stamp ($0.78 metered)", "The letter itself. Required for every certified letter"],
+            ["Each extra ounce", "About $0.29 more ($1.11 for 2 oz, $1.40 for 3 oz, $1.69 for 3.5 oz)", "A heavier letter. Over 3.5 oz, it pays large-envelope prices"],
+            ["Certified Mail fee", "$5.55", "Mailing receipt, tracking and a delivery record"],
+            ["Return receipt, emailed", "$2.91", "Who signed and when, sent to you by email"],
+            ["Return receipt, green card (PS Form 3811)", "$4.65", "The same, signed on a card mailed back to you"],
+            ["Certified Mail Restricted Delivery", "$14.35", "Delivered only to the person named, or their authorized agent"],
+            ["Certified Mail Adult Signature Required", "$14.35", "Delivered only to someone 21 or older. Priority Mail only, not First-Class"],
+          ],
+        },
+        after: [
+          "**The Certified Mail fee is the same everywhere.** USPS lists one $5.55 fee, with no lower price for businesses. What differs from one way of sending to another is the postage, the printing and any service fee on top.",
+          "PS Form 3800, the green sticker and receipt you fill in at the counter, is free. Here's [what each part of the form is for](/certified-mail-labels).",
+        ],
+      },
+      {
+        id: "totals",
+        h: "What a certified letter costs in total",
+        ps: [`A one-ounce letter, sent each way. ${BRAND}'s price includes printing (up to about 3 typed pages, or a PDF of up to ${LIMITS.pdfPages} pages), the envelope, postage and every USPS fee.`],
+        table: {
+          head: ["", "At the post office", BRAND],
+          rows: [
+            ["Certified Mail", "$6.37 ($0.82 + $5.55)", CERT],
+            ["Certified Mail + return receipt", "$9.28 emailed ($0.82 + $5.55 + $2.91), or $11.02 for the green card", RR],
+            ["Also on you", "Printing, the envelope, and a trip to the counter if you want a postmarked receipt", "Nothing: we print and mail it"],
+            ["What you keep", "A receipt the clerk postmarks, and USPS tracking", "USPS tracking on your order page, and our order record"],
+            ["Common uses", "Any certified letter, if you have a printer and a post office nearby", "A one-off notice, cancellation or reply to the IRS when you'd rather not go"],
+          ],
+        },
+        after: [
+          "**In one line:** the post office is cheapest if you already have a printer and a counter nearby. You pay more with a service, and in return you skip the printing, the envelope and the trip.",
+          "These are common choices, not rules: if a lease, contract or notice names a method, use it. Browse [ready-made certified letters by situation](/use-cases).",
+        ],
+      },
+      {
+        id: "more",
+        h: "What makes certified mail cost more",
+        ps: [
+          "**Weight.** Postage goes up by about $0.29 with each ounce, up to 3.5 oz for a letter. Weigh it at home, or let the clerk do it. A letter over 3.5 oz pays large-envelope prices ([DMM 101, 1.1](https://pe.usps.com/text/dmm300/101.htm)), which start at $1.69 for the first ounce ([Notice 123](https://pe.usps.com/text/dmm300/Notice123.htm)).",
+          "**A return receipt.** It adds $2.91 or $4.65, and you have to buy it when you mail the letter ([DMM 503, 6.1.1](https://pe.usps.com/text/dmm300/503.htm)). Here's [when a return receipt is worth it](/certified-mail-vs-return-receipt).",
+          "**Restricted delivery or an adult signature.** Each one is listed at $14.35, about two and a half times the regular fee. Adult Signature works only with Priority Mail ([DMM 503, Exhibit 1.4.1](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**A faster mail class.** Certified Mail also works with Priority Mail ([DMM 503, Exhibit 1.4.1](https://pe.usps.com/text/dmm300/503.htm)), which costs more than First-Class postage. Certified Mail itself doesn't speed anything up.",
+        ],
+      },
+      {
+        id: "pay",
+        h: "How you pay the fees",
+        ps: [
+          "At a post office counter, the clerk weighs the letter and you pay the postage and fees together. You can also pay with stamps, including Forever stamps, and drop the letter in a mailbox ([DMM 503, 1.3 and 1.5.1](https://pe.usps.com/text/dmm300/503.htm)). Then you don't get a receipt postmarked by a clerk.",
+          "Online label services charge the postage and the fee for you, plus their own price or monthly plan. Our step-by-step guide covers [the three ways to send it](/how-to-send-certified-mail#ways).",
+        ],
+      },
+    ],
+    cta: {
+      title: `Send a certified letter for ${CERT}, all in`,
+      primary: ["Send a certified letter", "/send/certified"],
+      secondary: ["Ask your AI agent to send it", docsUrl("/quickstart")],
+    },
+    faqs: [
+      ["How much is certified mail with a return receipt?", "At the post office, a one-ounce letter costs $9.28 with an emailed return receipt, or $11.02 with the green card: $0.82 postage, the $5.55 Certified Mail fee and the return receipt fee ($2.91 or $4.65). Prices are from USPS's list effective October 4, 2026."],
+      ["Can I pay for certified mail with Forever stamps?", "Yes. USPS lets you pay extra service fees with ordinary postage stamps ([DMM 503, 1.3](https://pe.usps.com/text/dmm300/503.htm)). Add enough stamps for the postage and the fees, then put the letter in (not on) a mailbox or give it to your carrier. You won't get a postmarked receipt that way."],
+      ["Is certified mail cheaper online?", "The Certified Mail fee is the same: USPS lists one $5.55 fee. Metered postage is a little lower ($0.78 for one ounce instead of $0.82 with a stamp), but online services add their own price or plan. A print-and-mail service also covers printing and the envelope."],
+      ["Does a longer letter cost more?", `At the post office, only if it weighs more: postage goes up by about $0.29 an ounce. With ${BRAND}, the price is the same for a typed letter of up to about 3 pages, or a PDF of up to ${LIMITS.pdfPages} pages.`],
+      ["When do USPS prices change?", "USPS changes its prices from time to time and publishes the current list as Notice 123. The fees on this page are from the list effective October 4, 2026. Check the current list before you mail."],
+    ],
+    sources: [
+      ["USPS Notice 123: price list (effective October 4, 2026): First-Class Mail, Extra Services and Fees", "https://pe.usps.com/text/dmm300/Notice123.htm"],
+      ["USPS Domestic Mail Manual 101: letter-size weight limit (1.1)", "https://pe.usps.com/text/dmm300/101.htm"],
+      ["USPS Domestic Mail Manual 503: paying fees (1.3), where to mail (1.5.1), eligibility (Exhibit 1.4.1), Certified Mail (3.1.1), Return Receipt (6.1.1), Adult Signature (8.1)", "https://pe.usps.com/text/dmm300/503.htm"],
+    ],
+    sourceNote: "USPS fees checked December 13, 2026, against the price list effective October 4, 2026. USPS changes its prices from time to time; check its current list before you mail.",
   },
 ];
 
