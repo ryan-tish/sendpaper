@@ -11,7 +11,7 @@ import { AddressCheckError, assertDeliverable, explainPrintRefusal } from "./add
 import { addressBlock, esc, printSheet } from "./render.ts";
 import { listReviews, setReviewApproved } from "./offer.ts";
 import { resetStats, statsPage } from "./stats.ts";
-import { emailCustomer, emailsFor, sendTestEmail } from "./email.ts";
+import { deliveredDate, emailCustomer, emailsFor, sendTestEmail } from "./email.ts";
 import { CHANNELS, KINDS, VOLUMES, listInquiries, setInquiryHandled } from "./enterprise.ts";
 
 // The operator's queue: paid orders get reviewed, printed (or sent to a print partner), then marked mailed.
@@ -114,7 +114,8 @@ admin.get("/", async (req, res) => {
       `${revenue ? revenuePanel(revenue) : `<section><p class="err">Revenue couldn't be loaded (see the server log).</p></section>`}
       <section><h1>Orders</h1><p>${tabs}</p><p class="soft"><a href="/admin/stats"><b>Stats</b></a> · <a href="/admin/reviews">Reviews</a> · <a href="/admin/subscribers">Email list</a> · <a href="/admin/inquiries">Enterprise inquiries${newInquiries ? ` <b>(${newInquiries} new)</b>` : ""}</a></p><div class="scroll"><table>
       <tr><th>Id</th><th>Product</th><th>Status</th><th>To</th><th>Source</th><th>Price</th><th>Created (UTC)</th></tr>
-      ${rows || `<tr><td colspan="7" class="soft">No ${esc(status)} orders.</td></tr>`}</table></div></section>`,
+      ${rows || `<tr><td colspan="7" class="soft">No ${esc(status)} orders.</td></tr>`}</table></div></section>
+`,
       { noindex: true },
     ),
   );
@@ -192,7 +193,7 @@ admin.get("/orders/:id", async (req, res) => {
       `Admin · ${o.id}`,
       `<section>${backLink(`/admin?status=${o.is_test ? "tests" : o.status}`, `${o.is_test ? "Test" : o.status === "awaiting_payment" ? "Unpaid" : o.status[0].toUpperCase() + o.status.slice(1)} orders`)}<h1>${esc(o.id)}</h1>
       <p><b>${esc(PRODUCTS[o.product].name)}</b> · ${esc(o.status)} · ${o.free_offer ? `<span class="pill ok">FREE · first postcard</span> (reject with "Cancel without refund")` : `$${(o.price_cents / 100).toFixed(2)}${o.discount_cents ? ` (after $${(o.discount_cents / 100).toFixed(2)} first-order discount)` : ""}`} · ${esc(o.customer_email ?? "no email")} · via ${esc(o.source)} ${esc(o.client ?? "")}</p>
-      ${EXTRA_SERVICE[o.product] ? `<p><span class="pill ok">USPS ${EXTRA_SERVICE[o.product] === "certified_return_receipt" ? "Certified + return receipt" : "Certified"}</span> ${o.tracking_number ? `Tracking <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${esc(o.tracking_number)}" target="_blank" rel="noopener">${esc(o.tracking_number)}</a>` : "Tracking number appears after PostGrid hands it to USPS."}</p>` : ""}
+      ${EXTRA_SERVICE[o.product] ? `<p><span class="pill ok">USPS ${EXTRA_SERVICE[o.product] === "certified_return_receipt" ? "Certified + return receipt" : "Certified"}</span> ${o.delivered_at ? `<b>Delivered ${esc(deliveredDate(o.delivered_at))}</b> (USPS)${o.delivery_summary ? ` · ${esc(o.delivery_summary)}` : ""} · ` : ""}${o.tracking_number ? `Tracking <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${esc(o.tracking_number)}" target="_blank" rel="noopener">${esc(o.tracking_number)}</a>` : "Tracking number appears after PostGrid hands it to USPS."}</p>` : ""}
       <div class="grid"><div class="card"><b>To</b>${addressBlock(o.to_address)}</div><div class="card"><b>From</b>${addressBlock(o.from_address)}</div></div>
       ${editable(o) ? addressForm(o, req.query.edit === "1") : ""}
       <p><a class="btn alt" href="/admin/orders/${o.id}/print" target="_blank">Open print sheet</a></p>
@@ -253,8 +254,9 @@ admin.post("/stats/reset", async (req, res) => {
 
 admin.post("/test-email", async (req, res) => {
   try {
-    const r = await sendTestEmail(req.body?.kind === "payment_failed" ? "payment_failed" : "paid");
-    const msg = r.skipped ? "Not sent: RESEND_API_KEY isn't set on this server." : `Sent a test "${req.body?.kind === "payment_failed" ? "Payment failed" : "Payment received"}" email to ${r.to} (Resend id ${r.id ?? "?"}).`;
+    const kind = req.body?.kind === "payment_failed" || req.body?.kind === "delivered" ? req.body.kind : "paid";
+    const r = await sendTestEmail(kind);
+    const msg = r.skipped ? "Not sent: RESEND_API_KEY isn't set on this server." : `Sent a test "${{ payment_failed: "Payment failed", delivered: "Delivered", paid: "Payment received" }[kind as "paid"]}" email to ${r.to} (Resend id ${r.id ?? "?"}).`;
     res.send(page("Admin · Test email", `<section style="max-width:640px;margin:40px auto;padding:0 16px"><p>${esc(msg)}</p><p><a href="/admin/stats">Back to stats</a></p></section>`, { noindex: true }));
   } catch (e) {
     console.error("test email", e);

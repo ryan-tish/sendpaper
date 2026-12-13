@@ -16,6 +16,7 @@ import { PREVIEW_IMAGES, previewPng } from "./preview-image.ts";
 import { getBatch, getOrder, groupLines, MAX_RECIPIENTS, priceLines, publicOrder, type OrderRow } from "./orders.ts";
 import { checkoutFor, checkoutUrlFor, confirmBatchFromRedirect, confirmFromRedirect, embeddedCheckout, embeddedSecretFor, type CheckoutTheme } from "./payments.ts";
 import { listReviews, REVIEWS_INDEX_MIN } from "./offer.ts";
+import { deliveredDate } from "./email.ts";
 import { addressBlock, esc, printSheet, THEMES } from "./render.ts";
 import { adConversionFrame, adConversionPage } from "./analytics.ts";
 
@@ -166,7 +167,7 @@ web.get("/o/:id", async (req, res) => {
         <p>${esc(p.status_detail)}</p>` : ""}
         ${o.free_offer ? `<p><span class="pill ok">Free</span> Your first postcard is on us.</p>` : ""}
         ${o.express ? `<p><span class="pill ok">Express · USPS Priority Mail</span> Usually delivered 2–3 days after mailing, with tracking.</p>` : ""}
-        ${EXTRA_SERVICE[o.product] ? `<p><span class="pill ok">USPS Certified Mail${EXTRA_SERVICE[o.product] === "certified_return_receipt" ? " · return receipt" : ""}</span> ${o.tracking_number ? `Tracking: <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${esc(o.tracking_number)}" target="_blank" rel="noopener">${esc(o.tracking_number)}</a>` : "You'll get a USPS tracking number here once it's accepted for mailing."}${EXTRA_SERVICE[o.product] === "certified_return_receipt" && o.tracking_number ? ` <span class="soft">Return receipt: once the letter is delivered, open USPS Tracking with this number, choose Return Receipt (Electronic) and enter your email; USPS emails you the signed receipt as a PDF. Can't get it? Email us with your order number.</span>` : ""}</p>` : ""}
+        ${EXTRA_SERVICE[o.product] ? `<p><span class="pill ok">USPS Certified Mail${EXTRA_SERVICE[o.product] === "certified_return_receipt" ? " · return receipt" : ""}</span> ${o.delivered_at ? `<b>Delivered ${esc(deliveredDate(o.delivered_at))}.</b> ` : ""}${o.tracking_number ? `Tracking: <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${esc(o.tracking_number)}" target="_blank" rel="noopener">${esc(o.tracking_number)}</a>` : "You'll get a USPS tracking number here once it's accepted for mailing."}${EXTRA_SERVICE[o.product] === "certified_return_receipt" && o.tracking_number ? ` <span class="soft">Return receipt: once the letter is delivered, open USPS Tracking with this number, choose Return Receipt (Electronic) and enter your email; USPS emails you the signed receipt as a PDF. Can't get it? Email us with your order number.</span>` : ""}</p>` : ""}
         <div class="card receipt"><span class="eyebrow">${paid ? "Receipt" : `Order summary · ${esc(o.id)}`}</span>
           ${priceLines(o).map((l) => `<div class="rl${l.kind === "discount" ? " off" : ""}"><span>${esc(l.label)}</span><span>${l.cents < 0 ? "−" : ""}$${(Math.abs(l.cents) / 100).toFixed(2)}</span></div>`).join("")}
           <div class="rl rt"><span>Total${paid ? " paid" : ""}</span><span>${esc(p.price.display)}</span></div>

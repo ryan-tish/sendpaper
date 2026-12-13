@@ -40,6 +40,9 @@ export async function migrate() {
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS analytics_id text;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS tracking_number text;
+    -- Certified letters: when USPS tracking showed delivery, and USPS's own one-line summary (usps.ts).
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at timestamptz;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_summary text;
     -- First-order discount already taken off price_cents (price_cents is always what we charge).
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_cents integer NOT NULL DEFAULT 0;
     -- Express delivery (USPS Priority Mail through PostGrid mailingClass "express"); price_cents includes it.

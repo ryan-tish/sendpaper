@@ -12,7 +12,7 @@ import { senderKey, type OrderRow } from "./orders.ts";
 // created and still not paid, sent by startUnpaidReminders below. Never repeated.
 // "payment_failed" (Ryan, 2026-11-07, after Stripe flagged a payment): sent by hand from the admin order page when Stripe did
 // NOT take the money. Deliberately no names, addresses or product: only the order number (Ryan: "just the order").
-type Kind = "paid" | "mailed" | "refunded" | "unpaid" | "payment_failed";
+type Kind = "paid" | "mailed" | "delivered" | "refunded" | "unpaid" | "payment_failed";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const orderUrl = (id: string) => `${BASE_URL}/o/${id}`;
@@ -31,6 +31,8 @@ const noun = (o: OrderRow) => (isLetter(o.product) ? "letter" : "postcard");
 // <style> blocks. The logo is a hosted PNG (alt text "Sendpaper" when images are blocked).
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
 const LINK = "color:#0f7a52;text-decoration:underline";
+// "December 15, 2026". Eastern time: deliveries happen in daytime, so the date is right across the US.
+export const deliveredDate = (d: Date | string) => new Date(d).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", day: "numeric", year: "numeric" });
 type Block = string; // already-rendered <tr> rows, from the helpers below
 const para = (html: string): Block => `<tr><td style="padding:0 0 16px;font:14px/1.6 ${FONT};color:#111111">${html}</td></tr>`;
 const facts = (rows: [string, string][]): Block =>
@@ -140,6 +142,21 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
       ], { href: orderUrl(o.id), label: "View your order" }),
     };
   }
+  if (kind === "delivered") {
+    // Certified letters only (usps.ts): USPS tracking showed a delivery scan.
+    const rr = EXTRA_SERVICE[o.product] === "certified_return_receipt";
+    const when = o.delivered_at ? ` on <b>${deliveredDate(o.delivered_at)}</b>` : "";
+    const num = o.tracking_number ?? "";
+    return {
+      subject: `Your certified letter to ${o.to_address.name} was delivered`,
+      html: layout("Your certified letter was delivered.", [
+        `USPS shows your certified letter to <b>${to}</b> was delivered${when}.`,
+        ...(o.delivery_summary ? [`USPS tracking: “${esc(o.delivery_summary)}”`] : []),
+        ...(num ? [`Tracking number: <b>${esc(num)}</b>. <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(num)}" style="${LINK}">See the full tracking history on usps.com</a>. Save or print it once it shows delivered: it's USPS's record of when the letter arrived.`] : []),
+        ...(rr ? [`Your return receipt: open USPS Tracking with this number, choose Return Receipt (Electronic) and enter your email. USPS emails you the signed receipt as a PDF. Can't get it? Reply to this email with your order number.`] : []),
+      ], { href: orderUrl(o.id), label: "View your order" }),
+    };
+  }
   const reason = o.operator_note ? `Reason: ${esc(o.operator_note)}` : "";
   return {
     subject: `Your ${noun(o)} to ${o.to_address.name} wasn't sent, and you've been refunded`,
@@ -184,6 +201,7 @@ export async function sendTestEmail(kind: Kind = "paid") {
     to_address: { name: "Dana Kim", line1: "12 Oak St", city: "Austin", state: "TX", zip: "78701" },
     from_address: { name: "Test Customer", line1: "1 Test St", city: "New York", state: "NY", zip: "10001" }, content: {},
   } as unknown as OrderRow;
+  if (kind === "delivered") Object.assign(sample, { product: "letter_certified_rr", tracking_number: "9407100000000000000000", delivered_at: new Date(), delivery_summary: "Your item was delivered to an individual at the address at 12:55 pm on December 15, 2026 in AUSTIN, TX 78701." });
   const { subject, html } = composeEmail(kind, sample);
   return { to: env.notifyEmail, ...(await send(env.notifyEmail, `[TEST] ${subject}`, html)) };
 }

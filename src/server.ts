@@ -9,6 +9,7 @@ import { handleMcp } from "./mcp.ts";
 import { handleWebhook } from "./payments.ts";
 import { startPrintSync } from "./fulfill.ts";
 import { startUnpaidReminders } from "./email.ts";
+import { startDeliveryChecks } from "./usps.ts";
 import { web } from "./web.ts";
 import { quick } from "./quick.ts";
 import { enterprise } from "./enterprise.ts";
@@ -110,6 +111,7 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
 await migrate();
 startPrintSync();
 startUnpaidReminders();
+startDeliveryChecks();
 app.listen(env.port, () => {
   console.log(`listening on ${env.port} (${BASE_URL})`);
   pingIndexNow();

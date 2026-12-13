@@ -43,6 +43,10 @@ export const env = {
   // (Get reviews > Automatic Feedback Service). Copied on a customer's FIRST "mailed" email, so Trustpilot sends them
   // its own invitation and the review is marked Verified. Unset = no invitations.
   trustpilotBcc: process.env.TRUSTPILOT_BCC ?? "",
+  // USPS Tracking 3.2 (developers.usps.com app's Consumer Key / Secret): checks certified letters for delivery and
+  // sends the "delivered" email (usps.ts). Unset = no delivery checks.
+  uspsClientId: process.env.USPS_CLIENT_ID ?? "",
+  uspsClientSecret: process.env.USPS_CLIENT_SECRET ?? "",
   // Our Stripe business profile network id (profile_…). Agents scope shared payment tokens to it.
   stripeNetworkId: process.env.STRIPE_NETWORK_ID ?? "",
   // PostGrid print & mail. test_sk_… renders proofs but never mails; live_sk_… PRINTS AND MAILS FOR REAL.

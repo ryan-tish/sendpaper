@@ -216,6 +216,8 @@ export type OrderRow = {
   utm: string | null;
   is_test: boolean;
   tracking_number: string | null;
+  delivered_at?: Date | null;
+  delivery_summary?: string | null;
 };
 
 type CreateInput = {
