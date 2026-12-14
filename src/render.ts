@@ -191,7 +191,8 @@ export const rich = (t: string) =>
 // Links to competitors (Ryan, 2026-12-13: outbound source links may boost competitors' SEO). "nofollow": keep the link
 // so claims stay checkable, but pass no ranking credit. "none": no link at all, the text stays and sources show the
 // address as plain text. USPS, government and every other site are untouched.
-export const COMPETITOR_LINKS: "nofollow" | "none" = "nofollow";
+// Ryan, 2026-12-13: "take out all links to competitors".
+export const COMPETITOR_LINKS: "nofollow" | "none" = "none";
 export const COMPETITOR_DOMAINS = [
   "lob.com", "mailform.io", "letterstream.com", "stamps.com", "touchnote.com", "touchnote-support.freshdesk.com",
   "mypostcard.com", "click2mail.com", "simplecertifiedmail.com", "pirateship.com", "certifiedmaillabels.com", "sendcertifiedmail.com",
