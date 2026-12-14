@@ -9,7 +9,7 @@ import { ARTICLES } from "./articles.ts";
 // (the SEO focus, see content-ops/seo/), then the newest other articles fill the row, so a new article shows up here
 // the day it publishes. Add new certified-mail spokes to PINNED_GUIDES.
 const PINNED_GUIDES = ["what-is-certified-mail", "how-to-send-certified-mail", "certified-mail-cost", "certified-mail-online", "certified-mail-labels", "certified-mail-vs-return-receipt", "registered-vs-certified-mail"];
-const HOME_GUIDES_MAX = 6;
+const HOME_GUIDES_MAX = 9; // a 3×3 grid (Ryan, 2026-12-13)
 function homeGuides() {
   const pinned = PINNED_GUIDES.map((s) => ARTICLES.find((a) => a.slug === s)).filter((a) => !!a);
   const rest = ARTICLES.filter((a) => !PINNED_GUIDES.includes(a.slug)).sort((a, b) => b.published.localeCompare(a.published));
