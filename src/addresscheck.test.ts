@@ -1,7 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { env } from "./config.ts";
-import { AddressCheckError, _resetAddressCache, assertDeliverable, describeField, explainPrintRefusal, messageFor, verifyKey } from "./addresscheck.ts";
+import { AddressCheckError, _resetAddressCache, assertDeliverable, describeField, explainPrintRefusal, messageFor, onAddressFailure, verifyKey, type AddressFailure } from "./addresscheck.ts";
 
 // A made-up address shaped like the real case (2026-11-19): a building's name on line 2 and no suite number. The
 // PostGrid answers are what its live check said about the real address on 2026-11-20.
@@ -124,4 +124,41 @@ test("a print-time refusal names the right address in plain words", () => {
   assert.doesNotMatch(r!.message, /Missing Value|line1:/);
   assert.equal(explainPrintRefusal("You cannot send from 'X' ['generic: Missing Value: Complete Street Information']", to, harborTower)?.field, "from");
   assert.equal(explainPrintRefusal("org_missing_payment_method_error", to, good), null);
+});
+
+// 2026-12-14: a sender abroad and an "Attn" line (the unpaid Meta legal-department orders).
+test("messages for senders abroad, attention lines and the return address's country hint", () => {
+  const iraq = { line1: "Street 12", city: "Amarah", state: "Maysan", country: "IQ" };
+  const abroad = messageFor(iraq, "postalOrZip: Missing Value", "from");
+  assert.match(abroad, /^We couldn't confirm this address in Iraq\./);
+  assert.doesNotMatch(abroad, /ZIP|USPS/);
+  const attn = messageFor({ ...good, line2: "Attn Legal Department" }, "generic: Missing Value: Complete Street Information", "to");
+  assert.match(attn, /"Attn Legal Department" is an attention line/);
+  assert.doesNotMatch(attn, /building name|Country box/);
+  assert.match(messageFor(good, "generic: whatever", "from"), /choose your country in the Country box\.$/);
+  assert.doesNotMatch(messageFor(good, "generic: whatever", "to"), /Country box/);
+});
+
+test("every failure is reported with PostGrid's reason; Send anyway returns them instead of throwing", async () => {
+  env.postgridVerifyKey = "live_sk_verify";
+  fakePostgrid({ "350 Example Street": { status: "failed", errors: "line1: Missing Value: Suite identifier" }, "1600 Pennsylvania Ave NW": { status: "verified" }, "9 Down St": "down" });
+  const seen: { f: AddressFailure[]; ctx: unknown }[] = [];
+  onAddressFailure((f, ctx) => seen.push({ f, ctx }));
+  try {
+    await assert.rejects(assertDeliverable([{ field: "to", address: harborTower }, { field: "from", address: good }], { ctx: { source: "web", analyticsId: "v1" } }), AddressCheckError);
+    assert.equal(seen.length, 1);
+    assert.deepEqual(seen[0].ctx, { source: "web", analyticsId: "v1" });
+    assert.equal(seen[0].f.length, 1);
+    const f = seen[0].f[0];
+    assert.equal(f.field, "to"); assert.equal(f.country, "US"); assert.equal(f.region, "IL"); assert.equal(f.status, "failed");
+    assert.equal(f.errors, "line1: Missing Value: Suite identifier");
+    assert.equal(f.sentAnyway, false);
+    assert.equal(JSON.stringify(f).includes("Example Street"), false, "the street is never reported");
+    const kept = await assertDeliverable([{ field: "to", address: harborTower }], { sentAnyway: true });
+    assert.equal(kept.length, 1); assert.equal(kept[0].sentAnyway, true);
+    // A checker outage is reported (so we see it) but never blocks.
+    const none = await assertDeliverable([{ field: "to", address: { ...good, line1: "9 Down St" } }]);
+    assert.equal(none.length, 0);
+    assert.equal(seen.at(-1)!.f[0].status, "unchecked");
+  } finally { onAddressFailure(() => {}); }
 });

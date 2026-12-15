@@ -43,6 +43,27 @@ export async function migrate() {
     -- Certified letters: when USPS tracking showed delivery, and USPS's own one-line summary (usps.ts).
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at timestamptz;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_summary text;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS address_override jsonb;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_opened_at timestamptz;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_opens integer NOT NULL DEFAULT 0;
+    -- Every failed USPS address check (and checker error), with PostGrid's raw reason: country, region and codes
+    -- only, never the street, name or company (2026-12-14).
+    CREATE TABLE IF NOT EXISTS address_failures (
+      id           bigserial PRIMARY KEY,
+      at           timestamptz NOT NULL DEFAULT now(),
+      source       text,
+      client       text,
+      analytics_id text,
+      field        text NOT NULL,
+      country      text NOT NULL DEFAULT 'US',
+      region       text,
+      status       text NOT NULL,
+      errors       text,
+      shown        text,
+      sent_anyway  boolean NOT NULL DEFAULT false
+    );
+    CREATE INDEX IF NOT EXISTS address_failures_at ON address_failures (at);
+    CREATE INDEX IF NOT EXISTS address_failures_visitor ON address_failures (analytics_id, at);
     -- First-order discount already taken off price_cents (price_cents is always what we charge).
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_cents integer NOT NULL DEFAULT 0;
     -- Express delivery (USPS Priority Mail through PostGrid mailingClass "express"); price_cents includes it.

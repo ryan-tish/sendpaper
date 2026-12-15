@@ -7,7 +7,8 @@ import { page } from "./layout.ts";
 import { AddressSchema, getOrder, listOrders, SenderAddressSchema, setAddresses, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
 import { stripe } from "./payments.ts";
 import { postgridMode, printProofUrl, sendToPrint, syncPrint } from "./fulfill.ts";
-import { AddressCheckError, assertDeliverable, explainPrintRefusal } from "./addresscheck.ts";
+import { AddressCheckError, assertDeliverable, describeField, explainPrintRefusal } from "./addresscheck.ts";
+import { checkoutStatus, failuresBefore } from "./telemetry.ts";
 import { addressBlock, esc, printSheet } from "./render.ts";
 import { listReviews, setReviewApproved } from "./offer.ts";
 import { resetStats, statsPage } from "./stats.ts";
@@ -185,6 +186,17 @@ admin.get("/orders/:id", async (req, res) => {
            <form method="post" action="/admin/orders/${o.id}/print-send"><button class="btn">Approve &amp; send to print</button></form>`
         : `<p class="soft">${o.status === "paid" ? "Set POSTGRID_API_KEY to enable." : `Available once the order is paid (now ${esc(o.status)}).`}</p>`}
   </div>`;
+  // What happened before payment (2026-12-14): USPS warnings this visitor hit, "Send anyway", and Stripe Checkout.
+  const [checkout, before] = await Promise.all([
+    o.status === "awaiting_payment" || o.status === "cancelled" ? checkoutStatus(o) : Promise.resolve(null),
+    failuresBefore(o),
+  ]);
+  const failLine = (f: { field: string; country: string; errors: string | null; shown?: string | null }) =>
+    `${esc(describeField(f.field))} (${esc(f.country)}): <code>${esc(f.errors ?? "")}</code>${f.shown ? `<br><span class="soft">Shown: ${esc(f.shown)}</span>` : ""}`;
+  const telemetry = `<h2>What happened before payment</h2>
+      ${o.address_override?.length ? `<p class="err">Sent anyway past the USPS address check. PostGrid may refuse to print these addresses at Approve:</p><ul>${o.address_override.map((f) => `<li>${failLine(f)}</li>`).join("")}</ul>` : `<p class="soft">Addresses passed the USPS check${o.analytics_id ? "" : " (or the check was skipped)"}.</p>`}
+      ${before.length ? `<p>USPS warnings this visitor hit first (UTC):</p><ul>${before.map((f) => `<li>${esc(new Date(f.at).toISOString().slice(11, 16))} · ${failLine(f)}${f.sent_anyway ? " · <b>sent anyway</b>" : ""}</li>`).join("")}</ul>` : ""}
+      <p>Checkout: ${o.checkout_opened_at ? `opened ${o.checkout_opens ?? 1}×, last ${esc(new Date(o.checkout_opened_at).toISOString().slice(0, 16).replace("T", " "))} UTC` : o.stripe_session ? "opened (before 2026-12-14, time not recorded)" : "never opened"}${checkout ? ` · <b>${esc(checkout.summary)}</b>${checkout.detail ? ` <code>${esc(checkout.detail)}</code>` : ""}` : ""}</p>`;
   const btn = (s: Status, label: string, extra = "") =>
     `<form method="post" action="/admin/orders/${o.id}/status" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
       <input type="hidden" name="status" value="${s}">${extra}<button class="btn${s === "refunded" || s === "cancelled" ? " alt" : ""}">${label}</button></form>`;
@@ -212,6 +224,7 @@ admin.get("/orders/:id", async (req, res) => {
         </div></div>` : ""}
       <form method="post" action="/admin/orders/${o.id}/test"><input type="hidden" name="is_test" value="${o.is_test ? "0" : "1"}">
         <button class="btn alt">${o.is_test ? "Unmark as test (show in lists and stats)" : "Mark as test (hide from lists and stats)"}</button></form>
+      ${telemetry}
       <h2>Emails to the customer</h2>${emails.length
         ? `<ul>${emails.map((m) => `<li>${esc(m.kind)} → ${esc(m.to_email)} · ${esc(new Date(m.sent_at).toISOString().slice(0, 16).replace("T", " "))} UTC · ${m.error ? `<span class="err">${esc(m.error)}</span>` : `sent (${esc(m.resend_id ?? "?")})`}</li>`).join("")}</ul>`
         : `<p class="soft">${o.customer_email ? "None yet. Paid, mailed and refunded each send one." : "No email address on this order, so none are sent."}</p>`}

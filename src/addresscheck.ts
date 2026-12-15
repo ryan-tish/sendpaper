@@ -14,7 +14,7 @@
 // orders don't pile up there. Only "failed" blocks; "corrected" passes (PostGrid corrects it again at print). If
 // PostGrid is slow, down or refuses the call, the order goes through (fail open) and the print-time error stays the
 // backstop: a checker outage must never stop people ordering.
-import { env } from "./config.ts";
+import { countryName, env } from "./config.ts";
 
 const API = "https://api.postgrid.com/print-mail/v1";
 const TIMEOUT_MS = 6000;
@@ -22,7 +22,16 @@ const TTL_MS = 60 * 60 * 1000;
 
 type Addr = { line1: string; line2?: string; city: string; state?: string; zip?: string; country?: string };
 export type FieldError = { field: string; message: string; check?: "usps" };
-type Result = { status: "verified" | "corrected" | "failed" | "unchecked"; errors: string };
+type Result = { status: "verified" | "corrected" | "failed" | "unchecked"; errors: string; checkerError?: string };
+
+// Every failed check (and every checker error) is reported here, with PostGrid's raw reason, so we can see later
+// what people actually hit (2026-12-14, Ryan: track each address error so we can fix them). telemetry.ts installs the
+// sink at startup; tests and scripts leave it a no-op. Only the country, region and PostGrid's codes are kept,
+// never the street, name or company.
+export type AddressFailure = { field: string; country: string; region?: string; status: "failed" | "unchecked"; errors: string; shown: string; sentAnyway: boolean };
+export type CheckContext = { source?: string; client?: string; analyticsId?: string };
+let sink: (f: AddressFailure[], ctx: CheckContext) => void = () => {};
+export const onAddressFailure = (fn: typeof sink) => { sink = fn; };
 
 // `fields` uses the API's paths: "to", "from" or "recipients.<i>" (the whole address, not one input).
 export class AddressCheckError extends Error {
@@ -70,14 +79,23 @@ export function explainPrintRefusal(raw: string, to: Addr, from: Addr): { field:
   const codes = /\[(.*)\]/s.exec(raw)?.[1] ?? raw;
   return { field, message: messageFor(field === "to" ? to : from, codes) };
 }
-export function messageFor(a: Addr, errors: string) {
+export function messageFor(a: Addr, errors: string, field?: string) {
   const raw = errors.trim();
+  const abroad = !!a.country && a.country !== "US";
+  // Outside the US the US-specific sentences (ZIP, state, suite) don't fit; say it plainly instead.
+  if (abroad) return `We couldn't confirm this address in ${countryName(a.country)}. Check the street, city and postcode, and that the country is right.`;
   const hits = [...new Set(RULES.filter(([re]) => re.test(raw)).map(([, m]) => m))];
   // The suite sentence is the most useful one; a "complete street" code often comes with it for the same cause.
   const said = hits.length ? hits.slice(0, 2).join(" ") : "USPS couldn't confirm this address. Check the street, city, state and ZIP code.";
   // A second line with no number is usually a building or company name, which USPS can't use (the Harbor Tower case).
-  const named = a.line2 && !/\d/.test(a.line2) ? ` "${a.line2}" looks like a building name; USPS needs the apartment or suite number there instead.` : "";
-  return said + named;
+  // An "Attn:" or "c/o" line isn't part of the street address (the Meta legal department case, 2026-12-14).
+  const attn = a.line2 && /^\s*(attn\b|attention\b|c\/o\b|care of\b)/i.test(a.line2);
+  const named = attn
+    ? ` "${a.line2}" is an attention line, not part of the street address. Put it with the name instead, e.g. "Legal Department, Acme Inc", and keep only the street and apt or suite number in the address lines.`
+    : a.line2 && !/\d/.test(a.line2) ? ` "${a.line2}" looks like a building name; USPS needs the apartment or suite number there instead.` : "";
+  // A return address abroad typed with the Country still on United States fails as a US address.
+  const country = field === "from" ? " If this address is outside the US, choose your country in the Country box." : "";
+  return said + named + country;
 }
 
 const cache = new Map<string, { at: number; r: Result }>();
@@ -111,7 +129,7 @@ export async function verifyAddress(a: Addr): Promise<Result> {
     }
     if (!res.ok || !["verified", "corrected", "failed"].includes(c.addressStatus ?? "")) {
       console.error("address check: PostGrid", res.status, c.error?.message ?? "no addressStatus");
-      return { status: "unchecked", errors: "" };
+      return { status: "unchecked", errors: "", checkerError: `PostGrid ${res.status}: ${c.error?.message ?? "no addressStatus"}` };
     }
     const r = { status: c.addressStatus as Result["status"], errors: String(c.addressErrors ?? "") };
     if (cache.size > 2000) cache.clear();
@@ -119,18 +137,33 @@ export async function verifyAddress(a: Addr): Promise<Result> {
     return r;
   } catch (e) {
     console.error("address check failed (order allowed):", (e as Error).message);
-    return { status: "unchecked", errors: "" };
+    return { status: "unchecked", errors: "", checkerError: (e as Error).message };
   }
 }
 
-// Checks every address at once; throws AddressCheckError naming each one PostGrid would refuse.
-export async function assertDeliverable(items: { field: string; address: Addr }[]) {
+// Checks every address at once; throws AddressCheckError naming each one PostGrid would refuse. With
+// `sentAnyway` (the person chose "Send anyway" after the warning) it still checks, records and returns the failures
+// instead of throwing, so the order can carry what USPS said (cache hit: the warning was the same check).
+export async function assertDeliverable(items: { field: string; address: Addr }[], opts: { ctx?: CheckContext; sentAnyway?: boolean } = {}) {
   const results = await Promise.all(items.map(async (i) => ({ ...i, r: await verifyAddress(i.address) })));
-  const failed = results.filter((x) => x.r.status === "failed").map((x) => {
-    console.log(`address check: ${x.field} failed (${x.r.errors || "no detail"})`); // the raw code stays in the logs for support
-    return { field: x.field, message: messageFor(x.address, x.r.errors), check: "usps" as const };
-  });
-  if (failed.length) throw new AddressCheckError(failed);
+  const report: AddressFailure[] = results
+    .filter((x) => x.r.status === "failed" || x.r.checkerError)
+    .map((x) => ({
+      field: x.field,
+      country: x.address.country || "US",
+      region: x.address.state || undefined,
+      status: x.r.status === "failed" ? "failed" : "unchecked",
+      errors: x.r.status === "failed" ? x.r.errors || "no detail" : x.r.checkerError ?? "",
+      shown: x.r.status === "failed" ? messageFor(x.address, x.r.errors, x.field) : "",
+      sentAnyway: !!opts.sentAnyway,
+    }));
+  if (report.length) {
+    for (const f of report) console.log(`address check: ${f.field} ${f.status} (${f.errors})${f.sentAnyway ? " [sent anyway]" : ""}`);
+    try { sink(report, opts.ctx ?? {}); } catch (e) { console.error("address failure sink:", (e as Error).message); }
+  }
+  const failed = report.filter((f) => f.status === "failed");
+  if (failed.length && !opts.sentAnyway) throw new AddressCheckError(failed.map((f) => ({ field: f.field, message: f.shown, check: "usps" as const })));
+  return failed;
 }
 
 export const _resetAddressCache = () => cache.clear();

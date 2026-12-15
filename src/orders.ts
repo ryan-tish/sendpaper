@@ -6,7 +6,7 @@ import { postcardLayout, THEME_NAMES } from "./render.ts";
 import { PREVIEW_IMAGES } from "./preview-image.ts";
 import { track } from "./analytics.ts";
 import { emailCustomer } from "./email.ts";
-import { assertDeliverable } from "./addresscheck.ts";
+import { assertDeliverable, type AddressFailure, type CheckContext } from "./addresscheck.ts";
 
 export const STATUSES = ["awaiting_payment", "paid", "printing", "mailed", "cancelled", "refunded"] as const;
 export type Status = (typeof STATUSES)[number];
@@ -218,6 +218,11 @@ export type OrderRow = {
   tracking_number: string | null;
   delivered_at?: Date | null;
   delivery_summary?: string | null;
+  // The person chose "Send anyway" past these USPS check failures (field, country, PostGrid's codes, what we showed).
+  address_override?: AddressFailure[] | null;
+  // Last time the pay link made a Stripe Checkout session for this order, and how many times (2026-12-14).
+  checkout_opened_at?: Date | null;
+  checkout_opens?: number;
 };
 
 type CreateInput = {
@@ -322,15 +327,20 @@ export async function createGroupOrders(
   make: (to: Address, key: string | undefined, batchId: string) => Promise<{ order: OrderRow; existing: boolean }>,
   key?: string,
   sendAnyway = false,
+  ctx: CheckContext = {},
 ): Promise<{ batchId: string; orders: OrderRow[]; existing: boolean }> {
   // Every recipient is checked before the first order is written, so a bad address never leaves half a group behind.
-  if (!sendAnyway) await assertDeliverable(recipients.map((address, i) => ({ field: `recipients.${i}`, address })));
+  const overrides = await assertDeliverable(recipients.map((address, i) => ({ field: `recipients.${i}`, address })), { ctx, sentAnyway: sendAnyway });
   let batchId = newId("batch"), existing = false;
   const orders: OrderRow[] = [];
   for (const [i, to] of recipients.entries()) {
     const r = await make(to, key ? `${key}:${i}` : undefined, batchId);
     if (i === 0 && r.existing && r.order.batch_id) { batchId = r.order.batch_id; existing = true; }
     orders.push(r.order);
+  }
+  if (!existing) for (const f of overrides) {
+    const o = orders[Number(f.field.split(".")[1])];
+    if (o) await saveOverride(o.id, [f]);
   }
   return { batchId, orders: existing ? await getBatch(batchId) : orders, existing };
 }
@@ -357,7 +367,12 @@ export async function createOrder(input: CreateInput): Promise<{ order: OrderRow
   }
   // USPS check through PostGrid before anything is saved or charged (addresscheck.ts). In a group the recipients
   // were already checked by createGroupOrders, so this is a cache hit for `to`.
-  if (!input.send_anyway) await assertDeliverable([{ field: "to", address: input.to }, { field: "from", address: input.from }]);
+  // A group member's `to` was already checked (and recorded) by createGroupOrders.
+  const ctx = { source: input.source, client: input.client, analyticsId: input.analytics_id };
+  const overrides = await assertDeliverable(
+    [...(input.batch_id ? [] : [{ field: "to", address: input.to }]), { field: "from", address: input.from }],
+    { ctx, sentAnyway: !!input.send_anyway },
+  );
   const id = newId("ord");
   const list = orderPrice(input.product, input.content as Record<string, any>, input.express);
   const discount = (await senderHasPaid(input.from)) ? 0 : Math.min(firstOrderDiscount(list), list);
@@ -385,9 +400,18 @@ export async function createOrder(input: CreateInput): Promise<{ order: OrderRow
       input.utm ?? null,
     ],
   );
-  const o = rows[0];
-  track("order_created", analyticsId(o), { order_id: o.id, product: o.product, source: o.source, client: o.client });
+  let o = rows[0];
+  if (overrides.length) o = (await saveOverride(o.id, overrides)) ?? o;
+  track("order_created", analyticsId(o), { order_id: o.id, product: o.product, source: o.source, client: o.client, sent_anyway: overrides.length > 0 });
   return { order: o, existing: false };
+}
+
+async function saveOverride(id: string, f: AddressFailure[]) {
+  const { rows } = await pool.query<OrderRow>(
+    "UPDATE orders SET address_override = COALESCE(address_override, '[]'::jsonb) || $2::jsonb WHERE id = $1 RETURNING *",
+    [id, JSON.stringify(f)],
+  );
+  return rows[0];
 }
 
 export async function getOrder(id: string) {
@@ -457,7 +481,7 @@ export async function setAddresses(id: string, to: Address, from: SenderAddress)
 export const analyticsId = (o: OrderRow) => o.analytics_id ?? (o.client ? `agent:${o.client}` : `order:${o.id}`);
 
 export async function attachSession(id: string, sessionId: string) {
-  await pool.query("UPDATE orders SET stripe_session = $2 WHERE id = $1", [id, sessionId]);
+  await pool.query("UPDATE orders SET stripe_session = $2, checkout_opened_at = now(), checkout_opens = checkout_opens + 1 WHERE id = $1", [id, sessionId]);
 }
 
 export function orderUrl(id: string) {

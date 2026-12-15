@@ -195,7 +195,7 @@ function build(client: string | undefined) {
       if (args.recipients) {
         const { recipients } = RecipientsSchema.parse(args);
         const { size, content, ...rest } = CreatePostcardSchema.parse({ ...args, recipients: undefined, to: recipients[0] });
-        const g = await createGroupOrders(recipients, (to: Address, _key, batch_id) => createOrder({ ...rest, to, content, batch_id, product: postcardProduct(size), source: "mcp", client }));
+        const g = await createGroupOrders(recipients, (to: Address, _key, batch_id) => createOrder({ ...rest, to, content, batch_id, product: postcardProduct(size), source: "mcp", client }), undefined, false, { source: "mcp", client });
         return groupResult(g.batchId, g.orders);
       }
       if (!args.to) return needsAddress;
@@ -228,7 +228,7 @@ function build(client: string | undefined) {
         throw e;
       }
       if (recipients) {
-        const g = await createGroupOrders(recipients, (to: Address, _key, batch_id) => createOrder({ ...input, to, content, batch_id, product: letterProduct(certified), source: "mcp", client }));
+        const g = await createGroupOrders(recipients, (to: Address, _key, batch_id) => createOrder({ ...input, to, content, batch_id, product: letterProduct(certified), source: "mcp", client }), undefined, false, { source: "mcp", client });
         return groupResult(g.batchId, g.orders);
       }
       const { order } = await createOrder({ ...input, content, product: letterProduct(certified), source: "mcp", client });

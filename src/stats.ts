@@ -2,6 +2,7 @@
 // digging; this is the day-to-day view and needs no third party.
 // Privacy: no cookies and no stored IPs. A visitor is a hash of IP + user agent + a salt that changes daily, so the
 // same person counts once per day and can't be followed across days (the approach Plausible uses).
+import { recentFailures } from "./telemetry.ts";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { pool } from "./db.ts";
@@ -223,6 +224,17 @@ function barTable(title: string, head: [string, string], rows: { label: string; 
 }
 
 export async function statsPage() {
+  // Address check failures and unpaid orders (2026-12-14): what went wrong before people paid.
+  const resetAt0 = await statsResetAt();
+  const since30 = new Date(Math.max(Date.now() - 30 * 864e5, resetAt0?.getTime() ?? 0));
+  const [addr, unpaid] = await Promise.all([
+    recentFailures(since30),
+    q<{ id: string; at: string; product: string; anyway: boolean; opens: number; opened: boolean; country: string | null }>(`
+      SELECT id, to_char(created_at AT TIME ZONE 'UTC', 'Mon DD HH24:MI') AS at, product, address_override IS NOT NULL AS anyway,
+             checkout_opens AS opens, stripe_session IS NOT NULL AS opened, from_address->>'country' AS country
+        FROM orders WHERE status = 'awaiting_payment' AND NOT is_test AND created_at > now() - interval '7 days' AND created_at >= ${RESET}
+       ORDER BY created_at DESC LIMIT 20`),
+  ]);
   const [daysRaw, totals, pages, refs, orders, discounts, agents, tools, reviews] = await Promise.all([
     q<{ day: string; visitors: string; views: string }>(`
       SELECT to_char(d, 'YYYY-MM-DD') AS day,
@@ -405,6 +417,13 @@ export async function statsPage() {
     </div>
     <div class="card stat-table"><h3>Recent failures</h3>${errors.length ? `<p class="soft" style="margin:0 0 8px">The last 20 failed calls (UTC). Only field names and our own error messages are stored, never addresses or what the customer wrote.</p><table class="fails"><tr><th>When</th><th>Call</th><th class="num">Status</th><th>App</th><th>Reason</th></tr>
       ${errors.map((e) => `<tr><td class="soft">${esc(e.at)}</td><td><code>${esc(e.endpoint)}</code></td><td class="num">${esc(e.status)}</td><td>${esc(e.client)}</td><td class="why">${esc(e.error)}</td></tr>`).join("")}</table>` : `<p class="soft">No failures in the log.</p>`}</div>
+    <div class="card stat-table"><h3>Address check failures</h3>${addr.recent.length ? `<p class="soft" style="margin:0 0 8px">USPS's checker (through PostGrid) refusing an address on the form, the API or an agent, last 30 days. Only the country, region and the checker's reason are stored, never the street or name. "Sent anyway" = the person went ahead on /send.</p>
+      <table class="fails"><tr><th>Reason (PostGrid)</th><th class="num">Times</th><th class="num">Abroad</th><th class="num">Sent anyway</th></tr>
+      ${addr.reasons.map((r) => `<tr><td class="why"><code>${esc(r.errors || "(none)")}</code>${r.status === "unchecked" ? " <span class=\"soft\">checker error, order allowed</span>" : ""}</td><td class="num">${fmt(r.n)}</td><td class="num">${fmt(r.abroad)}</td><td class="num">${fmt(r.anyway)}</td></tr>`).join("")}</table>
+      <table class="fails" style="margin-top:12px"><tr><th>When (UTC)</th><th>Where</th><th>Address</th><th>Country</th><th>Reason</th></tr>
+      ${addr.recent.map((f) => `<tr><td class="soft">${esc(new Date(f.at).toISOString().slice(5, 16).replace("T", " "))}</td><td>${esc(f.source ?? "?")}${f.client && f.client !== "web" ? ` <span class="soft">${esc(f.client)}</span>` : ""}</td><td>${esc(f.field)}${f.sent_anyway ? " <b>sent anyway</b>" : ""}</td><td>${esc(f.country)}${f.region ? ` <span class="soft">${esc(f.region)}</span>` : ""}</td><td class="why"><code>${esc(f.errors ?? "")}</code></td></tr>`).join("")}</table>` : `<p class="soft">No address check failures recorded yet (tracking started 2026-12-14).</p>`}</div>
+    <div class="card stat-table"><h3>Unpaid orders, last 7 days</h3>${unpaid.length ? `<p class="soft" style="margin:0 0 8px">Open one to see the USPS warnings before it and what Stripe says about the checkout.</p><table class="fails"><tr><th>Order</th><th>Created (UTC)</th><th>Product</th><th>Sender</th><th>Address</th><th class="num">Checkout opened</th></tr>
+      ${unpaid.map((u) => `<tr><td><a href="/admin/orders/${esc(u.id)}">${esc(u.id)}</a></td><td class="soft">${esc(u.at)}</td><td>${esc(u.product)}</td><td>${esc(u.country ?? "US")}</td><td>${u.anyway ? "<b>sent anyway</b>" : "passed"}</td><td class="num">${u.opens ? `${fmt(u.opens)}×` : u.opened ? "yes" : "no"}</td></tr>`).join("")}</table>` : `<p class="soft">None.</p>`}</div>
     <div class="two">
       <div class="card" style="gap:6px"><h3>First-order discount</h3><p><b>${fmt(n(d?.used))}</b> paid orders used it · $${(n(d?.cents) / 100).toFixed(2)} given · ${fmt(n(d?.pending))} unpaid orders carry it</p></div>
       <div class="card" style="gap:6px"><h3>Reviews</h3><p><b>${fmt(n(r?.total))}</b> total${n(r?.total) ? ` · average ${r.avg} ★` : ""} · ${fmt(n(r?.pending))} waiting for approval</p><p><a href="/admin/reviews">Review queue →</a></p></div>

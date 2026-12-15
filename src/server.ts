@@ -10,6 +10,7 @@ import { handleWebhook } from "./payments.ts";
 import { startPrintSync } from "./fulfill.ts";
 import { startUnpaidReminders } from "./email.ts";
 import { startDeliveryChecks } from "./usps.ts";
+import { startTelemetry } from "./telemetry.ts";
 import { web } from "./web.ts";
 import { quick } from "./quick.ts";
 import { enterprise } from "./enterprise.ts";
@@ -112,6 +113,7 @@ await migrate();
 startPrintSync();
 startUnpaidReminders();
 startDeliveryChecks();
+startTelemetry();
 app.listen(env.port, () => {
   console.log(`listening on ${env.port} (${BASE_URL})`);
   pingIndexNow();

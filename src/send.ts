@@ -133,6 +133,8 @@ dialog.cropper::backdrop { background: rgba(10, 16, 14, .55); }
 .addr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .addr .w6 { grid-column: span 6; } .addr .w4 { grid-column: span 4; } .addr .w3 { grid-column: span 3; } .addr .w2 { grid-column: span 2; } .addr .w1 { grid-column: span 1; }
 .addr input, .addr select { padding: 10px 12px; }
+.addr-tip { margin: -2px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--green-soft); font-size: .88rem; line-height: 1.45; }
+.addr-note { margin: -4px 0 10px; color: var(--soft); font-size: .88rem; }
 .addr input.bad, #email.bad { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
 .addr.abroad .ct, .addr.abroad .st, .addr.abroad .zp { grid-column: span 2; }
 .consent { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: .88rem; color: var(--soft); }
@@ -180,6 +182,7 @@ const addressFields = (p: string, label: string) => `<fieldset class="addr" styl
   <label class="w6"><span class="sr">Full name</span><input id="${p}_name" placeholder="Full name" required maxlength="60" autocomplete="${p === "from" ? "name" : "off"}"></label>
   <label class="w4"><span class="sr">Street address</span><input id="${p}_line1" placeholder="Street address" required maxlength="64" ${p === "from" ? 'autocomplete="address-line1"' : ""}></label>
   <label class="w2"><span class="sr">Apt or suite</span><input id="${p}_line2" placeholder="Apt, suite (optional)" maxlength="64"></label>
+  <p class="w6 addr-tip" data-tip="attn" hidden>Put "Attn" or "c/o" lines with the name, e.g. <i>Legal Department, Acme Inc</i>. The street lines should only hold the street and the apt or suite number, or USPS may not be able to confirm the address.</p>
   <label class="w3 ct"><span class="sr">City</span><input id="${p}_city" placeholder="City" required maxlength="40"></label>
   <label class="w1 st"><span class="sr">State</span><input id="${p}_state" placeholder="State" required maxlength="24" autocapitalize="characters"></label>
   <label class="w2 zp"><span class="sr">ZIP</span><input id="${p}_zip" placeholder="ZIP" required maxlength="10" inputmode="numeric"></label>
@@ -380,7 +383,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         <div class="step" data-step="3"><h2 class="sub">To</h2>
           <div id="recips" style="display:grid;gap:18px"><div class="recip" data-p="to">${addressFields("to", "Recipient address")}</div></div>
           <button type="button" class="linkbtn" id="addRecip" style="justify-self:start">+ Send it to more people</button></div>
-        <div class="step" data-step="4"><h2 class="sub">From</h2>${addressFields("from", "Return address")}
+        <div class="step" data-step="4"><h2 class="sub">From</h2><p class="addr-note">Outside the US? Choose your country at the bottom first.</p>${addressFields("from", "Return address")}
           <label class="field"><span class="sr">Your email</span><input id="email" type="email" required autocomplete="email" placeholder="Your email, for the receipt and updates"></label>
           <p class="fine">We'll also send occasional reminders before holidays and tax deadlines. Unsubscribe anytime.</p>
           <p class="fine">By paying you agree to our <a href="/content-policy" target="_blank">content policy</a>. A person checks every piece before it prints.</p>
@@ -485,6 +488,14 @@ export function sendPage(initial: string, fixed: SendKind) {
     document.addEventListener("input", (e) => {
       if (sendAnyway && e.target.id && /^(to[0-9]*|from)_/.test(e.target.id)) { sendAnyway = false; const g = $("go"); if (g) g.textContent = "Preview and pay"; }
     });
+    // "Attn: Legal Department" in a street line (2026-12-14): USPS can't confirm the address, so show the tip as they type.
+    const isAttn = (v) => { const t = (v || "").trim().toLowerCase(); return ["attn", "attention", "c/o", "care of"].some((w) => t.indexOf(w) === 0); };
+    function attnTip(fs) {
+      if (!fs) return;
+      const tip = fs.querySelector('[data-tip="attn"]'), lines = fs.querySelectorAll('input[id$="_line1"], input[id$="_line2"]');
+      if (tip) tip.hidden = ![...lines].some((el) => isAttn(el.value));
+    }
+    document.addEventListener("input", (e) => { if (e.target.id && /_line[12]$/.test(e.target.id)) attnTip(e.target.closest("fieldset")); });
     document.addEventListener("input", (e) => { if (e.target.classList && e.target.classList.contains("bad")) { e.target.classList.remove("bad"); e.target.removeAttribute("aria-invalid"); } });
     // Errors (Ryan, 2026-12-06): one problem reads as a sentence, several as a bulleted list, and the tail sentence follows the list.
     function showErr(lines, tail) {
@@ -514,10 +525,12 @@ export function sendPage(initial: string, fixed: SendKind) {
       if (!v("city")) add("city", "add the city");
       else if (v("city").length < 2) add("city", "the city looks too short");
       if (!abroad) {
-        if (!v("state")) add("state", "add the state");
-        else if (!US_CODES.includes(v("state").toUpperCase())) add("state", "use the two-letter state code, like NY or CA");
+        // A return address abroad typed with the Country still on United States (2026-12-14): say how to fix it.
+        const away = p === "from" ? ". Outside the US? Choose your country in the Country box" : "";
+        if (!v("state")) add("state", "add the state" + away);
+        else if (!US_CODES.includes(v("state").toUpperCase())) add("state", "use the two-letter state code, like NY or CA" + away);
         if (!v("zip")) add("zip", "add the ZIP code");
-        else if (!/^[0-9]{5}(-[0-9]{4})?$/.test(v("zip"))) add("zip", "the ZIP code should be 5 digits, like 10001");
+        else if (!/^[0-9]{5}(-[0-9]{4})?$/.test(v("zip"))) add("zip", "the ZIP code should be 5 digits, like 10001" + (out.some(([id]) => id === p + "_state") ? "" : away));
       }
       const who = whoLabel(p, count);
       return out.map(([id, msg]) => [id, who + ": " + msg]);
@@ -920,6 +933,7 @@ export function sendPage(initial: string, fixed: SendKind) {
       const fields = document.querySelector('.recip[data-p="to"] fieldset').outerHTML.split('id="to_').join('id="' + p + "_");
       wrap.innerHTML = '<div class="recip-h"><b></b><button type="button" class="linkbtn">Remove</button></div>' + fields;
       wrap.querySelectorAll("input").forEach((el) => (el.value = ""));
+      wrap.querySelectorAll("[data-tip]").forEach((el) => (el.hidden = true));
       wrap.querySelector(".recip-h button").addEventListener("click", () => { wrap.remove(); renumber(); render(); saveDraft(); });
       $("recips").appendChild(wrap); renumber(); render();
       if (focus) wrap.querySelector("input").focus();
@@ -1027,6 +1041,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         if (el.type === "checkbox") el.checked = !!d.v[k]; else el.value = d.v[k];
       });
       applyCountry(); applyKind(); reveal(4, false);
+      document.querySelectorAll("fieldset.addr").forEach(attnTip);
     })();
     // Letter text with B / I / U (Ryan, 2026-11-22). The editable box is what people type in; the hidden #body holds
     // what is sent: plain text plus exactly <b>, <i> and <u> (the server escapes everything else, render.ts
