@@ -9,11 +9,13 @@ import { ARTICLES } from "./articles.ts";
 // (the SEO focus, see content-ops/seo/), then the newest other articles fill the row, so a new article shows up here
 // the day it publishes. Add new certified-mail spokes to PINNED_GUIDES.
 const PINNED_GUIDES = ["what-is-certified-mail", "how-to-send-certified-mail", "certified-mail-cost", "certified-mail-online", "certified-mail-labels", "certified-mail-vs-return-receipt", "registered-vs-certified-mail"];
-const HOME_GUIDES_MAX = 9; // a 3×3 grid (Ryan, 2026-12-13)
+const HOME_GUIDES_MAX = 6; // two rows of 3 (Ryan, 2026-12-15; was 9)
+// Kept off the homepage row (Ryan, 2026-12-15); still on /guides, in the footer and in the sitemap.
+const HOME_GUIDES_SKIP = ["certified-mail-online", "can-ai-send-mail", "certified-mail-vs-return-receipt"];
 function homeGuides() {
   const pinned = PINNED_GUIDES.map((s) => ARTICLES.find((a) => a.slug === s)).filter((a) => !!a);
   const rest = ARTICLES.filter((a) => !PINNED_GUIDES.includes(a.slug)).sort((a, b) => b.published.localeCompare(a.published));
-  return [...pinned, ...rest].slice(0, HOME_GUIDES_MAX);
+  return [...pinned, ...rest].filter((a) => !HOME_GUIDES_SKIP.includes(a.slug)).slice(0, HOME_GUIDES_MAX);
 }
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -46,7 +48,7 @@ function priceCompare() {
   const rows = [{ name: BRAND, cents: ours, note: "Up to 3 typed pages or a 6-page PDF, postage included", us: true }, ...[...LETTER_RIVALS].sort((a, b) => a.cents - b.cents).map((r) => ({ ...r, us: false }))];
   const max = Math.max(...rows.map((r) => r.cents));
   return `<div class="cmp">
-        <div class="cmp-txt"><span class="eyebrow">Compare</span><h2 id="cmp-h">The lowest price for a letter, no account needed</h2><p>One-page letter with postage, at posted prices as of ${LETTER_RIVALS_CHECKED}.</p></div>
+        <div class="cmp-txt"><span class="eyebrow">Compare</span><h2 id="cmp-h">The lowest price for a letter, no account needed</h2><p>One-page letter with postage.</p></div>
         <ol class="bars" aria-labelledby="cmp-h">${rows.map((r, i) => `<li${r.us ? ' class="us"' : ""} style="--i:${i}" tabindex="0"><span class="nm">${esc(r.name)}</span><span class="bar"><i style="--w:${((r.cents / max) * 100).toFixed(1)}%"></i></span><b>${usd(r.cents)}</b><span class="tip" role="tooltip">${esc(r.note)}</span></li>`).join("")}</ol>
       </div>`;
 }
@@ -55,8 +57,8 @@ function priceCompare() {
 // product cards so the subgrid lines up.
 const ENTERPRISE_CARD = `<div class="card pcard ent-card"><div class="kart" aria-hidden="true"><svg viewBox="0 0 160 100" width="168" height="105"><rect class="pp" x="44" y="6" width="96" height="58" rx="5"/><rect class="pp" x="32" y="20" width="96" height="58" rx="5"/><rect class="pp" x="20" y="34" width="96" height="58" rx="5"/><path class="ln" d="M24 38l44 28 44-28"/></svg></div>
           <h3>Enterprise</h3>
-          <p class="purpose">For bulk or monthly sending</p>
-          <div class="price" aria-hidden="true"></div>
+          <p class="purpose">For teams that send in bulk or every month</p>
+          <p class="ent-more">Volume rates, one monthly invoice and help connecting your app or system.</p>
           <a class="btn" href="/enterprise">Talk to us</a></div>`;
 
 const CSS = `
@@ -116,6 +118,7 @@ const CSS = `
 /* Pricing: four cards on the homepage (three products + Enterprise). Enterprise wears the soft green so it reads as
    a different kind of offer (Ryan, 2026-12-07). */
 .pcard.ent-card { background: var(--green-soft); border-color: var(--green-line); }
+.pcard .ent-more { margin-top: 2px; color: var(--soft); font-size: .9rem; line-height: 1.45; }
 .pcard.ent-card .kart { background: color-mix(in srgb, var(--card) 70%, transparent); }
 .prices.three.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1020px) { .prices.three.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -218,7 +221,7 @@ export function landing() {
     <div class="works"><span>Works with</span>${CLIENTS.map(([n, p]) => `<a href="${esc(docsUrl(p))}">${esc(n)}</a>`).join("")}<span>and anything that speaks MCP or REST</span></div>
 
     <section id="pricing">
-      <div class="section-head"><span class="eyebrow">Pricing</span><h2>Pay per piece</h2><p class="soft">No subscription or account needed.</p></div>
+      <div class="section-head"><span class="eyebrow">Pricing</span><h2>Pay per piece</h2><p class="soft">No subscription or account needed. Upload a document and we'll print and mail it for you.</p></div>
       ${kindCards("h3", ENTERPRISE_CARD)}
     </section>
 
@@ -251,15 +254,15 @@ export function landing() {
       <div class="section-head"><span class="eyebrow">FAQ</span><h2>Questions</h2></div>
       <div>
         ${OFFER_ACTIVE ? `<details class="q"><summary>Is there a first-order discount?</summary><p>Right now, yes: ${FIRST_ORDER_DISCOUNT_PCT}% off your first order, any postcard or letter, one per return address. It's taken off the price automatically when the order is created, so the checkout total already includes it. <a href="/reviews">See what senders say</a>.</p></details>` : "" /* Shown only while a promo runs (Ryan, 2026-12-09: a "no" answer doesn't belong on the homepage). */}
-        <details class="q"><summary>Can you send certified mail?</summary><p>Yes. Letters can go by USPS Certified Mail (${usd(PRODUCTS.letter_certified.cents)}) with a tracking number and proof of delivery, or with a return receipt (${usd(PRODUCTS.letter_certified_rr.cents)}) that adds the recipient's signature (<a href="/what-is-certified-mail">what certified mail proves</a>, and <a href="/certified-mail-vs-return-receipt">when a return receipt is worth it</a>). Ask your agent to "send it certified", or choose it under Mailing on the <a href="/send?product=letter_certified">web form</a>.</p></details>
-        <details class="q"><summary>Can I mail my own PDF?</summary><p>Yes. Upload a PDF of up to ${LIMITS.pdfPages} pages (any page size is fitted to 8.5×11) and we print and mail it as a letter, by First-Class, Certified Mail or express. We add an address page in front, so your document needs no room for addresses.</p></details>
-        <details class="q"><summary>Can it get there faster?</summary><p>Yes. Express sends postcards and letters by USPS Priority Mail, usually 2 to 3 days with tracking, for ${usd(EXPRESS_CENTS)} more. It can't be combined with Certified Mail, which already includes tracking.</p></details>
-        <details class="q"><summary>Do you give legal or tax advice?</summary><p>No. We print and mail what you or your agent writes. For deadlines and the right address, check the notice itself, the agency, or a professional.</p></details>
-        <details class="q"><summary>Can my agent pay for me?</summary><p>Yes, if you let it. Agents pay with a one-time Stripe token capped at the order's exact price, which you approve in your agent (for example through Stripe Link). Your card details are never shared. Or pay the checkout link yourself. Either way, nothing is mailed until it's paid.</p></details>
-        <details class="q"><summary>Which agents work?</summary><p>Anything that supports remote MCP servers over Streamable HTTP: Codex, Muse Code, Claude Code, Claude Desktop, claude.ai, ChatGPT developer mode, Cursor and VS Code. Everything else can use the <a href="${esc(docsUrl("/api/introduction"))}">REST API</a>.</p></details>
+        <details class="q"><summary>What is Sendpaper?</summary><p>An online post office. Write a letter, upload a PDF or design a postcard, and we print it, put it in an envelope with postage and hand it to USPS. You can also ask your AI agent to send it. There's no account or subscription: you pay per piece at checkout.</p></details>
+        <details class="q"><summary>How much does it cost?</summary><p>Postcards from ${usd(PRODUCTS.postcard_4x6.cents)}, letters from ${usd(PRODUCTS.letter.cents)}, USPS Certified Mail ${usd(PRODUCTS.letter_certified.cents)} and Certified Mail with a return receipt ${usd(PRODUCTS.letter_certified_rr.cents)}. Printing, the envelope and First-Class postage are included. Express delivery is ${usd(EXPRESS_CENTS)} more.</p></details>
+        <details class="q"><summary>How long does it take?</summary><p>A person checks every piece before it prints, and we hand mail to USPS usually within one business day of payment. USPS First-Class then takes 1 to 5 business days. Express (USPS Priority Mail) takes 2 to 3 days with tracking.</p></details>
+        <details class="q"><summary>Can you send certified mail?</summary><p>Yes. Letters can go by USPS Certified Mail with a tracking number and proof of delivery, or with a return receipt that adds the recipient's signature (<a href="/what-is-certified-mail">what certified mail proves</a>). Choose it under Mailing on the <a href="/send/certified">certified letter form</a>.</p></details>
+        <details class="q"><summary>Can I mail my own document?</summary><p>Yes. Upload a PDF of up to ${LIMITS.pdfPages} pages (any page size is fitted to 8.5×11) and we print and mail it as a letter, by First-Class, Certified Mail or express. We add an address page in front, so your document needs no room for addresses.</p></details>
+        <details class="q"><summary>How will I know it was sent?</summary><p>Your order page shows each step, and if you give your email we write when it's paid and when it's mailed. Certified letters get a USPS tracking number.</p></details>
         <details class="q"><summary>Where can you mail to?</summary><p>US addresses, including Puerto Rico, US territories and APO/FPO/DPO military addresses. You can send from anywhere: the return address can be in another country.</p></details>
-        <details class="q"><summary>What won't you print?</summary><p>Threats, harassment, fraud, impersonation and obscene content. Bulk marketing only through <a href="/enterprise">Enterprise</a>, by agreement. See the <a href="/content-policy">content policy</a>.</p></details>
-        <details class="q"><summary>Is there a machine-readable description?</summary><p><a href="/llms.txt">/llms.txt</a> for language models, <a href="/openapi.json">/openapi.json</a> for the REST API, and the <a href="${esc(docs)}">docs</a> for everything else.</p></details>
+        <details class="q"><summary>What won't you print?</summary><p>Threats, harassment, fraud, impersonation and obscene content. If we refuse a piece, we refund it. Bulk marketing only through <a href="/enterprise">Enterprise</a>, by agreement. See the <a href="/content-policy">content policy</a>.</p></details>
+        <details class="q"><summary>Do you give legal or tax advice?</summary><p>No. We print and mail what you write. For deadlines and the right address, check the notice itself, the agency, or a professional.</p></details>
       </div>
     </section>
 

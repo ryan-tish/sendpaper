@@ -238,7 +238,7 @@ export const KIND_CARDS_CSS = `
 .pcard > .kart { margin: 0 0 10px; }
 .pcard :is(h2, h3) { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; }
 .pcard .purpose { color: var(--soft); font-size: .95rem; }
-.pcard .price { margin-top: 2px; font-size: 2.3rem; line-height: 1.1; }
+.pcard .price { margin-top: 2px; font-size: 1.45rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; } /* smaller (Ryan, 2026-12-15: the big prices looked heavy) */
 .pcard .price small { font: 500 .88rem var(--f-ui); color: var(--soft); margin-right: 6px; letter-spacing: 0; }
 .pcard .btn { margin-top: auto; justify-content: center; padding-block: 12px; border-radius: 10px; }
 /* Each card is a subgrid row-span, so drawing, name, purpose, price and button line up even when a purpose line wraps. */
