@@ -68,7 +68,7 @@ export async function checkoutStatus(o: OrderRow): Promise<CheckoutStatus> {
     }
     if (pi && pi.status !== "requires_payment_method") return { ok: false, summary: `Payment ${pi.status.replace(/_/g, " ")}${card ? ` (${card})` : ""}.` };
     const when = s.status === "expired" ? "expired without a payment attempt" : s.status === "open" ? "is open; no payment attempt yet" : s.status;
-    return { ok: false, summary: `Checkout opened ${o.checkout_opens ?? 1}× (last session ${when}).` };
+    return { ok: false, summary: `Last checkout session ${when}.` };
   } catch (e) {
     return { ok: false, summary: "Checkout opened; couldn't read the session from Stripe.", detail: (e as Error).message };
   }
