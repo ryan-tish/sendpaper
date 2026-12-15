@@ -193,9 +193,9 @@ admin.get("/orders/:id", async (req, res) => {
   ]);
   const failLine = (f: { field: string; country: string; errors: string | null; shown?: string | null }) =>
     `${esc(describeField(f.field))} (${esc(f.country)}): <code>${esc(f.errors ?? "")}</code>${f.shown ? `<br><span class="soft">Shown: ${esc(f.shown)}</span>` : ""}`;
-  const TELEMETRY_START = new Date("2026-12-14T23:00:00Z");
+  const TELEMETRY_START = new Date("2026-12-15T01:00:00Z");
   const telemetry = `<h2>What happened before payment</h2>
-      ${o.address_override?.length ? `<p class="err">Sent anyway past the USPS address check. PostGrid may refuse to print these addresses at Approve:</p><ul>${o.address_override.map((f) => `<li>${failLine(f)}</li>`).join("")}</ul>` : new Date(o.created_at) < TELEMETRY_START ? `<p class="soft">USPS check results weren't recorded before 2026-12-14.</p>` : `<p class="soft">Addresses passed the USPS check, or the checker was unavailable.</p>`}
+      ${o.address_override?.length ? `<p class="err">Sent anyway past the USPS address check. PostGrid may refuse to print these addresses at Approve:</p><ul>${o.address_override.map((f) => `<li>${failLine(f)}</li>`).join("")}</ul>` : new Date(o.created_at) < TELEMETRY_START ? `<p class="soft">USPS check results weren't recorded before Dec 15, 2026 01:00 UTC.</p>` : `<p class="soft">Addresses passed the USPS check, or the checker was unavailable.</p>`}
       ${before.length ? `<p>USPS warnings this visitor hit first (UTC):</p><ul>${before.map((f) => `<li>${esc(new Date(f.at).toISOString().slice(11, 16))} · ${failLine(f)}${f.sent_anyway ? " · <b>sent anyway</b>" : ""}</li>`).join("")}</ul>` : ""}
       <p>Checkout: ${o.checkout_opened_at ? `opened ${o.checkout_opens ?? 1}×, last ${esc(new Date(o.checkout_opened_at).toISOString().slice(0, 16).replace("T", " "))} UTC` : o.stripe_session ? "opened (before 2026-12-14, time not recorded)" : "never opened"}${checkout ? ` · <b>${esc(checkout.summary)}</b>${checkout.detail ? ` <code>${esc(checkout.detail)}</code>` : ""}` : ""}</p>`;
   const btn = (s: Status, label: string, extra = "") =>
