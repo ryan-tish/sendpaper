@@ -171,7 +171,7 @@ export const ARTICLES: Article[] = [
         after: [
           "**Address the envelope.** Your return address at the top left, the recipient's full address in the middle.",
           "**Fill out PS Form 3800.** Write the recipient's name and full address in \"Sent To\" ([DMM 503, 3.2.1](https://pe.usps.com/text/dmm300/503.htm)), and tick the boxes for any extra services you want, like a return receipt.",
-          "**Want a return receipt?** For the green card, fill in the sender's section of PS Form 3811: the recipient's address (item 1), the Certified Mail number from your form (item 2) and a tick for Certified Mail (item 3), plus your own name and address on the back so the card comes back to you. Attach it to the back of the envelope, or to the front of a large envelope where it doesn't cover the address. Then write \"Return Receipt Requested\" on the front, just below where the sticker goes. For an electronic return receipt there's no card and nothing to write: ask for it at the counter. It isn't available for APO/FPO/DPO or US territory addresses ([DMM 503, 3.2.1 and 6.1–6.2](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Want a return receipt?** For the green card, fill in the sender's side of PS Form 3811, attach it to the envelope, and write \"Return Receipt Requested\" on the front. For an electronic one, just ask at the counter ([DMM 503, 6.1–6.2](https://pe.usps.com/text/dmm300/503.htm)). Here's [how to fill out the green card, item by item](/certified-mail-vs-return-receipt#green-card).",
           "**Stick on the Certified Mail sticker** at the top of the envelope, to the right of your return address and above the recipient's address ([DMM 503, 3.2.1](https://pe.usps.com/text/dmm300/503.htm)).",
           "**Hand it to the clerk with the receipt still attached, and pay** the postage plus the Certified Mail fee, and the return receipt fee if you added one. Ask the clerk to postmark your receipt with the date ([DMM 503, 3.2.1](https://pe.usps.com/text/dmm300/503.htm)).",
           "**Keep the receipt** with a copy of the letter. The postmarked date is your proof of when you mailed it.",
@@ -239,16 +239,16 @@ export const ARTICLES: Article[] = [
   },
   {
     slug: "certified-mail-vs-return-receipt",
-    navLabel: "Certified mail vs. return receipt",
+    navLabel: "Certified mail return receipt",
     kicker: "Certified mail",
-    title: "Certified mail vs. return receipt: what's the difference?",
-    metaTitle: "Certified Mail vs. Return Receipt: What's the Difference?",
-    description: "Certified Mail tracks delivery; a return receipt sends you the signature. See what each one gives you, green card vs. electronic, and when to add one.",
-    lede: "Certified Mail tracks delivery. A return receipt sends you the signature.",
-    checked: "November 24, 2026",
+    title: "Certified mail return receipt: how it works and how to send one",
+    metaTitle: "Certified Mail Return Receipt: How It Works, How to Send",
+    description: "A return receipt adds the signature to Certified Mail. How to send one, fill out the green card (PS Form 3811), and what to do if it doesn't come back.",
+    lede: "Certified Mail tracks delivery. A return receipt sends you the signature. Here's how to get one.",
+    checked: "December 14, 2026",
     published: "2026-10-08",
-    modified: "2026-11-24",
-    card: { cat: "proof", date: "2026-11-24", art: "receipt", label: "Return Receipt", blurb: "What each one gives you, and when the signature is worth adding." },
+    modified: "2026-12-14",
+    card: { cat: "proof", date: "2026-12-14", art: "receipt", label: "Return Receipt", blurb: "How to send one, fill out the green card, and what to do if it never comes back." },
     answer: [
       "Certified Mail and a return receipt aren't alternatives: **a return receipt is an add-on** to a service like Certified Mail, not a separate way to send. Certified Mail gives you a tracking number and a USPS record of delivery.",
       "Adding a return receipt sends you **a record of who signed for it:** their signature, the delivery date and the address where it was actually delivered. You can't get one on a regular stamped letter, which is one of the reasons to send it certified.",
@@ -264,7 +264,7 @@ export const ARTICLES: Article[] = [
           head: ["", "Certified Mail", "Certified + return receipt"],
           rows: [
             ["Tracking number", "Yes", "Yes"],
-            ["Delivery or attempt date and time", "Yes", "Yes"],
+            ["Delivery or attempt date", "Yes", "Yes"],
             ["Signature taken at delivery", "Yes, kept by USPS", "Yes"],
             ["Who signed, sent to you automatically", "No", "Yes"],
             ["Address where it was actually delivered", "No", "Yes"],
@@ -279,16 +279,60 @@ export const ARTICLES: Article[] = [
         id: "needs-certified",
         h: "Want a return receipt on a letter? Send it certified",
         ps: [
-          "**This is the part people miss: you can't add a return receipt to a regular stamped letter.** USPS sells it only together with another service ([DMM 503, Exhibit 1.4.1](https://pe.usps.com/text/dmm300/503.htm)), and for an everyday letter that service is Certified Mail. Others, such as Registered Mail, insurance over $500 or Priority Mail Express, can carry one too, but they cost more and are built for valuables or speed.",
+          "**This is the part people miss: you can't add a return receipt to a regular stamped letter.** USPS sells it only together with another service ([DMM 503, Exhibit 1.4.1](https://pe.usps.com/text/dmm300/503.htm)), and for an everyday letter that service is Certified Mail. Others, such as Registered Mail, COD or insurance over $500, or sending by Priority Mail Express, can carry one too, but they cost more and are built for valuables or speed.",
           "So if you might want the signature, send the letter certified with a return receipt from the start: USPS sells a return receipt only at the time of mailing ([DMM 503, 6.1.1](https://pe.usps.com/text/dmm300/503.htm)).",
+        ],
+      },
+      {
+        id: "how",
+        h: "How to send certified mail with a return receipt",
+        ps: ["At the post office, in five steps. Our guide to [sending certified mail](/how-to-send-certified-mail) covers the rest of the trip."],
+        numbered: true,
+        after: [
+          "**Decide before you mail it.** You can only buy a return receipt when you mail the letter, as a green card by mail or electronically by email ([DMM 503, 3.1.1 and 6.1.1](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Put your full return address on the envelope.** USPS requires one whenever a return receipt is requested ([DMM 503, 6.1.1](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Fill out the Certified Mail form** (PS Form 3800) and stick its label on the envelope. Here's [what each part of the form is for](/certified-mail-labels#what).",
+          "**For the green card:** fill it out and attach it (see [the next section](/certified-mail-vs-return-receipt#green-card)), then write \"Return Receipt Requested\" on the front, above the recipient's address and to the right of your return address. **For an electronic one:** there's no card and nothing to write on the envelope ([DMM 503, 6.1.3](https://pe.usps.com/text/dmm300/503.htm)). Just tell the clerk you want it.",
+          "**Pay, and keep both receipts:** the sales receipt and the Certified Mail receipt the clerk postmarks. You'll need them if the green card never comes back ([DMM 503, 1.10 and 6.3](https://pe.usps.com/text/dmm300/503.htm)).",
+        ],
+      },
+      {
+        id: "green-card",
+        h: "How to fill out the green card (PS Form 3811)",
+        ps: [
+          "The green card is PS Form 3811, the Domestic Return Receipt. USPS gives it out free: post offices have it, and the USPS Postal Store lists it at $0.00. You fill in the sender's side; the person who receives the letter signs the other part at delivery.",
+        ],
+        numbered: true,
+        after: [
+          "**Item 1, \"Article Addressed to\":** the recipient's name and address, as on the envelope.",
+          "**Item 2, \"Article Number\":** copy the Certified Mail number from your PS Form 3800 label. USPS links the two numbers ([DMM 503, 6.1.1 and 6.2](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Item 3, \"Service Type\":** tick Certified Mail.",
+          "**On the back, your own name and address,** so the card comes back to you. It must be the sender's address, or the sender's agent's ([DMM 503, 6.2](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Attach it** to the back of the envelope, or to the front if there's room and it doesn't cover the address (PS Form 3811; [DMM 503, 3.2.1](https://pe.usps.com/text/dmm300/503.htm)).",
         ],
       },
       {
         id: "kinds",
         h: "Green card or electronic",
         ps: [
-          "USPS offers [two kinds of return receipt](https://pe.usps.com/text/dmm300/503.htm). The **green card** (PS Form 3811) is attached to the envelope, signed at delivery and mailed back to the address on the card. The **electronic** version arrives by email. Both give you the signature, the delivery date and the delivery address.",
-          "The electronic version isn't available for mail to APO/FPO/DPO addresses or US territories.",
+          "USPS offers [two kinds of return receipt](https://pe.usps.com/text/dmm300/503.htm). The **green card** (PS Form 3811) is attached to the envelope, signed at delivery and mailed back to the address on the card. The **electronic** version arrives by email. Both show who it was delivered to, the delivery date and the delivery address ([DMM 503, 6.1.1](https://pe.usps.com/text/dmm300/503.htm)); on the green card, that's the recipient's own signature.",
+          "The electronic version isn't available for mail to APO or FPO addresses, US territories and possessions, or the Freely Associated States ([DMM 503, 6.1.1](https://pe.usps.com/text/dmm300/503.htm)).",
+        ],
+        table: {
+          head: ["", "Green card (PS Form 3811)", "Electronic"],
+          rows: [
+            ["How you get it", "Mailed back to you", "By email"],
+            ["What you do at mailing", "Fill out and attach the card, and write \"Return Receipt Requested\" on the front", "Nothing to attach or write: ask for it at the counter"],
+            ["What it shows", "The recipient's signature, the delivery date and the delivery address", "Who it was delivered to, the delivery date and the delivery address"],
+          ],
+        },
+      },
+      {
+        id: "missing",
+        h: "If the green card doesn't come back",
+        ps: [
+          "**Look it up first.** Enter the Certified Mail number in USPS Tracking on usps.com, or call USPS at 1-800-222-1811. USPS can also email a proof of delivery letter, with the signature when it has one ([DMM 503, 1.8](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Then ask USPS for the record.** Within 90 days of buying the return receipt (the day you mailed it), fill out PS Form 3811-A at any post office and show your receipt proving you paid the return receipt fee ([DMM 503, 6.3](https://pe.usps.com/text/dmm300/503.htm)). That's why the postmarked receipt is worth keeping.",
         ],
       },
       {
@@ -318,11 +362,14 @@ export const ARTICLES: Article[] = [
     faqs: [
       ["Can I add a return receipt after mailing?", "No. USPS sells a return receipt only at the time of mailing, so decide before you send. With Certified Mail alone, you can still look up the delivery record with the tracking number."],
       ["Is a return receipt the same as restricted delivery?", "No. [Restricted delivery](https://www.usps.com/ship/insurance-extra-services.htm) limits who can sign for the letter. A return receipt tells you who did sign."],
+      ["What does \"Return Receipt Requested\" mean on an envelope?", "The sender bought a green card return receipt. Whoever accepts the letter signs the card, and USPS mails it back to the sender as a record of who received it and when ([DMM 503, 6.1.1 and 6.1.3](https://pe.usps.com/text/dmm300/503.htm))."],
+      [`I sent my letter with ${BRAND}. How do I get the delivery record?`, `Your order page shows the USPS tracking number once it's assigned, and you can look up delivery with it. For anything more, contact our support with your order number and we'll help you get the delivery record.`],
       ["Does a return receipt prove what was in the envelope?", "No. It records delivery and who signed, not the contents. Keep a copy of exactly what you sent."],
-      ["What if no one signs for it?", `USPS leaves a notice, and the recipient can pick it up or request redelivery. If it isn't claimed within 15 days, it goes back to the sender, and there's no signature to report. See [what certified mail is](/what-is-certified-mail) for more.`],
+      ["What if no one signs for it?", `USPS leaves a notice, and the recipient can pick it up or request redelivery. If it isn't claimed within 15 days, it goes back to the sender, and there's no signature to report ([USPS](https://faq.usps.com/s/article/Certified-Mail-The-Basics)). See [what certified mail is](/what-is-certified-mail) for more.`],
     ],
     sources: [
-      ["USPS Domestic Mail Manual 503: extra-service eligibility (Exhibit 1.4.1), Return Receipt (6.0), delivery records (1.8), Certified Mail (3.0)", "https://pe.usps.com/text/dmm300/503.htm"],
+      ["USPS Domestic Mail Manual 503: extra-service eligibility (Exhibit 1.4.1), delivery records (1.8), receipts (1.10), Certified Mail (3.0), Return Receipt: description and endorsement (6.1), obtaining service (6.2), Form 3811-A requests (6.3)", "https://pe.usps.com/text/dmm300/503.htm"],
+      ["USPS Postal Store: Domestic Return Receipt (PS Form 3811, July 2020)", "https://store.usps.com/store/product/domestic-return-receipt-forms-P_FORM_3811"],
       ["USPS Domestic Mail Manual 508: recipient signatures and unclaimed mail", "https://pe.usps.com/text/dmm300/508.htm"],
       ["USPS: insurance and extra services (Return Receipt, Restricted Delivery)", "https://www.usps.com/ship/insurance-extra-services.htm"],
     ],
