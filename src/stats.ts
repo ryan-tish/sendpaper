@@ -351,7 +351,7 @@ export async function statsPage() {
     .meter i { display: block; height: 100%; width: var(--w); background: var(--green); border-radius: 6px; }
   </style>
   <section class="stats">
-    <div><span class="eyebrow">Admin · ${resetAt && resetAt.getTime() > Date.now() - 30 * 86_400_000 ? `since reset ${esc(resetAt.toISOString().slice(0, 16).replace("T", " "))} UTC` : "last 30 days (UTC)"}</span><h1 style="font-size:clamp(1.9rem,3.6vw,2.6rem)">Stats</h1>
+    <div><span class="eyebrow">Admin · ${resetAt && resetAt.getTime() > Date.now() - 30 * 86_400_000 ? `since reset ${esc(resetAt.toISOString().slice(0, 16).replace("T", " "))} UTC` : "last 30 days (UTC)"}</span><h1 style="font-size:clamp(1.9rem,3.6vw,2.6rem)">Stats</h1><p class="soft" style="margin:4px 0 0"><a href="/admin/seo">Search Console: impressions and position by page and week →</a></p>
       <p class="soft">${source} Agent orders never visit the website, so they're under Agents and Orders. <a href="/admin">Orders</a> · <a href="/admin/reviews">Reviews</a></p>
       <form method="post" action="/admin/stats/reset" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button class="btn alt" name="action" value="reset">Reset stats to now</button>

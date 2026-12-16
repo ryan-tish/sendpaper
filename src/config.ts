@@ -58,6 +58,10 @@ export const env = {
   posthogKey: process.env.POSTHOG_KEY ?? "",
   // Personal API key with Query: Read, so /admin/stats can show PostHog's website numbers. Never sent to browsers.
   posthogPersonalKey: process.env.POSTHOG_PERSONAL_API_KEY ?? "",
+  // Search Console for /admin/seo (2026-12-15): a Google service account's JSON key (raw or base64) that was added as
+  // a user on the Search Console property. Unset = the page says how to turn it on.
+  gscServiceAccount: process.env.GSC_SERVICE_ACCOUNT ?? "",
+  gscSite: process.env.GSC_SITE ?? "sc-domain:sendmypaper.com",
   // Optional; looked up from the key when unset.
   posthogProjectId: process.env.POSTHOG_PROJECT_ID ?? "",
   // OpenAI (ChatGPT) ads measurement pixel, public by design (Ryan's Ads Manager, 2026-11-22). Only on the live

@@ -12,6 +12,7 @@ import { checkoutStatus, failuresBefore } from "./telemetry.ts";
 import { addressBlock, esc, printSheet } from "./render.ts";
 import { listReviews, setReviewApproved } from "./offer.ts";
 import { resetStats, statsPage } from "./stats.ts";
+import { gscConfigured, weeklyByPage, type WeekGrid } from "./searchconsole.ts";
 import { deliveredDate, emailCustomer, emailsFor, sendTestEmail } from "./email.ts";
 import { CHANNELS, KINDS, VOLUMES, listInquiries, setInquiryHandled } from "./enterprise.ts";
 
@@ -113,7 +114,7 @@ admin.get("/", async (req, res) => {
     page(
       "Admin",
       `${revenue ? revenuePanel(revenue) : `<section><p class="err">Revenue couldn't be loaded (see the server log).</p></section>`}
-      <section><h1>Orders</h1><p>${tabs}</p><p class="soft"><a href="/admin/stats"><b>Stats</b></a> · <a href="/admin/reviews">Reviews</a> · <a href="/admin/subscribers">Email list</a> · <a href="/admin/inquiries">Enterprise inquiries${newInquiries ? ` <b>(${newInquiries} new)</b>` : ""}</a></p><div class="scroll"><table>
+      <section><h1>Orders</h1><p>${tabs}</p><p class="soft"><a href="/admin/stats"><b>Stats</b></a> · <a href="/admin/seo"><b>SEO</b></a> · <a href="/admin/reviews">Reviews</a> · <a href="/admin/subscribers">Email list</a> · <a href="/admin/inquiries">Enterprise inquiries${newInquiries ? ` <b>(${newInquiries} new)</b>` : ""}</a></p><div class="scroll"><table>
       <tr><th>Id</th><th>Product</th><th>Status</th><th>To</th><th>Source</th><th>Price</th><th>Created (UTC)</th></tr>
       ${rows || `<tr><td colspan="7" class="soft">No ${esc(status)} orders.</td></tr>`}</table></div></section>
 `,
@@ -258,6 +259,53 @@ admin.get("/subscribers.csv", async (_req, res) => {
 
 admin.get("/stats", async (_req, res) => {
   res.send(page("Admin · Stats", `<section style="padding-bottom:0">${backLink("/admin", "Orders")}</section>` + (await statsPage()), { noindex: true }));
+});
+
+// Search Console by page and week (Ryan, 2026-12-15): impressions and average position, pages down, weeks across.
+const SEO_CSS = `
+.seo-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 12px; margin: 10px 0 28px; }
+.seo { border-collapse: collapse; font-size: .84rem; font-variant-numeric: tabular-nums; min-width: 100%; }
+.seo th, .seo td { padding: 6px 9px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+.seo th { color: var(--faint); font-weight: 500; background: var(--paper); position: sticky; top: 0; }
+.seo th:first-child, .seo td:first-child { text-align: left; position: sticky; left: 0; background: var(--paper); max-width: 320px; overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--rule); z-index: 1; }
+.seo td.none { color: var(--faint); }
+.seo td.tot { font-weight: 600; border-left: 1px solid var(--rule); }
+.seo .part { color: var(--faint); font-weight: 400; }
+`;
+const seoPath = (u: string) => { try { const x = new URL(u); return (x.hostname.startsWith("docs.") ? "docs " : "") + (x.pathname || "/"); } catch { return u; } };
+const weekLabel = (w: string) => new Date(`${w}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+function seoTable(g: WeekGrid, kind: "impressions" | "position") {
+  const max = Math.max(1, ...g.pages.flatMap((p) => p.impressions));
+  const head = `<tr><th>Page</th>${g.weeks.map((w, i) => `<th>${esc(weekLabel(w))}${i === g.weeks.length - 1 || w > g.partialFrom ? '<span class="part">*</span>' : ""}</th>`).join("")}${kind === "impressions" ? "<th>Total</th>" : ""}</tr>`;
+  const cell = (p: WeekGrid["pages"][number], i: number) => {
+    if (kind === "impressions") {
+      const n = p.impressions[i];
+      return n ? `<td style="background:color-mix(in srgb, var(--green) ${Math.round(6 + 44 * Math.sqrt(n / max))}%, transparent)">${n.toLocaleString("en-US")}</td>` : `<td class="none">0</td>`;
+    }
+    const v = p.position[i];
+    if (v === null) return `<td class="none">–</td>`;
+    // Page 1 (≤10) strongest, page 2 lighter, beyond that faint; lower is better.
+    const pct = v <= 10 ? 50 : v <= 20 ? 30 : v <= 50 ? 14 : 5;
+    return `<td style="background:color-mix(in srgb, var(--green) ${pct}%, transparent)">${v.toFixed(1)}</td>`;
+  };
+  return `<div class="seo-wrap"><table class="seo">${head}${g.pages.map((p) => `<tr><td title="${esc(p.page)}"><a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(seoPath(p.page))}</a></td>${g.weeks.map((_, i) => cell(p, i)).join("")}${kind === "impressions" ? `<td class="tot">${p.total.toLocaleString("en-US")}</td>` : ""}</tr>`).join("")}</table></div>`;
+}
+admin.get("/seo", async (req, res) => {
+  const n = [8, 12, 16, 26].includes(Number(req.query.weeks)) ? Number(req.query.weeks) : 12;
+  const top = `<section style="padding-bottom:0">${backLink("/admin/stats", "Stats")}<h1>Search: pages by week</h1>`;
+  if (!gscConfigured()) {
+    return res.send(page("Admin · SEO", `${top}<p>Not connected yet. Set <code>GSC_SERVICE_ACCOUNT</code> on Render to the JSON key of a Google service account that has the Search Console API enabled and is added as a user (Restricted is enough) on the <code>sendmypaper.com</code> property.</p></section>`, { noindex: true }));
+  }
+  try {
+    const g = await weeklyByPage(n);
+    const picks = [8, 12, 16, 26].map((w) => (w === n ? `<b>${w} weeks</b>` : `<a href="/admin/seo?weeks=${w}">${w} weeks</a>`)).join(" · ");
+    res.send(page("Admin · SEO", `<style>${SEO_CSS}</style>${top}
+      <p class="soft">Google Search Console, web search, weeks starting Monday (Pacific Time). ${picks}. * = week not over yet, or includes the last 3 days, which Search Console hasn't finished counting. Updated ${esc(g.fetchedAt.toISOString().slice(0, 16).replace("T", " "))} UTC (refreshes every 6 hours).</p>
+      ${g.pages.length ? `<h2>Impressions</h2>${seoTable(g, "impressions")}<h2>Average position</h2><p class="soft">Lower is better; 1–10 is page one of Google. Averaged by impressions; – = no impressions that week.</p>${seoTable(g, "position")}` : "<p>No Search Console data for these weeks.</p>"}
+    </section>`, { noindex: true }));
+  } catch (e) {
+    res.status(502).send(page("Admin · SEO", `${top}<p class="err">Couldn't read Search Console: ${esc((e as Error).message)}</p></section>`, { noindex: true }));
+  }
 });
 
 // Reviews come in from customers' order pages after mailing; only approved ones are shown on /reviews.
