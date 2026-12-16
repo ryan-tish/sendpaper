@@ -62,6 +62,10 @@ export const env = {
   // a user on the Search Console property. Unset = the page says how to turn it on.
   gscServiceAccount: process.env.GSC_SERVICE_ACCOUNT ?? "",
   gscSite: process.env.GSC_SITE ?? "sc-domain:sendmypaper.com",
+  // Or sign in with Ryan's own Google account (2026-12-15: Search Console refused new service accounts with "email not
+  // found"): an OAuth client (Web application) whose redirect URI is <BASE_URL>/admin/seo/callback.
+  gscClientId: process.env.GSC_OAUTH_CLIENT_ID ?? "",
+  gscClientSecret: process.env.GSC_OAUTH_CLIENT_SECRET ?? "",
   // Optional; looked up from the key when unset.
   posthogProjectId: process.env.POSTHOG_PROJECT_ID ?? "",
   // OpenAI (ChatGPT) ads measurement pixel, public by design (Ryan's Ads Manager, 2026-11-22). Only on the live

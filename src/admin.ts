@@ -12,7 +12,7 @@ import { checkoutStatus, failuresBefore } from "./telemetry.ts";
 import { addressBlock, esc, printSheet } from "./render.ts";
 import { listReviews, setReviewApproved } from "./offer.ts";
 import { resetStats, statsPage } from "./stats.ts";
-import { gscConfigured, weeklyByPage, type WeekGrid } from "./searchconsole.ts";
+import { OAUTH_REDIRECT, gscMode, oauthDisconnect, oauthFinish, oauthStartUrl, weeklyByPage, type WeekGrid } from "./searchconsole.ts";
 import { deliveredDate, emailCustomer, emailsFor, sendTestEmail } from "./email.ts";
 import { CHANNELS, KINDS, VOLUMES, listInquiries, setInquiryHandled } from "./enterprise.ts";
 
@@ -293,20 +293,37 @@ function seoTable(g: WeekGrid, kind: "impressions" | "position") {
 admin.get("/seo", async (req, res) => {
   const n = [8, 12, 16, 26].includes(Number(req.query.weeks)) ? Number(req.query.weeks) : 12;
   const top = `<section style="padding-bottom:0">${backLink("/admin/stats", "Stats")}<h1>Search: pages by week</h1>`;
-  if (!gscConfigured()) {
-    return res.send(page("Admin · SEO", `${top}<p>Not connected yet. Set <code>GSC_SERVICE_ACCOUNT</code> on Render to the JSON key of a Google service account that has the Search Console API enabled and is added as a user (Restricted is enough) on the <code>sendmypaper.com</code> property.</p></section>`, { noindex: true }));
+  const mode = await gscMode();
+  if (mode === "none") {
+    return res.send(page("Admin · SEO", `${top}<p>Not connected yet. In Google Cloud, create an OAuth client (type <b>Web application</b>) with the redirect URI <code>${esc(OAUTH_REDIRECT)}</code>, then set <code>GSC_OAUTH_CLIENT_ID</code> and <code>GSC_OAUTH_CLIENT_SECRET</code> on Render. A <b>Connect Google</b> button then appears here.</p></section>`, { noindex: true }));
+  }
+  if (mode === "oauth-unconnected") {
+    return res.send(page("Admin · SEO", `${top}<p>Sign in with the Google account that owns the sendmypaper.com Search Console property. Sendpaper only asks to <b>read</b> Search Console data.</p><p><a class="btn" href="/admin/seo/connect">Connect Google</a></p></section>`, { noindex: true }));
   }
   try {
     const g = await weeklyByPage(n);
     const picks = [8, 12, 16, 26].map((w) => (w === n ? `<b>${w} weeks</b>` : `<a href="/admin/seo?weeks=${w}">${w} weeks</a>`)).join(" · ");
     res.send(page("Admin · SEO", `<style>${SEO_CSS}</style>${top}
       <p class="soft">Google Search Console, web search, weeks starting Monday (Pacific Time). ${picks}. * = week not over yet, or includes the last 3 days, which Search Console hasn't finished counting. Updated ${esc(g.fetchedAt.toISOString().slice(0, 16).replace("T", " "))} UTC (refreshes every 6 hours).</p>
+      ${mode === "oauth" ? `<form method="post" action="/admin/seo/disconnect" style="margin:0 0 8px"><button class="btn alt">Disconnect Google</button></form>` : ""}
       ${g.pages.length ? `<h2>Impressions</h2>${seoTable(g, "impressions")}<h2>Average position</h2><p class="soft">Lower is better; 1–10 is page one of Google. Averaged by impressions; – = no impressions that week.</p>${seoTable(g, "position")}` : "<p>No Search Console data for these weeks.</p>"}
     </section>`, { noindex: true }));
   } catch (e) {
     res.status(502).send(page("Admin · SEO", `${top}<p class="err">Couldn't read Search Console: ${esc((e as Error).message)}</p></section>`, { noindex: true }));
   }
 });
+
+admin.get("/seo/connect", (_req, res) => res.redirect(303, oauthStartUrl()));
+admin.get("/seo/callback", async (req, res) => {
+  try {
+    if (req.query.error) throw new Error(`Google said: ${String(req.query.error)}`);
+    await oauthFinish(String(req.query.code ?? ""), String(req.query.state ?? ""));
+    res.redirect(303, "/admin/seo");
+  } catch (e) {
+    res.status(400).send(page("Admin · SEO", `<section>${backLink("/admin/seo", "SEO")}<p class="err">${esc((e as Error).message)}</p></section>`, { noindex: true }));
+  }
+});
+admin.post("/seo/disconnect", async (_req, res) => { await oauthDisconnect(); res.redirect(303, "/admin/seo"); });
 
 // Reviews come in from customers' order pages after mailing; only approved ones are shown on /reviews.
 admin.post("/stats/reset", async (req, res) => {

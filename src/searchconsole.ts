@@ -6,7 +6,9 @@
 // Weeks start Monday (Pacific Time dates, as Search Console reports them). Average position for a week is weighted by
 // impressions, the way Search Console averages it.
 import { createSign } from "node:crypto";
-import { env } from "./config.ts";
+import { randomBytes } from "node:crypto";
+import { BASE_URL, env } from "./config.ts";
+import { pool } from "./db.ts";
 
 type Key = { client_email: string; private_key: string; token_uri?: string };
 export type WeekGrid = { weeks: string[]; pages: { page: string; impressions: number[]; position: (number | null)[]; total: number }[]; partialFrom: string; fetchedAt: Date };
@@ -16,7 +18,51 @@ let token: { value: string; exp: number } | null = null;
 const cache = new Map<number, { at: number; data: WeekGrid }>();
 const TTL = 6 * 60 * 60 * 1000;
 
-export const gscConfigured = () => !!env.gscServiceAccount;
+// Two ways in: a service account key, or Ryan's own Google sign-in ("Connect Google" on /admin/seo), whose refresh
+// token is kept in app_settings (key gsc_refresh_token).
+export type GscMode = "service" | "oauth" | "oauth-unconnected" | "none";
+export async function gscMode(): Promise<GscMode> {
+  if (env.gscServiceAccount) return "service";
+  if (!env.gscClientId || !env.gscClientSecret) return "none";
+  return (await refreshToken()) ? "oauth" : "oauth-unconnected";
+}
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
+export const OAUTH_REDIRECT = `${BASE_URL}/admin/seo/callback`;
+async function refreshToken() {
+  const { rows } = await pool.query<{ value: string }>("SELECT value FROM app_settings WHERE key = 'gsc_refresh_token'");
+  return rows[0]?.value ?? "";
+}
+// Sign-in state: one random value per click, good for 10 minutes, so the callback can't be forged.
+const states = new Map<string, number>();
+export function oauthStartUrl() {
+  const state = randomBytes(16).toString("hex");
+  for (const [k, t] of states) if (t < Date.now()) states.delete(k);
+  states.set(state, Date.now() + 10 * 60 * 1000);
+  return `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
+    client_id: env.gscClientId, redirect_uri: OAUTH_REDIRECT, response_type: "code", scope: SCOPE,
+    access_type: "offline", prompt: "consent", include_granted_scopes: "true", state,
+  })}`;
+}
+export async function oauthFinish(code: string, state: string) {
+  const exp = states.get(state);
+  states.delete(state);
+  if (!exp || exp < Date.now()) throw new Error("The sign-in link expired. Click Connect Google again.");
+  const res = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ code, client_id: env.gscClientId, client_secret: env.gscClientSecret, redirect_uri: OAUTH_REDIRECT, grant_type: "authorization_code" }),
+    signal: AbortSignal.timeout(10000),
+  });
+  const j = (await res.json().catch(() => ({}))) as { refresh_token?: string; access_token?: string; expires_in?: number; error_description?: string; error?: string };
+  if (!j.refresh_token) throw new Error(`Google didn't return a refresh token: ${j.error_description ?? j.error ?? "remove Sendpaper's access at myaccount.google.com/permissions and connect again"}`);
+  await pool.query("INSERT INTO app_settings (key, value) VALUES ('gsc_refresh_token', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = now()", [j.refresh_token]);
+  token = j.access_token ? { value: j.access_token, exp: Math.floor(Date.now() / 1000) + (j.expires_in ?? 3600) } : null;
+  cache.clear();
+}
+export async function oauthDisconnect() {
+  await pool.query("DELETE FROM app_settings WHERE key = 'gsc_refresh_token'");
+  token = null; cache.clear();
+}
 
 function readKey(): Key {
   const raw = env.gscServiceAccount.trim();
@@ -30,6 +76,20 @@ const b64url = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 
 async function accessToken(): Promise<string> {
   if (token && token.exp - 60 > Date.now() / 1000) return token.value;
+  if (!env.gscServiceAccount) {
+    const rt = await refreshToken();
+    if (!rt) throw new Error("Google isn't connected. Click Connect Google.");
+    const res = await fetch(TOKEN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ refresh_token: rt, client_id: env.gscClientId, client_secret: env.gscClientSecret, grant_type: "refresh_token" }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const j = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error_description?: string; error?: string };
+    if (!j.access_token) throw new Error(`Google sign-in no longer works (${j.error_description ?? j.error ?? res.status}). Click Connect Google again.`);
+    token = { value: j.access_token, exp: Math.floor(Date.now() / 1000) + (j.expires_in ?? 3600) };
+    return token.value;
+  }
   const k = readKey();
   const now = Math.floor(Date.now() / 1000);
   const aud = k.token_uri ?? "https://oauth2.googleapis.com/token";
