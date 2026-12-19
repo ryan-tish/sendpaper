@@ -218,7 +218,7 @@ export const ARTICLES: Article[] = [
     },
     faqs: [
       ["Can I drop certified mail in a mailbox?", "Yes, if the postage and fees are already on it in stamps. Stick on the sticker, tear off the receipt, write the date on it, and put the letter in (not on) a mailbox, or give it to your carrier ([DMM 503, 1.5.1 and 3.2.1](https://pe.usps.com/text/dmm300/503.htm)). You won't get a postmarked receipt, and USPS may not postmark the letter until it reaches a processing plant, which can be days after you drop it off ([Taxpayer Advocate Service](https://www.taxpayeradvocate.irs.gov/news/nta-blog/new-u-s-postal-service-rules-could-affect-whether-your-tax-filing-is-considered-on-time/2026/04/)). For a deadline, use the counter."],
-      ["Can I send certified mail to a PO box?", "Yes. Because it has to be signed for, USPS usually puts a notice in the box, and the box holder collects the letter from a window clerk ([USPS](https://faq.usps.com/s/article/PO-Box-The-Basics))."],
+      ["Can I send certified mail to a PO box?", "Yes. The box holder signs for it at the counter. Here's [what happens when certified mail goes to a PO box](/certified-mail-to-po-box), and who can sign for it."],
       ["How do I send certified mail to the IRS?", "The same way as any certified letter, to the address in your notice or your form's instructions. The IRS treats a mailed return as on time if it's properly addressed, has enough postage and is postmarked by the due date ([IRS](https://www.irs.gov/taxtopics/tc301)). Near a deadline, the Taxpayer Advocate Service suggests getting Certified Mail at a post office counter, because it gives you proof of the mailing ([Taxpayer Advocate Service](https://www.taxpayeradvocate.irs.gov/news/nta-blog/new-u-s-postal-service-rules-could-affect-whether-your-tax-filing-is-considered-on-time/2026/04/))."],
       ["Does certified mail arrive faster?", "No. It travels at the speed of the mail class you choose ([USPS](https://faq.usps.com/s/article/Certified-Mail-The-Basics)): First-Class Mail usually takes 1–5 business days and Priority Mail 2–3 ([USPS](https://faq.usps.com/s/article/Mailing-Your-Tax-Return)). Certified Mail adds proof, not speed."],
       ["Can I send a large envelope by certified mail?", "Yes. Certified Mail works with First-Class Mail and Priority Mail, including large envelopes. The sticker goes in the same place, and a green card goes on the front of a large envelope, as long as it doesn't cover the address ([DMM 503, 3.2.1](https://pe.usps.com/text/dmm300/503.htm)). Postage costs more than for a standard letter."],
@@ -1382,6 +1382,122 @@ Sincerely,
       ["USPS Domestic Mail Manual 503: paying fees (1.3), where to mail (1.5.1), eligibility (Exhibit 1.4.1), Certified Mail (3.1.1), Return Receipt (6.1.1), USPS Tracking and laws that name Certified Mail (7.1.1), Adult Signature (8.1)", "https://pe.usps.com/text/dmm300/503.htm"],
     ],
     sourceNote: "USPS fees checked December 13, 2026, against the price list effective October 4, 2026. USPS changes its prices from time to time; check its current list before you mail.",
+  },
+  {
+    // Slate #8 (sendpaper-content seo/2026-11-24-certified-mail-slate.md, 3b). Ledger: sources/certified-mail-to-po-box.md;
+    // QA qa/certified-mail-to-po-box.md. This page owns the PO box answer and who signs at a box; the how-to's PO box
+    // FAQ is a sentence + link here (rule 14). The 15-day hold, counter steps and deadline advice live in the hub and
+    // how-to: here they're one line + a link.
+    slug: "certified-mail-to-po-box",
+    navLabel: "Certified mail to a PO box",
+    kicker: "Certified mail",
+    title: "Can you send certified mail to a PO box? Yes, and here's who signs for it",
+    metaTitle: "Can You Send Certified Mail to a PO Box? Yes. Here's How",
+    description: "Yes, Certified Mail can go to a PO box. USPS usually leaves a notice in the box, and whoever collects the box's mail signs for it at the counter.",
+    lede: "It works like any certified letter. The signature usually happens at the counter.",
+    checked: "December 19, 2026",
+    published: "2026-12-19",
+    modified: "2026-12-19",
+    card: { cat: "proof", date: "2026-12-19", art: "pobox", label: "Certified to a PO Box", blurb: "Yes, it works. What USPS leaves in the box, who can sign for the letter, and how to address it." },
+    answer: [
+      "**Yes. Certified Mail can go to a PO box, the same as to a street address.** The difference is where it's signed for, because USPS doesn't leave a certified letter in the box unsigned.",
+      "Instead, USPS usually leaves a notice in the box. Whoever collects the box's mail brings it to the counter and signs for the letter.",
+    ],
+    sections: [
+      {
+        id: "why",
+        h: "First, why a PO box works differently",
+        ps: [
+          "**Certified Mail** gives you a USPS record of delivery that includes the recipient's signature ([DMM 503, 3.1.1](https://pe.usps.com/text/dmm300/503.htm)). More on [what certified mail proves, with examples](/what-is-certified-mail).",
+          "USPS's rule is that the recipient signs and prints their name **before** the letter is handed over ([DMM 508, 1.1.7](https://pe.usps.com/text/dmm300/508.htm)). A PO box is a locked box inside a post office, with nobody standing there to sign. So the signature happens at the counter instead.",
+        ],
+      },
+      {
+        id: "happens",
+        h: "What happens after you mail it",
+        ps: ["Here's the path a certified letter takes to a PO box:"],
+        numbered: true,
+        after: [
+          "**The letter reaches the post office that holds the box.** You address it like any other letter (see [how to address it](/certified-mail-to-po-box#address) below).",
+          "**USPS puts a notice in the box instead of the letter.** For mail that needs a signature, USPS says it leaves a delivery notice in the box, and the box holder goes to the counter to sign ([USPS](https://www.usps.com/manage/po-boxes.htm)).",
+          "**Someone collects it and signs** (see [who can sign](/certified-mail-to-po-box#who)). That signature is USPS's delivery record, and it's what a [return receipt](/certified-mail-vs-return-receipt) sends you.",
+          "**If nobody collects it, it comes back to you**, like any unclaimed certified letter. Here's [what happens after you mail one](/how-to-send-certified-mail#after).",
+        ],
+      },
+      {
+        id: "who",
+        h: "Who can sign for certified mail at a PO box",
+        ps: [
+          "The box belongs to the person who signed the box application, or to the company or group they signed for ([DMM 508, 4.1.2](https://pe.usps.com/text/dmm300/508.htm)). Anyone else allowed to pick up its mail must be listed on that application, **PS Form 1093** ([DMM 508, 4.2.1](https://pe.usps.com/text/dmm300/508.htm)).",
+          "**Restricted Delivery** narrows this to one person. It's an add-on you buy when you mail the letter, and the letter must be addressed to a person by name, not a company ([DMM 503, 3.2.2](https://pe.usps.com/text/dmm300/503.htm)). Then only that person, or an agent they authorized in writing, can sign ([DMM 508, 1.1.8](https://pe.usps.com/text/dmm300/508.htm)).",
+        ],
+        table: {
+          head: ["", "Certified Mail", "Certified Mail with Restricted Delivery"],
+          rows: [
+            ["Who usually signs", "The box holder or someone listed on the box application. At a company box, often whoever collects its mail", "Only the named person, or an agent they authorized in writing"],
+            ["Who it can be addressed to", "A person or a business", "A person, by name"],
+            ["How others are allowed", "Listed on the box application (PS Form 1093)", "The recipient files PS Form 3801 or a letter with the post office"],
+            ["Common uses", "A debt validation request, a complaint or a cancellation sent to a company's PO box", "A notice that must reach one specific person"],
+            [`With ${BRAND}`, `Yes: ${CERT}, or ${RR} with a return receipt`, "Not offered"],
+          ],
+        },
+        after: [
+          "**In one line:** an ordinary certified letter is usually signed for by whoever collects the box's mail, which may not be the person you named. Add Restricted Delivery when one named person must sign.",
+          "These are common choices, not rules: if a contract, law or notice says how to send it, do that. Browse [ready-made certified letters by situation](/use-cases).",
+        ],
+      },
+      {
+        id: "address",
+        h: "How to address certified mail to a PO box",
+        ps: [
+          "Put the box number on the line right above the city, state and ZIP Code ([DMM 508, 4.1.4](https://pe.usps.com/text/dmm300/508.htm)). USPS's format for that line is **PO BOX** and the number ([Publication 28, 281](https://pe.usps.com/text/pub28/28c2_036.htm)). Use the PO box or a street address, not both ([USPS](https://pe.usps.com/text/dmm100/addressing-mail.htm)). Here's a made-up example:",
+        ],
+        template: "EXAMPLE COLLECTIONS LLC\nATTN DISPUTES DEPARTMENT\nPO BOX 1234\nSPRINGFIELD IL 62705-1234",
+        after: [
+          "**Use exactly the address the recipient gave you.** A company may list different PO boxes for payments, disputes and legal notices. Send it to the one for your purpose, or it may reach the wrong department.",
+          "**An address like \"123 Main St #456\" may be a PO box too.** Some post offices let box holders use the post office's street address, with the box number after a # sign ([DMM 508, 4.5.4](https://pe.usps.com/text/dmm300/508.htm)). Send it exactly as written.",
+          "**Check your return address.** If nobody collects the letter, that's where it comes back to.",
+        ],
+      },
+      {
+        id: "deadline",
+        h: "If you're up against a deadline",
+        ps: [
+          "**You control when you mail it, not when someone checks the box.** The letter can wait at the counter for days before anyone signs. So check whether your deadline counts the day you mail it or the day it's received; the contract, law or notice usually says.",
+          "Either way, mail early and keep your proof of mailing. Here's [how to get a postmarked receipt, and how online services compare](/how-to-send-certified-mail#online).",
+          "**From our orders:** more than 60% of the certified letters our customers have sent went to a PO box.",
+        ],
+      },
+      {
+        id: "send",
+        h: "How to send it",
+        ps: [
+          "Send it the way you'd send any certified letter, with the PO box as the address. Here's [how to send certified mail, step by step](/how-to-send-certified-mail).",
+          `**With ${BRAND}:** type the PO box on the street address line, like "PO Box 1234". We check the address against USPS address data before you pay, then print your letter and mail it by Certified Mail for ${CERT}, or ${RR} with a return receipt.`,
+        ],
+      },
+    ],
+    cta: {
+      title: "Send a certified letter to a PO box",
+      primary: ["Send a certified letter", "/send/certified"],
+      secondary: ["Ask your AI agent to send it", docsUrl("/quickstart")],
+    },
+    faqs: [
+      ["What kind of mail can't go to a PO box?", "Almost anything sent through USPS, including Certified Mail, can be addressed to a PO box. Packages from other carriers like UPS or FedEx are the usual problem. Some post offices let box holders get them using the post office's street address and the box number ([USPS](https://www.usps.com/manage/po-boxes.htm))."],
+      ["Does certified mail to a PO box take longer?", "Getting it to the post office takes the same time as any certified letter. What can add days is the wait for someone to check the box and sign for it at the counter."],
+      ["Can I add a return receipt when I send to a PO box?", "Yes. You buy it when you mail the letter, the same as for a street address. It sends you the signature collected at pickup. More on [how return receipts work](/certified-mail-vs-return-receipt)."],
+      ["What if nobody ever picks it up?", "USPS holds it, then sends it back to your return address ([DMM 508, 1.1.7](https://pe.usps.com/text/dmm300/508.htm)). Whether an unclaimed letter still counts as notice depends on the contract or law, not on USPS. Keep the returned envelope unopened with your records."],
+      ["Is a PO box a valid address for a legal notice?", "It depends on what the contract, law or notice says. If it names an address, use that one, even if it's a PO box. We print and mail letters and don't give legal advice; if you're not sure, check the document or ask a professional."],
+      [`Can I send certified mail to a PO box with ${BRAND}?`, `Yes. Enter the PO box as the street address. We check the address before you pay, for ${CERT}, or ${RR} with a return receipt.`],
+    ],
+    sources: [
+      ["USPS Domestic Mail Manual 503: Certified Mail (3.1.1), Restricted Delivery addressee (3.2.2)", "https://pe.usps.com/text/dmm300/503.htm"],
+      ["USPS Domestic Mail Manual 508: accountable mail delivery (1.1.7), Restricted Delivery agents (1.1.8), PO Box customers and PS Form 1093 (4.1.2, 4.2.1), PO box addressing (4.1.4), street addressing (4.5.4)", "https://pe.usps.com/text/dmm300/508.htm"],
+      ["USPS: PO Boxes (signature deliveries, street addressing, other carriers)", "https://www.usps.com/manage/po-boxes.htm"],
+      ["USPS Publication 28, 281: Post Office box addresses", "https://pe.usps.com/text/pub28/28c2_036.htm"],
+      ["USPS: addressing mail", "https://pe.usps.com/text/dmm100/addressing-mail.htm"],
+    ],
+    sourceNote: "USPS rules checked December 19, 2026. USPS changes its rules from time to time; check its current pages before you mail.",
   },
 ];
 
