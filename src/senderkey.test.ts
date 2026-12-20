@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { senderKey } from "./offer.ts";
+import { senderKey } from "./orders.ts";
 
 const base = { name: "Alex Kim", line1: "88 Pine Ave", city: "Denver", state: "CO", zip: "80202" };
 

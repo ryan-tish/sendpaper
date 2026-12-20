@@ -15,7 +15,6 @@ import { WEBMCP_JS } from "./webmcp.ts";
 import { PREVIEW_IMAGES, previewPng } from "./preview-image.ts";
 import { getBatch, getOrder, groupLines, MAX_RECIPIENTS, priceLines, publicOrder, type OrderRow } from "./orders.ts";
 import { checkoutFor, checkoutUrlFor, confirmBatchFromRedirect, confirmFromRedirect, embeddedCheckout, embeddedSecretFor, type CheckoutTheme } from "./payments.ts";
-import { listReviews, REVIEWS_INDEX_MIN } from "./offer.ts";
 import { deliveredDate } from "./email.ts";
 import { addressBlock, esc, printSheet, THEMES } from "./render.ts";
 import { adConversionFrame, adConversionPage } from "./analytics.ts";
@@ -419,21 +418,6 @@ web.post("/b/:id/pay/session", async (req, res) => {
     console.error(e);
     res.status(503).json(UNAVAILABLE);
   }
-});
-
-web.get("/reviews", async (_req, res) => {
-  const reviews = await listReviews(true);
-  res.send(
-    page(
-      `Reviews — ${BRAND}`,
-      `<section><span class="eyebrow">Reviews</span><h1 style="font-size:clamp(1.9rem,3.6vw,2.6rem)">What senders say</h1>
-      <p class="soft">Every review here comes from a real order. Reviews of free postcards are marked.</p>
-      ${reviews.length
-        ? `<div class="grid">${reviews.map((r) => `<div class="card"><b aria-label="${r.rating} out of 5">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</b><p>${esc(r.body)}</p><p class="soft">${esc(r.name)}${r.free_offer ? " · received a free postcard" : ""}</p></div>`).join("")}</div>`
-        : `<p>No reviews yet. The first ones are on their way.</p>`}</section>`,
-      { description: `Reviews of ${BRAND} from people who mailed real postcards and letters.`, noindex: reviews.length < REVIEWS_INDEX_MIN },
-    ),
-  );
 });
 
 // A PNG of the piece (preview-image.ts) for agents to show the person; ?w= sets the width (400–2000 px).

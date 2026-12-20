@@ -1,18 +1,16 @@
-// First-party analytics for the private /admin/stats dashboard (Ryan, 2026-10-04). PostHog still runs for deeper
-// digging; this is the day-to-day view and needs no third party.
+// First-party usage logging: API requests and agent tool calls (shown on /admin/stats, "API Stats"), plus the cookieless
+// page-view counter and the /x and /go short links.
 // Privacy: no cookies and no stored IPs. A visitor is a hash of IP + user agent + a salt that changes daily, so the
 // same person counts once per day and can't be followed across days (the approach Plausible uses).
-import { recentFailures } from "./telemetry.ts";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { pool } from "./db.ts";
 import { esc } from "./render.ts";
-import { webTraffic } from "./posthogStats.ts";
 import { env } from "./config.ts";
 import { track } from "./analytics.ts";
 
 const BOT = /bot|crawl|spider|slurp|preview|fetch|headless|python|curl|wget|httpx|axios|node|go-http|java|monitor|uptime|lighthouse|scan|facebookexternalhit|whatsapp|telegram|discord|slack|skype|embedly|vkshare|pinterest|redditbot|applebot|bingpreview|google-read-aloud|mediapartners|ia_archiver|semrush|ahrefs|gptbot|claude|perplexity|chatgpt|ccbot|bytespider/i;
-const SKIP = /^\/(admin|v1|mcp|webhooks|images|files|healthz|ingest|\.well-known|review)(\/|$)|\.(svg|png|jpg|ico|js|css|json|txt|xml|mp4|webmanifest)$|\/preview$/;
+const SKIP = /^\/(admin|v1|mcp|webhooks|images|files|healthz|ingest|\.well-known)(\/|$)|\.(svg|png|jpg|ico|js|css|json|txt|xml|mp4|webmanifest)$|\/preview$/;
 
 // The salt lives in the database (one row per UTC day), so a deploy or restart doesn't make every returning visitor
 // count again; it was in memory until 2026-10-05, which inflated counts on days with many deploys.
@@ -162,16 +160,13 @@ export function trackApi(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-type Day = { day: string; visitors: number; views: number };
-
 async function q<T>(sql: string, params: unknown[] = []) {
   return (await pool.query(sql, params)).rows as T[];
 }
 
-// "Reset stats" (2026-10-14): every number on the page counts from the later of 30 days ago and the reset time.
-// Nothing is deleted; clearing the reset brings the full 30 days back.
+// "Reset stats" (2026-10-14): every number on the page counts from the later of the window start and the reset time.
+// Nothing is deleted; clearing the reset brings the full window back.
 const RESET = "(SELECT coalesce(max(since), '-infinity'::timestamptz) FROM stats_reset)";
-const SINCE = `greatest(now() - interval '30 days', ${RESET})`;
 
 export async function statsResetAt(): Promise<Date | null> {
   return (await q<{ since: Date }>("SELECT since FROM stats_reset"))[0]?.since ?? null;
@@ -184,86 +179,42 @@ export async function resetStats(clear = false) {
 const n = (v: unknown) => Number(v ?? 0);
 const fmt = (v: number) => v.toLocaleString("en-US");
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : "–");
+export const STATS_WINDOWS = [7, 30, 90] as const;
 
-// Single-series column chart: one green, 2px gaps, rounded tops anchored to the baseline, a hover tooltip per bar
-// (SVG <title>) plus a table view underneath for exact numbers.
+type Day = { day: string; api: number; mcp: number };
+
+// Stacked column chart: agent tool calls (green) under REST API calls (lime), a tooltip per day, weekly date labels.
 function dailyChart(days: Day[]) {
   const W = 960, H = 220, top = 16, bottom = 28, left = 36, right = 8;
-  const max = Math.max(1, ...days.map((d) => d.visitors));
+  const max = Math.max(1, ...days.map((d) => d.api + d.mcp));
   const step = (W - left - right) / days.length;
   const bw = Math.max(2, step - 2);
   const y = (v: number) => top + (H - top - bottom) * (1 - v / max);
-  const ticks = [0, Math.ceil(max / 2), max];
-  const grid = ticks
-    .map((t) => `<line x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}" class="grid"/><text x="${left - 6}" y="${y(t) + 4}" class="tick" text-anchor="end">${t}</text>`)
-    .join("");
-  const bars = days
-    .map((d, i) => {
-      const x = left + i * step + 1, h = H - bottom - y(d.visitors);
-      const label = new Date(d.day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-      // Weekly labels, plus the last day when it isn't crowding the previous label.
-      const showX = i % 7 === 0 || (i === days.length - 1 && i % 7 >= 3);
-      return `<g class="col"><rect x="${x}" y="${top}" width="${bw}" height="${H - top - bottom}" class="hit"><title>${label}: ${d.visitors} visitors, ${d.views} page views</title></rect>
-        ${d.visitors ? `<path d="M${x},${H - bottom} v${-(h - 4)} q0,-4 4,-4 h${bw - 8} q4,0 4,4 v${h - 4} z" class="bar"/>` : ""}
-        ${showX ? `<text x="${x + bw / 2}" y="${H - 8}" class="tick" text-anchor="middle">${label}</text>` : ""}</g>`;
-    })
-    .join("");
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily unique visitors, last 30 days" class="chart">${grid}${bars}</svg>`;
+  const ticks = [...new Set([0, Math.ceil(max / 2), max])];
+  const grid = ticks.map((t) => `<line x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}" class="grid"/><text x="${left - 6}" y="${y(t) + 4}" class="tick" text-anchor="end">${t}</text>`).join("");
+  const every = Math.max(1, Math.round(days.length / 5));
+  const bars = days.map((d, i) => {
+    const x = left + i * step + 1;
+    const label = new Date(d.day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    const hm = H - bottom - y(d.mcp), ha = H - bottom - y(d.api);
+    return `<g class="col"><rect x="${x}" y="${top}" width="${bw}" height="${H - top - bottom}" class="hit"><title>${label}: ${d.mcp} agent tool calls, ${d.api} API calls</title></rect>
+      ${d.mcp ? `<rect x="${x}" y="${H - bottom - hm}" width="${bw}" height="${hm}" class="bar mcp"/>` : ""}
+      ${d.api ? `<rect x="${x}" y="${H - bottom - hm - ha}" width="${bw}" height="${ha}" class="bar api"/>` : ""}
+      ${i % every === 0 ? `<text x="${x + bw / 2}" y="${H - 8}" class="tick" text-anchor="middle">${label}</text>` : ""}</g>`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="API and agent calls per day" class="chart">${grid}${bars}</svg>`;
 }
 
-// Horizontal bars inside a table row, scaled to the largest value in the table.
-function barTable(title: string, head: [string, string], rows: { label: string; value: number }[], empty: string) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  return `<div class="card stat-table"><h3>${title}</h3>${
-    rows.length
-      ? `<table><tr><th>${head[0]}</th><th class="num">${head[1]}</th></tr>${rows
-          .map((r) => `<tr><td><div class="hbar" style="--w:${(r.value / max) * 100}%"></div><span>${esc(r.label)}</span></td><td class="num">${fmt(r.value)}</td></tr>`)
-          .join("")}</table>`
-      : `<p class="soft">${empty}</p>`
-  }</div>`;
-}
-
-export async function statsPage() {
-  // Address check failures and unpaid orders (2026-12-14): what went wrong before people paid.
-  const resetAt0 = await statsResetAt();
-  const since30 = new Date(Math.max(Date.now() - 30 * 864e5, resetAt0?.getTime() ?? 0));
-  const [addr, unpaid] = await Promise.all([
-    recentFailures(since30),
-    q<{ id: string; at: string; product: string; anyway: boolean; opens: number; opened: boolean; country: string | null }>(`
-      SELECT id, to_char(created_at AT TIME ZONE 'UTC', 'Mon DD HH24:MI') AS at, product, address_override IS NOT NULL AS anyway,
-             checkout_opens AS opens, stripe_session IS NOT NULL AS opened, from_address->>'country' AS country
-        FROM orders WHERE status = 'awaiting_payment' AND NOT is_test AND created_at > now() - interval '7 days' AND created_at >= ${RESET}
-       ORDER BY created_at DESC LIMIT 20`),
-  ]);
-  const [daysRaw, totals, pages, refs, orders, discounts, agents, tools, reviews] = await Promise.all([
-    q<{ day: string; visitors: string; views: string }>(`
-      SELECT to_char(d, 'YYYY-MM-DD') AS day,
-             count(DISTINCT pv.visitor) AS visitors, count(pv.id) AS views
-      FROM generate_series((now() AT TIME ZONE 'UTC')::date - 29, (now() AT TIME ZONE 'UTC')::date, '1 day') d
-      LEFT JOIN page_views pv ON (pv.at AT TIME ZONE 'UTC')::date = d AND pv.at >= ${RESET}
+// /admin/stats = "API Stats" (Ryan, 2026-12-20: "only look at MCP and API usage, which PostHog doesn't have insight
+// into"). Website traffic, X/listing links, address checks and the discount panel were removed; PostHog covers the website.
+export async function statsPage(windowDays: number) {
+  const SINCE = `greatest(now() - interval '${windowDays} days', ${RESET})`;
+  const [daysRaw, totals, endpoints, clients, orders, errors] = await Promise.all([
+    q<{ day: string; api: string; mcp: string }>(`
+      SELECT to_char(d, 'YYYY-MM-DD') AS day, count(c.id) FILTER (WHERE c.channel = 'api') AS api, count(c.id) FILTER (WHERE c.channel = 'mcp') AS mcp
+      FROM generate_series((now() AT TIME ZONE 'UTC')::date - ${windowDays - 1}, (now() AT TIME ZONE 'UTC')::date, '1 day') d
+      LEFT JOIN api_calls c ON (c.at AT TIME ZONE 'UTC')::date = d AND NOT c.owner AND c.at >= ${RESET}
       GROUP BY d ORDER BY d`),
-    q<{ span: string; visitors: string; views: string }>(`
-      SELECT s.span, count(DISTINCT pv.visitor) AS visitors, count(pv.id) AS views
-      FROM (VALUES ('today', interval '0 day'), ('7d', interval '6 days'), ('30d', interval '29 days')) s(span, back)
-      LEFT JOIN page_views pv ON (pv.at AT TIME ZONE 'UTC')::date >= (now() AT TIME ZONE 'UTC')::date - s.back AND pv.at >= ${RESET}
-      GROUP BY s.span`),
-    q<{ path: string; views: string }>(`SELECT path, count(*) AS views FROM page_views WHERE at > ${SINCE} GROUP BY path ORDER BY views DESC LIMIT 10`),
-    q<{ host: string; visitors: string }>(`SELECT referrer_host AS host, count(DISTINCT visitor) AS visitors FROM page_views WHERE at > ${SINCE} AND referrer_host IS NOT NULL GROUP BY host ORDER BY visitors DESC LIMIT 10`),
-    q<{ source: string; created: string; checkout: string; paid: string; free: string; mailed: string }>(`
-      SELECT source, count(*) AS created,
-             count(*) FILTER (WHERE stripe_session IS NOT NULL OR status IN ('paid','printing','mailed')) AS checkout,
-             count(*) FILTER (WHERE status IN ('paid','printing','mailed')) AS paid,
-             count(*) FILTER (WHERE free_offer AND status IN ('paid','printing','mailed')) AS free,
-             count(*) FILTER (WHERE status = 'mailed') AS mailed
-      FROM orders WHERE created_at > ${SINCE} AND NOT is_test GROUP BY source`),
-    q<{ used: string; cents: string; pending: string }>(`SELECT count(*) FILTER (WHERE status IN ('paid','printing','mailed')) AS used, coalesce(sum(discount_cents) FILTER (WHERE status IN ('paid','printing','mailed')), 0) AS cents, count(*) FILTER (WHERE status = 'awaiting_payment') AS pending FROM orders WHERE discount_cents > 0 AND NOT is_test AND created_at >= ${RESET}`),
-    q<{ client: string; calls: string; days: string }>(`SELECT split_part(client, '/', 1) AS client, count(*) AS calls, count(DISTINCT (at AT TIME ZONE 'UTC')::date) AS days FROM (SELECT at, tool, client FROM mcp_calls UNION ALL SELECT at, endpoint AS tool, client FROM api_calls WHERE channel = 'mcp' AND NOT owner) c WHERE at > ${SINCE} GROUP BY 1 ORDER BY calls DESC LIMIT 10`),
-    q<{ tool: string; calls: string }>(`SELECT tool, count(*) AS calls FROM (SELECT at, tool, client FROM mcp_calls UNION ALL SELECT at, endpoint AS tool, client FROM api_calls WHERE channel = 'mcp' AND NOT owner) c WHERE at > ${SINCE} GROUP BY tool ORDER BY calls DESC`),
-    q<{ total: string; pending: string; avg: string }>(`SELECT count(*) AS total, count(*) FILTER (WHERE NOT approved) AS pending, round(avg(rating), 1) AS avg FROM reviews`),
-  ]);
-
-  // API requests and agent tool calls (first-party, api_calls; agent calls before 2026-10-05 only exist in mcp_calls).
-  const [callTotals, endpoints, clients, errors] = await Promise.all([
     q<{ channel: string; calls: string; errors: string; clients: string; p50: string; p95: string; today: string }>(`
       SELECT channel, count(*) AS calls, count(*) FILTER (WHERE NOT ok) AS errors, count(DISTINCT split_part(client, '/', 1)) AS clients,
              percentile_disc(0.5) WITHIN GROUP (ORDER BY ms) AS p50, percentile_disc(0.95) WITHIN GROUP (ORDER BY ms) AS p95,
@@ -271,162 +222,83 @@ export async function statsPage() {
       FROM api_calls WHERE NOT owner AND at > ${SINCE} GROUP BY channel`),
     q<{ endpoint: string; channel: string; calls: string; errors: string; p50: string }>(`
       SELECT endpoint, channel, count(*) AS calls, count(*) FILTER (WHERE NOT ok) AS errors, percentile_disc(0.5) WITHIN GROUP (ORDER BY ms) AS p50
-      FROM api_calls WHERE NOT owner AND at > ${SINCE} GROUP BY endpoint, channel ORDER BY calls DESC LIMIT 15`),
-    q<{ client: string; channel: string; calls: string; errors: string; orders: string; last: string }>(`
+      FROM api_calls WHERE NOT owner AND at > ${SINCE} GROUP BY endpoint, channel ORDER BY calls DESC LIMIT 20`),
+    q<{ client: string; channel: string; calls: string; errors: string; orders: string; days: string; last: string }>(`
       SELECT split_part(client, '/', 1) AS client, channel, count(*) AS calls, count(*) FILTER (WHERE NOT ok) AS errors,
-             count(DISTINCT order_id) AS orders, to_char(max(at) AT TIME ZONE 'UTC', 'Mon DD HH24:MI') AS last
-      FROM api_calls WHERE NOT owner AND at > ${SINCE} GROUP BY 1, 2 ORDER BY calls DESC LIMIT 15`),
+             count(DISTINCT order_id) AS orders, count(DISTINCT (at AT TIME ZONE 'UTC')::date) AS days,
+             to_char(max(at) AT TIME ZONE 'UTC', 'Mon DD HH24:MI') AS last
+      FROM api_calls WHERE NOT owner AND at > ${SINCE} GROUP BY 1, 2 ORDER BY calls DESC LIMIT 20`),
+    q<{ source: string; created: string; checkout: string; paid: string; mailed: string; cents: string }>(`
+      SELECT source, count(*) AS created,
+             count(*) FILTER (WHERE stripe_session IS NOT NULL OR status IN ('paid','printing','mailed')) AS checkout,
+             count(*) FILTER (WHERE status IN ('paid','printing','mailed')) AS paid,
+             count(*) FILTER (WHERE status = 'mailed') AS mailed,
+             coalesce(sum(price_cents) FILTER (WHERE status IN ('paid','printing','mailed') AND NOT free_offer), 0) AS cents
+      FROM orders WHERE created_at > ${SINCE} AND NOT is_test AND source IN ('mcp', 'api') GROUP BY source`),
     q<{ at: string; channel: string; endpoint: string; status: string; client: string; error: string }>(`
       SELECT to_char(at AT TIME ZONE 'UTC', 'Mon DD HH24:MI') AS at, channel, endpoint, status, split_part(client, '/', 1) AS client, coalesce(error, '') AS error
-      FROM api_calls WHERE NOT ok AND NOT owner AND at >= ${RESET} ORDER BY api_calls.at DESC LIMIT 20`),
+      FROM api_calls WHERE NOT ok AND NOT owner AND at > ${SINCE} ORDER BY api_calls.at DESC LIMIT 20`),
   ]);
-  // X/Twitter test (2026-11-07): short-link clicks → visits tagged utm_source=twitter (or from t.co/x.com) → orders with orders.utm "twitter/…".
-  const [xClicks, xVisits, xOrders] = await Promise.all([
-    q<{ code: string; clicks: string; people: string }>(`SELECT code, count(*) AS clicks, count(DISTINCT visitor) AS people FROM link_clicks WHERE at > ${SINCE} AND code NOT LIKE 'go/%' GROUP BY code ORDER BY clicks DESC`),
-    q<{ tagged: string; referred: string }>(`SELECT count(DISTINCT visitor) FILTER (WHERE utm_source = 'twitter') AS tagged,
-      count(DISTINCT visitor) FILTER (WHERE referrer_host IN ('t.co', 'x.com', 'twitter.com', 'mobile.twitter.com', 'mobile.x.com')) AS referred FROM page_views WHERE at > ${SINCE}`),
-    q<{ created: string; paid: string; cents: string }>(`SELECT count(*) AS created, count(*) FILTER (WHERE status IN ('paid','printing','mailed')) AS paid,
-      coalesce(sum(price_cents) FILTER (WHERE status IN ('paid','printing','mailed')), 0) AS cents FROM orders WHERE utm LIKE 'twitter/%' AND created_at > ${SINCE} AND NOT is_test`),
-  ]);
-  const xc = xClicks.reduce((a, c) => a + n(c.clicks), 0);
-  const goRows = await q<{ name: string; clicks: string; visitors: string; orders: string; paid: string }>(`
-    SELECT g.name, coalesce(c.clicks, 0) AS clicks, coalesce(v.visitors, 0) AS visitors, coalesce(o.orders, 0) AS orders, coalesce(o.paid, 0) AS paid
-    FROM unnest($1::text[], $2::text[]) AS g(name, source)
-    LEFT JOIN (SELECT code, count(*) AS clicks FROM link_clicks WHERE at > ${SINCE} GROUP BY code) c ON c.code = 'go/' || g.name
-    LEFT JOIN (SELECT utm_source, count(DISTINCT visitor) AS visitors FROM page_views WHERE at > ${SINCE} GROUP BY utm_source) v ON v.utm_source = g.source
-    LEFT JOIN (SELECT split_part(utm, '/', 1) AS src, count(*) AS orders, count(*) FILTER (WHERE status IN ('paid','printing','mailed')) AS paid
-               FROM orders WHERE created_at > ${SINCE} AND NOT is_test AND utm IS NOT NULL GROUP BY 1) o ON o.src = g.source
-    ORDER BY clicks DESC`, [Object.keys(GO_LINKS), Object.values(GO_LINKS).map((l) => l.source)]);
-
-  const ch = (c: string) => callTotals.find((t) => t.channel === c);
-  const callsAll = callTotals.reduce((a, t) => a + n(t.calls), 0), errAll = callTotals.reduce((a, t) => a + n(t.errors), 0);
-  const chanName = (c: string) => (c === "mcp" ? "Agent tools" : "REST API");
-
-  const days: Day[] = daysRaw.map((d) => ({ day: d.day, visitors: n(d.visitors), views: n(d.views) }));
-  const span = (s: string) => totals.find((t) => t.span === s) ?? { visitors: 0, views: 0 };
-  const sendVisitors = n((await q<{ v: string }>(`SELECT count(DISTINCT visitor) AS v FROM page_views WHERE path = '/send' AND at > ${SINCE}`))[0]?.v);
-  const sum = (k: "created" | "paid" | "free" | "mailed") => orders.reduce((a, o) => a + n(o[k]), 0);
-  const web = orders.find((o) => o.source === "web");
-  const d = discounts[0];
-  const r = reviews[0];
-
-  // Website traffic: PostHog when its API is configured and answering, else our own page_views counter.
   const resetAt = await statsResetAt();
-  const ph = await webTraffic(resetAt);
-  const own = { today: [n(span("today").visitors), n(span("today").views)], d7: [n(span("7d").visitors), n(span("7d").views)], d30: [n(span("30d").visitors), n(span("30d").views)] };
-  const W = ph
-    ? { days: ph.days, ...ph.totals, pages: ph.pages, refs: ph.refs, send: ph.sendVisitors }
-    : { days, ...own, pages: pages.map((p) => ({ label: p.path, value: n(p.views) })), refs: refs.map((x) => ({ label: x.host, value: n(x.visitors) })), send: sendVisitors };
-  const source = ph
-    ? `Website numbers come from <b>PostHog</b> (sent through our own domain, so most ad blockers don't drop them). Backup server counter: ${fmt(own.today[0])} visitors today, ${fmt(own.d30[0])} in 30 days.`
-    : `Website numbers come from our <b>own server counter</b>${env.posthogPersonalKey ? " because PostHog's API didn't answer (see logs)" : " (set POSTHOG_PERSONAL_API_KEY to use PostHog's numbers)"}.`;
-
-  const tile = (label: string, value: string, sub = "") =>
-    `<div class="card tile"><span class="eyebrow">${label}</span><b>${value}</b>${sub ? `<span class="soft">${sub}</span>` : ""}</div>`;
-
-  const funnelRow = (label: string, v: number, base: number, note = "") =>
-    `<tr><td>${label}</td><td class="num">${fmt(v)}</td><td class="num soft">${note || pct(v, base)}</td></tr>`;
+  const ch = (c: string) => totals.find((t) => t.channel === c);
+  const all = totals.reduce((a, t) => a + n(t.calls), 0), failed = totals.reduce((a, t) => a + n(t.errors), 0);
+  const chanName = (c: string) => (c === "mcp" ? "Agent tools (MCP)" : "REST API");
+  const od = (s: string) => orders.find((o) => o.source === s);
+  const oSum = (k: "created" | "paid" | "cents") => orders.reduce((a, o) => a + n(o[k]), 0);
+  const appCount = new Set(clients.map((c) => c.client)).size;
+  const days: Day[] = daysRaw.map((d) => ({ day: d.day, api: n(d.api), mcp: n(d.mcp) }));
+  const kpi = (label: string, value: string, sub: string) => `<div class="kpi"><span class="l">${label}</span><span class="v">${value}</span><span class="s">${sub}</span></div>`;
+  const windowNote = resetAt && resetAt.getTime() > Date.now() - windowDays * 86_400_000 ? `period since the reset on ${esc(resetAt.toISOString().slice(0, 16).replace("T", " "))} UTC` : `last ${windowDays} days (UTC)`;
+  const picks = STATS_WINDOWS.map((w) => (w === windowDays ? `<b>${w} days</b>` : `<a href="/admin/stats?days=${w}">${w} days</a>`)).join(" · ");
+  const card = (title: string, body: string, note = "") => `<div class="card st"><h3>${title}</h3>${note ? `<p class="soft note">${note}</p>` : ""}${body}</div>`;
 
   return `<style>
-    .stats { display: grid; gap: 20px; }
-    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-    .tile { gap: 4px; } .tile b { font-size: 1.9rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-    .chart { width: 100%; height: auto; display: block; }
-    .chart .grid { stroke: var(--rule); stroke-width: 1; }
-    .chart .tick { fill: var(--faint); font: 11px var(--f-mono); }
-    .chart .bar { fill: var(--green); }
-    .chart .hit { fill: transparent; }
-    .chart .col:hover .bar { fill: var(--ink); }
-    .chart .col:hover .hit { fill: var(--tint); }
-    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-    .stat-table table { width: 100%; border-collapse: collapse; }
-    .stat-table td, .stat-table th { padding: 7px 0; border-bottom: 1px solid var(--rule); text-align: left; font-size: .9rem; }
-    .stat-table th { color: var(--faint); font-weight: 500; }
-    .stat-table td:first-child { position: relative; }
-    .stat-table td span { position: relative; padding-left: 8px; }
-    .hbar { position: absolute; left: 0; top: 4px; bottom: 4px; width: var(--w); background: var(--green-soft); border-radius: 0 4px 4px 0; }
-    .num { text-align: right !important; font-variant-numeric: tabular-nums; }
-    .fails td, .fails th { padding-right: 14px !important; vertical-align: top; } .fails td:not(.why) { white-space: nowrap; } .fails .why { font-size: .84rem; padding-right: 0 !important; }
-    .meter { height: 12px; border-radius: 6px; background: var(--tint); border: 1px solid var(--rule); overflow: hidden; }
-    .meter i { display: block; height: 100%; width: var(--w); background: var(--green); border-radius: 6px; }
+    .apistats { display: grid; gap: 18px; }
+    .apistats .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; }
+    .apistats .kpi { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; display: grid; gap: 2px; }
+    .apistats .kpi .l { color: var(--soft); font-size: .8rem; } .apistats .kpi .s { color: var(--faint); font-size: .78rem; }
+    .apistats .kpi .v { font-size: 1.55rem; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .apistats h3 { margin: 0; font-size: 1rem; } .apistats .note { font-size: .82rem; margin: 0; }
+    .apistats .chart { width: 100%; height: auto; display: block; }
+    .apistats .chart .grid { stroke: var(--rule); } .apistats .chart .tick { fill: var(--faint); font: 11px var(--f-mono); }
+    .apistats .chart .mcp { fill: var(--green); } .apistats .chart .api { fill: var(--lime); } .apistats .chart .hit { fill: transparent; }
+    .apistats .chart .col:hover .hit { fill: var(--tint); }
+    .apistats .legend { display: flex; gap: 16px; font-size: .8rem; color: var(--soft); } .apistats .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+    .apistats .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 16px; }
+    .apistats .st table { width: 100%; border-collapse: collapse; }
+    .apistats .st td, .apistats .st th { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--rule); font-size: .88rem; vertical-align: top; }
+    .apistats .st th { color: var(--faint); font-weight: 500; }
+    .apistats .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .apistats .tag { font-size: .74rem; color: var(--faint); }
+    .apistats .why { font-size: .82rem; }
   </style>
-  <section class="stats">
-    <div><span class="eyebrow">Admin · ${resetAt && resetAt.getTime() > Date.now() - 30 * 86_400_000 ? `since reset ${esc(resetAt.toISOString().slice(0, 16).replace("T", " "))} UTC` : "last 30 days (UTC)"}</span><h1 style="font-size:clamp(1.9rem,3.6vw,2.6rem)">Stats</h1><p class="soft" style="margin:4px 0 0"><a href="/admin/seo">Search Console: impressions and position by page and week →</a></p>
-      <p class="soft">${source} Agent orders never visit the website, so they're under Agents and Orders. <a href="/admin">Orders</a> · <a href="/admin/reviews">Reviews</a></p>
-      <form method="post" action="/admin/stats/reset" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+  <section class="apistats" style="padding-top:20px">
+    <div><h1 style="font-size:clamp(1.7rem,3.2vw,2.3rem);margin:0">API Stats</h1>
+      <p class="soft" style="margin:6px 0 0">Agent tool calls (MCP) and REST API requests, logged by our server: they never load the website, so PostHog can't see them. Your own calls (X-Sendpaper-Owner header) are left out.</p>
+      <p style="margin:6px 0 0">Showing the ${windowNote} · ${picks}</p>
+      <form method="post" action="/admin/stats/reset" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
         <button class="btn alt" name="action" value="reset">Reset stats to now</button>
-        <button class="btn alt" formaction="/admin/test-email">Send me a test payment email</button>
-        <button class="btn alt" formaction="/admin/test-email" name="kind" value="delivered">Send me a test "delivered" email</button>
-        ${resetAt ? `<button class="btn alt" name="action" value="clear">Undo reset (show full 30 days)</button>` : ""}
-      </form>
-      <p class="soft" style="font-size:.82rem;margin:6px 0 0">Reset only changes where counting starts. No data is deleted; reviews and the orders list are unaffected.</p></div>
-    <div class="tiles">
-      ${tile("Visitors today", fmt(W.today[0]), `${fmt(W.today[1])} page views`)}
-      ${tile("Visitors, 7 days", fmt(W.d7[0]), `${fmt(W.d7[1])} page views`)}
-      ${tile("Visitors, 30 days", fmt(W.d30[0]), `${fmt(W.d30[1])} page views`)}
-      ${tile("Orders, 30 days", fmt(sum("created")), `${fmt(sum("paid"))} paid or free · ${fmt(sum("mailed"))} mailed`)}
-      ${tile("Agent tool calls", fmt(tools.reduce((a, t) => a + n(t.calls), 0)), `${agents.length} agent${agents.length === 1 ? "" : "s"}`)}
-      ${tile("API + agent calls", fmt(callsAll), `${fmt(errAll)} failed (${pct(errAll, callsAll) || "0%"}) · ${fmt(n(ch("api")?.today) + n(ch("mcp")?.today))} today`)}
+        ${resetAt ? `<button class="btn alt" name="action" value="clear">Undo reset</button>` : ""}
+      </form></div>
+    <div class="kpis">
+      ${kpi("Calls", fmt(all), `${fmt(n(ch("api")?.today) + n(ch("mcp")?.today))} today`)}
+      ${kpi("Agent tool calls", fmt(n(ch("mcp")?.calls)), `${fmt(n(ch("mcp")?.clients))} agent app${n(ch("mcp")?.clients) === 1 ? "" : "s"}`)}
+      ${kpi("REST API calls", fmt(n(ch("api")?.calls)), `${fmt(n(ch("api")?.clients))} app${n(ch("api")?.clients) === 1 ? "" : "s"}`)}
+      ${kpi("Failed", pct(failed, all) === "–" ? "0%" : pct(failed, all), `${fmt(failed)} call${failed === 1 ? "" : "s"}`)}
+      ${kpi("Orders via agents + API", fmt(oSum("created")), `${fmt(oSum("paid"))} paid · $${(oSum("cents") / 100).toFixed(2)}`)}
     </div>
-    <div class="card"><h3>Daily visitors</h3>${dailyChart(W.days)}
-      <details><summary class="soft">Table view</summary><table class="stat-table" style="width:100%">${W.days.slice().reverse().map((d) => `<tr><td>${d.day}</td><td class="num">${d.visitors} visitors</td><td class="num">${d.views} views</td></tr>`).join("")}</table></details></div>
+    ${card("Calls per day", `${dailyChart(days)}<div class="legend"><span><i style="background:var(--green)"></i>Agent tools</span><span><i style="background:var(--lime)"></i>REST API</span></div>`)}
     <div class="two">
-      ${barTable("Top pages", ["Page", "Views"], W.pages, "No page views yet.")}
-      ${barTable("Where visitors come from", ["Site", "Visitors"], W.refs, "No referrals yet; direct visits don't show here.")}
+      ${card("By channel", `<table><tr><th>Channel</th><th class="num">Calls</th><th class="num">Failed</th><th class="num">Apps</th><th class="num">Median</th><th class="num">95th %</th></tr>
+        ${["mcp", "api"].map((c) => { const t = ch(c); return `<tr><td>${chanName(c)}</td><td class="num">${fmt(n(t?.calls))}</td><td class="num">${fmt(n(t?.errors))} <span class="tag">${pct(n(t?.errors), n(t?.calls))}</span></td><td class="num">${fmt(n(t?.clients))}</td><td class="num">${t ? `${fmt(n(t.p50))} ms` : "–"}</td><td class="num">${t ? `${fmt(n(t.p95))} ms` : "–"}</td></tr>`; }).join("")}</table>`, "Failed = HTTP 4xx/5xx, or a tool that returned an error.")}
+      ${card("Orders from agents and the API", `<table><tr><th>Channel</th><th class="num">Created</th><th class="num">Opened checkout</th><th class="num">Paid</th><th class="num">Mailed</th></tr>
+        ${["mcp", "api"].map((s) => { const o = od(s); return `<tr><td>${s === "mcp" ? "Agents (MCP)" : "REST API"}</td><td class="num">${fmt(n(o?.created))}</td><td class="num">${fmt(n(o?.checkout))} <span class="tag">${pct(n(o?.checkout), n(o?.created))}</span></td><td class="num">${fmt(n(o?.paid))} <span class="tag">${pct(n(o?.paid), n(o?.checkout))}</span></td><td class="num">${fmt(n(o?.mailed))}</td></tr>`; }).join("")}</table>`, "Opened checkout = the pay link was visited or an agent paid with a Stripe token. Percentages are of the previous column. Orders from the website form are not here.")}
     </div>
-    ${ph ? `<div class="two">
-      ${barTable("Devices", ["Device", "Visitors"], ph.devices, "No data yet.")}
-      ${barTable("Countries", ["Country", "Visitors"], ph.countries, "No data yet.")}
-    </div>` : ""}
-    <div class="two">
-      <div class="card stat-table"><h3>X / Twitter (test)</h3><table><tr><th>Step</th><th class="num">Count</th><th class="num">Of previous</th></tr>
-        ${funnelRow("Short-link clicks (sendmypaper.com/x/…)", xc, 0, "")}
-        ${funnelRow("Visitors tagged utm_source=twitter", n(xVisits[0]?.tagged), xc)}
-        ${funnelRow("Orders from those visitors", n(xOrders[0]?.created), n(xVisits[0]?.tagged))}
-        ${funnelRow("Paid", n(xOrders[0]?.paid), n(xOrders[0]?.created))}</table>
-        <p class="soft" style="font-size:.82rem;margin:8px 0 0">Paid revenue $${(n(xOrders[0]?.cents) / 100).toFixed(2)} · ${fmt(n(xVisits[0]?.referred))} visitors arrived from t.co/x.com (any link) · orders count a visitor's first campaign in the last 30 days.</p></div>
-      ${barTable("Short links clicked", ["Code", "Clicks"], xClicks.map((c) => ({ label: `/x/${c.code} · ${c.people} people`, value: n(c.clicks) })), "No clicks yet.")}
-    </div>
-    <div class="card stat-table"><h3>Listing links (sendmypaper.com/go/…)</h3><table><tr><th>Link</th><th class="num">Clicks</th><th class="num">Tagged visitors</th><th class="num">Orders</th><th class="num">Paid</th></tr>
-      ${goRows.map((g) => `<tr><td>/go/${esc(g.name)}</td><td class="num">${fmt(n(g.clicks))}</td><td class="num">${fmt(n(g.visitors))}</td><td class="num">${fmt(n(g.orders))}</td><td class="num">${fmt(n(g.paid))}</td></tr>`).join("")}</table>
-      <p class="soft" style="font-size:.82rem;margin:8px 0 0">One link per directory listing; each tags visitors with its own utm_source. Add listings in GO_LINKS (stats.ts).</p></div>
-    <div class="two">
-      <div class="card stat-table"><h3>Website funnel</h3><table><tr><th>Step</th><th class="num">Count</th><th class="num">Of previous</th></tr>
-        ${funnelRow("Visitors", W.d30[0], 0, "")}
-        ${funnelRow("Opened /send", W.send, W.d30[0])}
-        ${funnelRow("Created an order", n(web?.created), W.send)}
-        ${funnelRow("Paid or claimed free", n(web?.paid), n(web?.created))}
-        ${funnelRow("Mailed", n(web?.mailed), n(web?.paid))}</table></div>
-      <div class="card stat-table"><h3>Orders by channel</h3><table><tr><th>Channel</th><th class="num">Created</th><th class="num">Opened checkout</th><th class="num">Paid</th><th class="num">Mailed</th></tr>
-        ${["web", "mcp", "api"].map((s) => { const o = orders.find((x) => x.source === s); return `<tr><td>${s === "mcp" ? "Agents (MCP)" : s === "api" ? "API" : "Website"}</td><td class="num">${fmt(n(o?.created))}</td><td class="num">${fmt(n(o?.checkout))} <span class="soft">${pct(n(o?.checkout), n(o?.created))}</span></td><td class="num">${fmt(n(o?.paid))} <span class="soft">${pct(n(o?.paid), n(o?.checkout))}</span></td><td class="num">${fmt(n(o?.mailed))}</td></tr>`; }).join("")}</table>
-        <p class="soft" style="font-size:.82rem;margin:8px 0 0">Opened checkout = the pay link was visited (or it was paid by an agent token). Percentages are of the previous column.</p></div>
-    </div>
-    <div class="two">
-      ${barTable("Agents (tool calls)", ["Agent", "Calls"], agents.map((a) => ({ label: `${a.client} · ${a.days} day${n(a.days) === 1 ? "" : "s"} active`, value: n(a.calls) })), "No agent calls yet.")}
-      ${barTable("Tools used", ["Tool", "Calls"], tools.map((t) => ({ label: t.tool, value: n(t.calls) })), "No tool calls yet.")}
-    </div>
-    <div class="card stat-table"><h3>API and agent traffic</h3>
-      <p class="soft" style="margin:0 0 8px">Every REST API request and agent tool call, logged by our server (the website snippet can't see them). Failed = HTTP 4xx/5xx, or a tool that returned an error.</p>
-      <table><tr><th>Channel</th><th class="num">Calls</th><th class="num">Failed</th><th class="num">Apps</th><th class="num">Median</th><th class="num">95th %</th></tr>
-        ${["api", "mcp"].map((c) => { const t = ch(c); return `<tr><td>${chanName(c)}</td><td class="num">${fmt(n(t?.calls))}</td><td class="num">${fmt(n(t?.errors))} <span class="soft">${pct(n(t?.errors), n(t?.calls))}</span></td><td class="num">${fmt(n(t?.clients))}</td><td class="num">${t ? `${fmt(n(t.p50))} ms` : "–"}</td><td class="num">${t ? `${fmt(n(t.p95))} ms` : "–"}</td></tr>`; }).join("")}</table></div>
-    <div class="two">
-      <div class="card stat-table"><h3>Endpoints and tools</h3>${endpoints.length ? `<table><tr><th>Endpoint / tool</th><th class="num">Calls</th><th class="num">Failed</th><th class="num">Median</th></tr>
-        ${endpoints.map((e) => `<tr><td><code>${esc(e.endpoint)}</code></td><td class="num">${fmt(n(e.calls))}</td><td class="num">${fmt(n(e.errors))}</td><td class="num">${fmt(n(e.p50))} ms</td></tr>`).join("")}</table>` : `<p class="soft">No calls yet.</p>`}</div>
-      <div class="card stat-table"><h3>Apps calling us</h3>${clients.length ? `<table><tr><th>App</th><th class="num">Calls</th><th class="num">Failed</th><th class="num">Orders</th><th class="num">Last seen</th></tr>
-        ${clients.map((c) => `<tr><td>${esc(c.client)} <span class="soft">${chanName(c.channel)}</span></td><td class="num">${fmt(n(c.calls))}</td><td class="num">${fmt(n(c.errors))}</td><td class="num">${fmt(n(c.orders))}</td><td class="num soft">${esc(c.last)}</td></tr>`).join("")}</table>` : `<p class="soft">No calls yet.</p>`}</div>
-    </div>
-    <div class="card stat-table"><h3>Recent failures</h3>${errors.length ? `<p class="soft" style="margin:0 0 8px">The last 20 failed calls (UTC). Only field names and our own error messages are stored, never addresses or what the customer wrote.</p><table class="fails"><tr><th>When</th><th>Call</th><th class="num">Status</th><th>App</th><th>Reason</th></tr>
-      ${errors.map((e) => `<tr><td class="soft">${esc(e.at)}</td><td><code>${esc(e.endpoint)}</code></td><td class="num">${esc(e.status)}</td><td>${esc(e.client)}</td><td class="why">${esc(e.error)}</td></tr>`).join("")}</table>` : `<p class="soft">No failures in the log.</p>`}</div>
-    <div class="card stat-table"><h3>Address check failures</h3>${addr.recent.length ? `<p class="soft" style="margin:0 0 8px">USPS's checker (through PostGrid) refusing an address on the form, the API or an agent, last 30 days. Only the country, region and the checker's reason are stored, never the street or name. "Sent anyway" = the person went ahead on /send.</p>
-      <table class="fails"><tr><th>Reason (PostGrid)</th><th class="num">Times</th><th class="num">Abroad</th><th class="num">Sent anyway</th></tr>
-      ${addr.reasons.map((r) => `<tr><td class="why"><code>${esc(r.errors || "(none)")}</code>${r.status === "unchecked" ? " <span class=\"soft\">checker error, order allowed</span>" : ""}</td><td class="num">${fmt(r.n)}</td><td class="num">${fmt(r.abroad)}</td><td class="num">${fmt(r.anyway)}</td></tr>`).join("")}</table>
-      <table class="fails" style="margin-top:12px"><tr><th>When (UTC)</th><th>Where</th><th>Address</th><th>Country</th><th>Reason</th></tr>
-      ${addr.recent.map((f) => `<tr><td class="soft">${esc(new Date(f.at).toISOString().slice(5, 16).replace("T", " "))}</td><td>${esc(f.source ?? "?")}${f.client && f.client !== "web" ? ` <span class="soft">${esc(f.client)}</span>` : ""}</td><td>${esc(f.field)}${f.sent_anyway ? " <b>sent anyway</b>" : ""}</td><td>${esc(f.country)}${f.region ? ` <span class="soft">${esc(f.region)}</span>` : ""}</td><td class="why"><code>${esc(f.errors ?? "")}</code></td></tr>`).join("")}</table>` : `<p class="soft">No address check failures recorded yet (tracking started 2026-12-14).</p>`}</div>
-    <div class="card stat-table"><h3>Unpaid orders, last 7 days</h3>${unpaid.length ? `<p class="soft" style="margin:0 0 8px">Open one to see the USPS warnings before it and what Stripe says about the checkout.</p><table class="fails"><tr><th>Order</th><th>Created (UTC)</th><th>Product</th><th>Sender</th><th>Address</th><th class="num">Checkout opened</th></tr>
-      ${unpaid.map((u) => `<tr><td><a href="/admin/orders/${esc(u.id)}">${esc(u.id)}</a></td><td class="soft">${esc(u.at)}</td><td>${esc(u.product)}</td><td>${esc(u.country ?? "US")}</td><td>${u.anyway ? "<b>sent anyway</b>" : "passed"}</td><td class="num">${u.opens ? `${fmt(u.opens)}×` : u.opened ? "yes" : "no"}</td></tr>`).join("")}</table>` : `<p class="soft">None.</p>`}</div>
-    <div class="two">
-      <div class="card" style="gap:6px"><h3>First-order discount</h3><p><b>${fmt(n(d?.used))}</b> paid orders used it · $${(n(d?.cents) / 100).toFixed(2)} given · ${fmt(n(d?.pending))} unpaid orders carry it</p></div>
-      <div class="card" style="gap:6px"><h3>Reviews</h3><p><b>${fmt(n(r?.total))}</b> total${n(r?.total) ? ` · average ${r.avg} ★` : ""} · ${fmt(n(r?.pending))} waiting for approval</p><p><a href="/admin/reviews">Review queue →</a></p></div>
-    </div>
+    ${card(`Apps calling us <span class="tag">${appCount}</span>`, clients.length ? `<table><tr><th>App</th><th>Channel</th><th class="num">Calls</th><th class="num">Failed</th><th class="num">Orders</th><th class="num">Days active</th><th class="num">Last seen (UTC)</th></tr>
+      ${clients.map((c) => `<tr><td>${esc(c.client)}</td><td class="soft">${c.channel === "mcp" ? "Agent" : "API"}</td><td class="num">${fmt(n(c.calls))}</td><td class="num">${fmt(n(c.errors))}</td><td class="num">${fmt(n(c.orders))}</td><td class="num">${fmt(n(c.days))}</td><td class="num soft">${esc(c.last)}</td></tr>`).join("")}</table>` : `<p class="soft">No calls yet.</p>`, "The app is the X-Client header or the first word of the user agent.")}
+    ${card("Tools and endpoints", endpoints.length ? `<table><tr><th>Tool / endpoint</th><th>Channel</th><th class="num">Calls</th><th class="num">Failed</th><th class="num">Median</th></tr>
+      ${endpoints.map((e) => `<tr><td><code>${esc(e.endpoint)}</code></td><td class="soft">${e.channel === "mcp" ? "Agent" : "API"}</td><td class="num">${fmt(n(e.calls))}</td><td class="num">${fmt(n(e.errors))} <span class="tag">${pct(n(e.errors), n(e.calls))}</span></td><td class="num">${fmt(n(e.p50))} ms</td></tr>`).join("")}</table>` : `<p class="soft">No calls yet.</p>`)}
+    ${card("Recent failures", errors.length ? `<table><tr><th>When (UTC)</th><th>Call</th><th class="num">Status</th><th>App</th><th>Reason</th></tr>
+      ${errors.map((e) => `<tr><td class="soft" style="white-space:nowrap">${esc(e.at)}</td><td><code>${esc(e.endpoint)}</code></td><td class="num">${esc(e.status)}</td><td>${esc(e.client)}</td><td class="why">${esc(e.error)}</td></tr>`).join("")}</table>` : `<p class="soft">No failures in this window.</p>`, "The last 20. Only field names and our own error messages are stored, never addresses or what the customer wrote.")}
   </section>`;
 }

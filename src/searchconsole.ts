@@ -39,7 +39,7 @@ export function oauthStartUrl() {
   for (const [k, t] of states) if (t < Date.now()) states.delete(k);
   states.set(state, Date.now() + 10 * 60 * 1000);
   return `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
-    client_id: env.gscClientId, redirect_uri: OAUTH_REDIRECT, response_type: "code", scope: SCOPE,
+    client_id: env.gscClientId, redirect_uri: OAUTH_REDIRECT, response_type: "code", scope: `${SCOPE} openid email`,
     access_type: "offline", prompt: "consent", include_granted_scopes: "true", state,
   })}`;
 }
@@ -53,15 +53,54 @@ export async function oauthFinish(code: string, state: string) {
     body: new URLSearchParams({ code, client_id: env.gscClientId, client_secret: env.gscClientSecret, redirect_uri: OAUTH_REDIRECT, grant_type: "authorization_code" }),
     signal: AbortSignal.timeout(10000),
   });
-  const j = (await res.json().catch(() => ({}))) as { refresh_token?: string; access_token?: string; expires_in?: number; error_description?: string; error?: string };
+  const j = (await res.json().catch(() => ({}))) as { refresh_token?: string; access_token?: string; expires_in?: number; id_token?: string; error_description?: string; error?: string };
   if (!j.refresh_token) throw new Error(`Google didn't return a refresh token: ${j.error_description ?? j.error ?? "remove Sendpaper's access at myaccount.google.com/permissions and connect again"}`);
   await pool.query("INSERT INTO app_settings (key, value) VALUES ('gsc_refresh_token', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = now()", [j.refresh_token]);
+  // The id_token comes straight from Google's token endpoint over TLS, so its claims can be read without checking a signature.
+  const email = idTokenEmail(j.id_token);
+  if (email) await pool.query("INSERT INTO app_settings (key, value) VALUES ('gsc_account', $1) ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = now()", [email]);
+  else await pool.query("DELETE FROM app_settings WHERE key = 'gsc_account'");
   token = j.access_token ? { value: j.access_token, exp: Math.floor(Date.now() / 1000) + (j.expires_in ?? 3600) } : null;
-  cache.clear();
+  site = null; cache.clear();
+}
+export function idTokenEmail(idToken?: string) {
+  try { return (JSON.parse(Buffer.from(idToken?.split(".")[1] ?? "", "base64url").toString("utf8")) as { email?: string }).email ?? null; } catch { return null; }
+}
+// Which Google account "Connect Google" signed in with (not known for connections made before 2026-12-20).
+export async function connectedAccount() {
+  const { rows } = await pool.query<{ value: string }>("SELECT value FROM app_settings WHERE key = 'gsc_account'");
+  return rows[0]?.value ?? null;
 }
 export async function oauthDisconnect() {
-  await pool.query("DELETE FROM app_settings WHERE key = 'gsc_refresh_token'");
-  token = null; cache.clear();
+  await pool.query("DELETE FROM app_settings WHERE key IN ('gsc_refresh_token', 'gsc_account')");
+  token = null; site = null; cache.clear();
+}
+
+// 2026-12-20: /admin/seo failed with Google's 403 "User does not have sufficient permission for site
+// 'sc-domain:sendmypaper.com'": the signed-in account can't read that property. Then we look at the properties it CAN
+// read and use a sendmypaper.com one if there is one (a URL-prefix property gives the same numbers for these pages);
+// otherwise GscAccessError lists what the account can see, so the page can say to connect the right account.
+export class GscAccessError extends Error {
+  tried: string;
+  sites: string[];
+  constructor(tried: string, sites: string[]) {
+    super(`The connected Google account can't read Search Console for ${tried}.`);
+    this.tried = tried;
+    this.sites = sites;
+  }
+}
+let site: string | null = null;
+const hostOf = (s: string) => s.replace(/^sc-domain:/, "").replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "").toLowerCase();
+export function pickSite(wanted: string, sites: { siteUrl: string; permissionLevel: string }[]) {
+  const rank = (u: string) => (u.startsWith("sc-domain:") ? 0 : u.startsWith("https://") ? 1 : 2);
+  return sites
+    .filter((x) => x.permissionLevel !== "siteUnverifiedUser" && hostOf(x.siteUrl) === hostOf(wanted))
+    .sort((a, b) => rank(a.siteUrl) - rank(b.siteUrl))[0]?.siteUrl ?? null;
+}
+async function listSites(t: string) {
+  const res = await fetch("https://www.googleapis.com/webmasters/v3/sites", { headers: { Authorization: `Bearer ${t}` }, signal: AbortSignal.timeout(10000) });
+  const j = (await res.json().catch(() => ({}))) as { siteEntry?: { siteUrl: string; permissionLevel: string }[] };
+  return j.siteEntry ?? [];
 }
 
 function readKey(): Key {
@@ -147,13 +186,22 @@ export async function weeklyByPage(nWeeks = 12): Promise<WeekGrid> {
   const weeks = Array.from({ length: nWeeks }, (_, i) => { const d = new Date(start); d.setUTCDate(d.getUTCDate() + 7 * i); return day(d); });
   const rows: { page: string; date: string; impressions: number; position: number }[] = [];
   const t = await accessToken();
-  for (let startRow = 0; startRow < 100000; startRow += 25000) {
-    const res = await fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(env.gscSite)}/searchAnalytics/query`, {
+  const query = (startRow: number) =>
+    fetch(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(site ?? env.gscSite)}/searchAnalytics/query`, {
       method: "POST",
       headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" },
       body: JSON.stringify({ startDate: day(start), endDate: day(end), dimensions: ["page", "date"], type: "web", dataState: "all", rowLimit: 25000, startRow }),
       signal: AbortSignal.timeout(20000),
     });
+  for (let startRow = 0; startRow < 100000; startRow += 25000) {
+    let res = await query(startRow);
+    if (res.status === 403 && startRow === 0) {
+      const sites = await listSites(t);
+      const other = pickSite(env.gscSite, sites);
+      if (!other || other === (site ?? env.gscSite)) throw new GscAccessError(site ?? env.gscSite, sites.map((x) => `${x.siteUrl} (${x.permissionLevel})`));
+      site = other;
+      res = await query(startRow);
+    }
     const j = (await res.json().catch(() => ({}))) as { rows?: { keys: string[]; impressions: number; position: number }[]; error?: { message?: string } };
     if (!res.ok) throw new Error(`Search Console ${res.status}: ${j.error?.message ?? "error"}`);
     for (const r of j.rows ?? []) rows.push({ page: r.keys[0], date: r.keys[1], impressions: r.impressions, position: r.position });

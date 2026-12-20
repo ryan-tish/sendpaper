@@ -126,16 +126,7 @@ export async function migrate() {
     ALTER TABLE api_calls ADD COLUMN IF NOT EXISTS owner boolean NOT NULL DEFAULT false;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS return_to_sendpaper boolean NOT NULL DEFAULT false;
 
-    CREATE TABLE IF NOT EXISTS reviews (
-      id          serial PRIMARY KEY,
-      order_id    text NOT NULL UNIQUE REFERENCES orders(id),
-      rating      integer NOT NULL CHECK (rating BETWEEN 1 AND 5),
-      body        text NOT NULL,
-      name        text NOT NULL,
-      free_offer  boolean NOT NULL DEFAULT false,
-      approved    boolean NOT NULL DEFAULT false,
-      created_at  timestamptz NOT NULL DEFAULT now()
-    );
+    -- The reviews table (on-site reviews, removed 2026-12-20; Trustpilot replaced them) is no longer created or read.
 
     CREATE TABLE IF NOT EXISTS images (
       id          text PRIMARY KEY,

@@ -10,9 +10,8 @@ import { postgridMode, printProofUrl, sendToPrint, syncPrint } from "./fulfill.t
 import { AddressCheckError, assertDeliverable, describeField, explainPrintRefusal } from "./addresscheck.ts";
 import { checkoutStatus, failuresBefore } from "./telemetry.ts";
 import { addressBlock, esc, printSheet } from "./render.ts";
-import { listReviews, setReviewApproved } from "./offer.ts";
-import { resetStats, statsPage } from "./stats.ts";
-import { OAUTH_REDIRECT, gscMode, oauthDisconnect, oauthFinish, oauthStartUrl, weeklyByPage, type WeekGrid } from "./searchconsole.ts";
+import { resetStats, statsPage, STATS_WINDOWS } from "./stats.ts";
+import { GscAccessError, OAUTH_REDIRECT, connectedAccount, gscMode, oauthDisconnect, oauthFinish, oauthStartUrl, weeklyByPage, type WeekGrid } from "./searchconsole.ts";
 import { deliveredDate, emailCustomer, emailsFor, sendTestEmail } from "./email.ts";
 import { CHANNELS, KINDS, VOLUMES, listInquiries, setInquiryHandled } from "./enterprise.ts";
 import { buyerStats, type BuyerRow } from "./buyers.ts";
@@ -78,6 +77,25 @@ export async function revenueSummary() {
 // A "← Back" link at the top of every admin page but the home page (Ryan, 2026-12-09). It goes to the page's parent,
 // not browser history, so it still works after a form post redirected back to the same page.
 const backLink = (href: string, label: string) => `<p style="margin:0 0 8px"><a href="${href}" class="soft" style="text-decoration:none">← ${label}</a></p>`;
+
+// The admin's top tabs (Ryan, 2026-12-20: "only SEO, Enterprise, and the home page", plus API Stats). Reviews are
+// gone; the email list page still exists at /admin/subscribers but isn't a tab.
+type NavKey = "home" | "stats" | "seo" | "enterprise";
+const NAV_CSS = `
+.anav { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 24px; }
+.anav a { font-size: .86rem; text-decoration: none; color: var(--soft); border: 1px solid var(--rule); border-radius: 999px; padding: 5px 13px; background: var(--card); }
+.anav a:hover { color: var(--ink); border-color: var(--faint); }
+.anav a.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.anav b { font: 500 .74rem var(--f-mono); margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); }
+.anav + section { padding-top: 22px; }
+`;
+async function adminNav(active: NavKey) {
+  const fresh = (await listInquiries().catch(() => [])).filter((i) => !i.handled_at).length;
+  const tabs: [NavKey, string, string][] = [["home", "Home", "/admin"], ["stats", "API Stats", "/admin/stats"], ["seo", "SEO", "/admin/seo"], ["enterprise", "Enterprise", "/admin/inquiries"]];
+  return `<style>${NAV_CSS}</style><nav class="anav" aria-label="Admin">${tabs
+    .map(([k, label, href]) => `<a href="${href}"${k === active ? ' class="on" aria-current="page"' : ""}>${label}${k === "enterprise" && fresh ? `<b>${fresh} new</b>` : ""}</a>`)
+    .join("")}</nav>`;
+}
 
 // Admin home styling (Ryan, 2026-12-20: "clean up … especially the paid, printing, shipped columns"): stat tiles,
 // status tabs with counts, a coloured status pill per order. Scoped to .adm so no public page changes.
@@ -162,13 +180,11 @@ const channel = (o: OrderRow) =>
 
 admin.get("/", async (req, res) => {
   const status = typeof req.query.status === "string" && ORDER_TABS.some((t) => t.key === req.query.status) ? req.query.status : "paid";
-  const [orders, inquiries, revenue, { rows: counts }] = await Promise.all([
+  const [orders, revenue, { rows: counts }] = await Promise.all([
     listOrders(status === "all" ? undefined : status),
-    listInquiries(),
     revenueSummary().catch((e) => (console.error("revenue summary", e), null)),
     pool.query<{ status: string; n: string }>(`SELECT CASE WHEN is_test THEN 'tests' ELSE status END AS status, count(*) AS n FROM orders GROUP BY 1`),
   ]);
-  const newInquiries = inquiries.filter((i) => !i.handled_at).length;
   const count = (k: string) => (k === "all" ? counts.filter((c) => c.status !== "tests").reduce((a, c) => a + Number(c.n), 0) : Number(counts.find((c) => c.status === k)?.n ?? 0));
   const tabs = ORDER_TABS.map((t) => `${t.key === "all" ? '<span class="sep"></span>' : ""}<a href="?status=${t.key}" class="${t.key === status ? "on" : ""}${t.key === "paid" && count("paid") ? " hot" : ""}">${t.label}<span class="n">${count(t.key)}</span></a>`).join("");
   const rows = orders
@@ -184,14 +200,19 @@ admin.get("/", async (req, res) => {
   res.send(
     page(
       "Admin",
-      `<style>${ADMIN_CSS}</style><section class="adm">
-      <div class="links"><a href="/admin/stats">Stats</a><a href="/admin/seo">SEO</a><a href="/admin/reviews">Reviews</a><a href="/admin/subscribers">Email list</a><a href="/admin/inquiries">Enterprise inquiries${newInquiries ? ` <b>(${newInquiries} new)</b>` : ""}</a></div>
+      `${await adminNav("home")}<style>${ADMIN_CSS}</style><section class="adm">
       ${revenue ? revenuePanel(revenue) : `<p class="err">Revenue couldn't be loaded (see the server log).</p>`}
       <div class="grp" style="margin-top:34px"><h2>Orders</h2>${status === "paid" && count("paid") ? `<span class="soft" style="font-size:.84rem">${count("paid")} waiting for your review</span>` : ""}</div>
       <nav class="tabs">${tabs}</nav>
       <div class="scroll"><table class="ord">
       <tr><th>Order</th><th>Status</th><th>Product</th><th>To</th><th>Channel</th><th class="num">Price</th><th class="num">Created (UTC)</th></tr>
-      ${rows || `<tr><td colspan="7" class="soft">No ${esc(label)} orders.</td></tr>`}</table></div></section>
+      ${rows || `<tr><td colspan="7" class="soft">No ${esc(label)} orders.</td></tr>`}</table></div>
+      <details style="margin-top:40px"><summary class="soft">Tools: test emails, email list</summary>
+        <form method="post" action="/admin/test-email" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn alt">Send me a test payment email</button>
+          <button class="btn alt" name="kind" value="delivered">Send me a test "delivered" email</button>
+          <a class="btn alt" href="/admin/subscribers">Email list</a>
+        </form></details></section>
 `,
       { noindex: true },
     ),
@@ -333,8 +354,9 @@ admin.get("/subscribers.csv", async (_req, res) => {
   res.send(subscribersCsv(await listSubscribers()));
 });
 
-admin.get("/stats", async (_req, res) => {
-  res.send(page("Admin · Stats", `<section style="padding-bottom:0">${backLink("/admin", "Orders")}</section>` + (await statsPage()), { noindex: true }));
+admin.get("/stats", async (req, res) => {
+  const days = (STATS_WINDOWS as readonly number[]).includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+  res.send(page("Admin · API Stats", (await adminNav("stats")) + (await statsPage(days)), { noindex: true }));
 });
 
 // Search Console by page and week (Ryan, 2026-12-15): impressions and average position, pages down, weeks across.
@@ -368,8 +390,11 @@ function seoTable(g: WeekGrid, kind: "impressions" | "position") {
 }
 admin.get("/seo", async (req, res) => {
   const n = [8, 12, 16, 26].includes(Number(req.query.weeks)) ? Number(req.query.weeks) : 12;
-  const top = `<section style="padding-bottom:0">${backLink("/admin/stats", "Stats")}<h1>Search: pages by week</h1>`;
+  const top = `${await adminNav("seo")}<section style="padding-bottom:0"><h1>Search: pages by week</h1>`;
   const mode = await gscMode();
+  const account = mode === "oauth" ? await connectedAccount() : null;
+  const accountLine = mode === "oauth" ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px"><span class="soft">Connected Google account: <b>${account ? esc(account) : "not recorded (connected before Dec 20)"}</b></span>
+      <form method="post" action="/admin/seo/disconnect"><button class="btn alt">Disconnect Google</button></form><a class="btn alt" href="/admin/seo/connect">Connect a different account</a></div>` : "";
   if (mode === "none") {
     return res.send(page("Admin · SEO", `${top}<p>Not connected yet. In Google Cloud, create an OAuth client (type <b>Web application</b>) with the redirect URI <code>${esc(OAUTH_REDIRECT)}</code>, then set <code>GSC_OAUTH_CLIENT_ID</code> and <code>GSC_OAUTH_CLIENT_SECRET</code> on Render. A <b>Connect Google</b> button then appears here.</p></section>`, { noindex: true }));
   }
@@ -381,11 +406,16 @@ admin.get("/seo", async (req, res) => {
     const picks = [8, 12, 16, 26].map((w) => (w === n ? `<b>${w} weeks</b>` : `<a href="/admin/seo?weeks=${w}">${w} weeks</a>`)).join(" · ");
     res.send(page("Admin · SEO", `<style>${SEO_CSS}</style>${top}
       <p class="soft">Google Search Console, web search, weeks starting Monday (Pacific Time). ${picks}. * = week not over yet, or includes the last 3 days, which Search Console hasn't finished counting. Updated ${esc(g.fetchedAt.toISOString().slice(0, 16).replace("T", " "))} UTC (refreshes every 6 hours).</p>
-      ${mode === "oauth" ? `<form method="post" action="/admin/seo/disconnect" style="margin:0 0 8px"><button class="btn alt">Disconnect Google</button></form>` : ""}
+      ${accountLine}
       ${g.pages.length ? `<h2>Impressions</h2>${seoTable(g, "impressions")}<h2>Average position</h2><p class="soft">Lower is better; 1–10 is page one of Google. Averaged by impressions; – = no impressions that week.</p>${seoTable(g, "position")}` : "<p>No Search Console data for these weeks.</p>"}
     </section>`, { noindex: true }));
   } catch (e) {
-    res.status(502).send(page("Admin · SEO", `${top}<p class="err">Couldn't read Search Console: ${esc((e as Error).message)}</p></section>`, { noindex: true }));
+    const body = e instanceof GscAccessError
+      ? `<p class="err">${esc(e.message)}</p>
+        <p>Google signed in fine, but that account isn't a user on the Search Console property <code>${esc(e.tried)}</code>. Either click <b>Connect a different account</b> and sign in with the Google account that owns sendmypaper.com in Search Console, or add this account as a user there (Search Console → Settings → Users and permissions → Add user, Full or Restricted).</p>
+        <p class="soft">Properties this account can see: ${e.sites.length ? e.sites.map((x) => `<code>${esc(x)}</code>`).join(", ") : "none"}.</p>`
+      : `<p class="err">Couldn't read Search Console: ${esc((e as Error).message)}</p>`;
+    res.status(502).send(page("Admin · SEO", `${top}${accountLine || (mode === "service" ? "" : `<p><a class="btn alt" href="/admin/seo/connect">Connect Google again</a></p>`)}${body}</section>`, { noindex: true }));
   }
 });
 
@@ -401,7 +431,6 @@ admin.get("/seo/callback", async (req, res) => {
 });
 admin.post("/seo/disconnect", async (_req, res) => { await oauthDisconnect(); res.redirect(303, "/admin/seo"); });
 
-// Reviews come in from customers' order pages after mailing; only approved ones are shown on /reviews.
 admin.post("/stats/reset", async (req, res) => {
   await resetStats(req.body.action === "clear");
   res.redirect(303, "/admin/stats");
@@ -412,31 +441,11 @@ admin.post("/test-email", async (req, res) => {
     const kind = req.body?.kind === "payment_failed" || req.body?.kind === "delivered" ? req.body.kind : "paid";
     const r = await sendTestEmail(kind);
     const msg = r.skipped ? "Not sent: RESEND_API_KEY isn't set on this server." : `Sent a test "${{ payment_failed: "Payment failed", delivered: "Delivered", paid: "Payment received" }[kind as "paid"]}" email to ${r.to} (Resend id ${r.id ?? "?"}).`;
-    res.send(page("Admin · Test email", `<section style="max-width:640px;margin:40px auto;padding:0 16px"><p>${esc(msg)}</p><p><a href="/admin/stats">Back to stats</a></p></section>`, { noindex: true }));
+    res.send(page("Admin · Test email", `<section style="max-width:640px;margin:40px auto;padding:0 16px"><p>${esc(msg)}</p><p><a href="/admin">Back to admin</a></p></section>`, { noindex: true }));
   } catch (e) {
     console.error("test email", e);
-    res.status(500).send(page("Admin · Test email", `<section style="max-width:640px;margin:40px auto;padding:0 16px"><p>Test email failed: ${esc(String((e as Error).message))}</p><p><a href="/admin/stats">Back to stats</a></p></section>`, { noindex: true }));
+    res.status(500).send(page("Admin · Test email", `<section style="max-width:640px;margin:40px auto;padding:0 16px"><p>Test email failed: ${esc(String((e as Error).message))}</p><p><a href="/admin">Back to admin</a></p></section>`, { noindex: true }));
   }
-});
-
-admin.get("/reviews", async (_req, res) => {
-  const reviews = await listReviews(false);
-  const rows = reviews
-    .map(
-      (r) => `<tr><td>${"★".repeat(r.rating)}</td><td>${esc(r.body)}</td><td>${esc(r.name)}${r.free_offer ? " · free" : ""}</td>
-      <td><a href="/admin/orders/${esc(r.order_id)}">${esc(r.order_id)}</a></td><td>${r.approved ? "shown" : "hidden"}</td>
-      <td><form method="post" action="/admin/reviews/${r.id}"><input type="hidden" name="approved" value="${r.approved ? "0" : "1"}"><button class="btn${r.approved ? " alt" : ""}">${r.approved ? "Hide" : "Approve"}</button></form></td></tr>`,
-    )
-    .join("");
-  res.send(
-    page(
-      "Admin · Reviews",
-      `<section>${backLink("/admin", "Orders")}<h1>Reviews</h1><p class="soft">Approve honest reviews, good or bad; reviews of free postcards are labelled publicly. <a href="/admin">Orders</a></p>
-      <div class="scroll"><table><tr><th>Rating</th><th>Review</th><th>Name</th><th>Order</th><th>Status</th><th></th></tr>
-      ${rows || `<tr><td colspan="6" class="soft">No reviews yet.</td></tr>`}</table></div></section>`,
-      { noindex: true },
-    ),
-  );
 });
 
 // Enterprise / volume inquiries (2026-11-08): reply from your inbox (the alert email's Reply-To is the inquirer),
@@ -456,7 +465,7 @@ admin.get("/inquiries", async (_req, res) => {
   res.send(
     page(
       "Admin · Enterprise inquiries",
-      `<section>${backLink("/admin", "Orders")}<h1>Enterprise inquiries</h1><p class="soft">From the /enterprise form and <code>POST /v1/enterprise-inquiries</code>. Each one is also emailed to NOTIFY_EMAIL with Reply-To set to the sender. <a href="/admin">Orders</a></p>
+      `${await adminNav("enterprise")}<section><h1>Enterprise inquiries</h1><p class="soft">From the /enterprise form and <code>POST /v1/enterprise-inquiries</code>. Each one is also emailed to NOTIFY_EMAIL with Reply-To set to the sender.</p>
       <div class="scroll"><table><tr><th>When (UTC)</th><th>Who</th><th>Volume</th><th>Sends</th><th>How</th><th>Message</th><th></th></tr>
       ${rows || `<tr><td colspan="7" class="soft">No inquiries yet.</td></tr>`}</table></div></section>`,
       { noindex: true },
@@ -467,11 +476,6 @@ admin.get("/inquiries", async (_req, res) => {
 admin.post("/inquiries/:id", async (req, res) => {
   await setInquiryHandled(String(req.params.id), req.body.handled === "1");
   res.redirect(303, "/admin/inquiries");
-});
-
-admin.post("/reviews/:id", async (req, res) => {
-  await setReviewApproved(Number(req.params.id), req.body.approved === "1");
-  res.redirect(303, "/admin/reviews");
 });
 
 admin.post("/orders/:id/print-send", async (req, res) => {

@@ -22,3 +22,23 @@ test("grid sums impressions per week and weights position by impressions", () =>
   assert.deepEqual(g.pages[1].impressions, [0, 10]);
   assert.equal(g.pages[1].total, 10);
 });
+
+test("403 fallback picks the account's own property for the same site, domain property first", async () => {
+  const { pickSite } = await import("./searchconsole.ts");
+  const sites = [
+    { siteUrl: "https://example.org/", permissionLevel: "siteOwner" },
+    { siteUrl: "https://sendmypaper.com/", permissionLevel: "siteFullUser" },
+    { siteUrl: "sc-domain:sendmypaper.com", permissionLevel: "siteUnverifiedUser" },
+  ];
+  assert.equal(pickSite("sc-domain:sendmypaper.com", sites), "https://sendmypaper.com/", "an unverified domain property can't be read");
+  assert.equal(pickSite("sc-domain:sendmypaper.com", [...sites, { siteUrl: "sc-domain:sendmypaper.com", permissionLevel: "siteOwner" }]), "sc-domain:sendmypaper.com");
+  assert.equal(pickSite("sc-domain:sendmypaper.com", [{ siteUrl: "https://example.org/", permissionLevel: "siteOwner" }]), null);
+});
+
+test("the connected account's email is read from Google's id_token", async () => {
+  const { idTokenEmail } = await import("./searchconsole.ts");
+  const part = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  assert.equal(idTokenEmail(`${part({ alg: "RS256" })}.${part({ email: "owner@example.com" })}.sig`), "owner@example.com");
+  assert.equal(idTokenEmail(undefined), null);
+  assert.equal(idTokenEmail("not-a-token"), null);
+});
