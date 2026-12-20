@@ -15,6 +15,7 @@ import { resetStats, statsPage } from "./stats.ts";
 import { OAUTH_REDIRECT, gscMode, oauthDisconnect, oauthFinish, oauthStartUrl, weeklyByPage, type WeekGrid } from "./searchconsole.ts";
 import { deliveredDate, emailCustomer, emailsFor, sendTestEmail } from "./email.ts";
 import { CHANNELS, KINDS, VOLUMES, listInquiries, setInquiryHandled } from "./enterprise.ts";
+import { buyerStats, type BuyerRow } from "./buyers.ts";
 
 // The operator's queue: paid orders get reviewed, printed (or sent to a print partner), then marked mailed.
 export const admin = Router();
@@ -46,7 +47,7 @@ const REVENUE_WHERE = `paid_at IS NOT NULL AND NOT is_test AND NOT free_offer AN
 const usd = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export async function revenueSummary() {
-  const [{ rows: months }, { rows: [t] }] = await Promise.all([
+  const [{ rows: months }, { rows: [t] }, { rows: buyerRows }] = await Promise.all([
     pool.query<{ month: string; orders: string; cents: string }>(
       `SELECT to_char(date_trunc('month', paid_at AT TIME ZONE '${TZ}'), 'YYYY-MM') AS month, count(*) AS orders, COALESCE(sum(price_cents), 0) AS cents
        FROM orders WHERE ${REVENUE_WHERE} GROUP BY 1 ORDER BY 1 DESC LIMIT 12`,
@@ -61,10 +62,13 @@ export async function revenueSummary() {
          COALESCE(sum(price_cents) FILTER (WHERE paid_at >= now() - interval '60 days' AND paid_at < now() - interval '30 days'), 0) AS prev30
        FROM orders WHERE ${REVENUE_WHERE}`,
     ),
+    pool.query<BuyerRow>(`SELECT paid_at, customer_email AS email, from_address, COALESCE(batch_id, id) AS checkout FROM orders WHERE ${REVENUE_WHERE}`),
   ]);
   const n = (k: string) => Number(t?.[k] ?? 0);
+  const buyers = buyerStats(buyerRows);
   return {
-    months: months.map((m) => ({ month: m.month, orders: Number(m.orders), cents: Number(m.cents) })),
+    buyers,
+    months: months.map((m) => ({ month: m.month, orders: Number(m.orders), cents: Number(m.cents), buyers: buyers.months.get(m.month) ?? { buyers: 0, newBuyers: 0 } })),
     mtd: n("mtd"), ytd: n("ytd"), ytdOrders: n("ytd_orders"), last30: n("last30"), last30Orders: n("last30_orders"), prev30: n("prev30"),
     // Run-rate = the last 30 days, annualized.
     annualRunRate: Math.round((n("last30") * 365) / 30),
@@ -75,48 +79,119 @@ export async function revenueSummary() {
 // not browser history, so it still works after a form post redirected back to the same page.
 const backLink = (href: string, label: string) => `<p style="margin:0 0 8px"><a href="${href}" class="soft" style="text-decoration:none">← ${label}</a></p>`;
 
+// Admin home styling (Ryan, 2026-12-20: "clean up … especially the paid, printing, shipped columns"): stat tiles,
+// status tabs with counts, a coloured status pill per order. Scoped to .adm so no public page changes.
+const ADMIN_CSS = `
+section.adm { display: block; padding-block: 28px 0; }
+.adm .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; }
+.adm .kpi { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 14px 16px; display: grid; gap: 2px; }
+.adm .kpi .l { color: var(--soft); font-size: .8rem; }
+.adm .kpi .v { font-size: 1.55rem; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.adm .kpi .s { color: var(--faint); font-size: .78rem; }
+.adm .kpi .s .up { color: var(--ok); } .adm .kpi .s .down { color: var(--bad); }
+.adm .grp { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 10px; }
+.adm .grp h2 { margin: 0; font-size: 1.05rem; }
+.adm .links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.adm .links a { font-size: .84rem; text-decoration: none; color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 5px 11px; background: var(--card); }
+.adm .links a:hover { border-color: var(--faint); }
+.adm .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.adm .tabs a { display: inline-flex; align-items: center; gap: 7px; font-size: .86rem; text-decoration: none; color: var(--soft); border: 1px solid var(--rule); border-radius: 999px; padding: 5px 12px; background: var(--card); }
+.adm .tabs a:hover { color: var(--ink); border-color: var(--faint); }
+.adm .tabs a.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.adm .tabs .n { font: 500 .74rem var(--f-mono); min-width: 1.6em; text-align: center; padding: 1px 6px; border-radius: 999px; background: var(--grey); color: var(--soft); }
+.adm .tabs a.on .n { background: color-mix(in srgb, var(--paper) 22%, transparent); color: var(--paper); }
+.adm .tabs a.hot .n { background: var(--warn-bg); color: var(--warn); }
+.adm .tabs .sep { width: 1px; background: var(--rule); margin: 4px 4px; }
+.adm table.ord td, .adm table.ord th { padding: 10px 14px 10px 0; vertical-align: middle; }
+.adm table.ord tr:hover td { background: var(--tint); }
+.adm table.ord .id { font: .8rem var(--f-mono); }
+.adm .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adm .sub { display: block; color: var(--faint); font-size: .78rem; }
+.adm .st { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 500; padding: 3px 10px; border-radius: 999px; white-space: nowrap; background: var(--grey); color: var(--soft); }
+.adm .st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.adm .st.paid { background: var(--warn-bg); color: var(--warn); }
+.adm .st.printing { background: var(--green-soft); color: var(--green); }
+.adm .st.mailed { background: var(--ok-bg); color: var(--ok); }
+.adm .st.cancelled, .adm .st.refunded { color: var(--faint); }
+`;
+const STATUS_LABEL: Record<Status, string> = { paid: "Paid", printing: "Printing", mailed: "Mailed", awaiting_payment: "Unpaid", cancelled: "Cancelled", refunded: "Refunded" };
+const statusPill = (s: Status) => `<span class="st ${s}">${STATUS_LABEL[s] ?? esc(s)}</span>`;
+const kpi = (label: string, value: string, sub: string) => `<div class="kpi"><span class="l">${label}</span><span class="v">${value}</span><span class="s">${sub}</span></div>`;
+// "+12% vs the 30 days before", coloured; `unit` names the thing when there was nothing before.
+const vsPrev = (now: number, prev: number, unit: string) =>
+  prev
+    ? `<span class="${now >= prev ? "up" : "down"}">${now >= prev ? "+" : "−"}${Math.abs(Math.round(((now - prev) / prev) * 100))}%</span> vs the 30 days before`
+    : now ? `no ${unit} in the 30 days before` : "none in the 30 days before either";
+const ago = (d: Date) => {
+  const m = Math.round((Date.now() - d.getTime()) / 60000);
+  return m < 60 ? `${Math.max(m, 0)}m ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+};
+
 function revenuePanel(r: Awaited<ReturnType<typeof revenueSummary>>) {
-  const tile = (label: string, value: string, sub: string) =>
-    `<div class="card" style="gap:4px"><span class="soft" style="font-size:.82rem">${label}</span><b style="font-size:1.5rem">${value}</b><span class="soft" style="font-size:.8rem">${sub}</span></div>`;
-  const change = r.prev30 ? `${r.last30 >= r.prev30 ? "+" : "−"}${Math.abs(Math.round(((r.last30 - r.prev30) / r.prev30) * 100))}% vs the 30 days before` : "nothing in the 30 days before";
+  const b = r.buyers;
+  const plural = (k: number, w: string) => `${k} ${w}${k === 1 ? "" : "s"}`;
   const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
-  const rows = r.months.map((m) => `<tr><td>${monthName(m.month)}</td><td>${m.orders}</td><td>${usd(m.cents)}</td><td>${usd(Math.round(m.cents / m.orders))}</td></tr>`).join("");
-  return `<section><h2>Revenue</h2>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">
-      ${tile("This month", usd(r.mtd), "month to date")}
-      ${tile("Year to date", usd(r.ytd), `${r.ytdOrders} order${r.ytdOrders === 1 ? "" : "s"}`)}
-      ${tile("Last 30 days", usd(r.last30), change)}
-      ${tile("Annual run-rate", usd(r.annualRunRate), "last 30 days × 12.2")}
+  const rows = r.months.map((m) => `<tr><td>${monthName(m.month)}</td><td class="num">${m.orders}</td><td class="num">${m.buyers.buyers}</td><td class="num">${m.buyers.newBuyers}</td><td class="num">${usd(m.cents)}</td><td class="num">${usd(Math.round(m.cents / m.orders))}</td></tr>`).join("");
+  return `<div class="grp"><h2>Revenue</h2></div>
+    <div class="kpis">
+      ${kpi("This month", usd(r.mtd), "month to date")}
+      ${kpi("Year to date", usd(r.ytd), plural(r.ytdOrders, "order"))}
+      ${kpi("Last 30 days", usd(r.last30), vsPrev(r.last30, r.prev30, "sales"))}
+      ${kpi("Annual run-rate", usd(r.annualRunRate), "last 30 days × 12.2")}
     </div>
-    <details style="margin-top:12px"${r.months.length ? " open" : ""}><summary><b>By month</b> <span class="soft">(last 12 with sales)</span></summary><div class="scroll"><table>
-      <tr><th>Month</th><th>Orders</th><th>Revenue</th><th>Avg order</th></tr>
-      ${rows || `<tr><td colspan="4" class="soft">No paid orders yet.</td></tr>`}</table></div></details>
-    <p class="soft" style="font-size:.82rem">What customers paid, before Stripe and PostGrid costs. Counts paid, printing and mailed orders by payment date (Eastern time); refunded, cancelled and test orders are left out.</p></section>`;
+    <div class="grp"><h2>Unique buyers</h2></div>
+    <div class="kpis">
+      ${kpi("This month", String(b.mtd), "paid at least once")}
+      ${kpi("Year to date", String(b.ytd), `${plural(b.allTime, "buyer")} all time`)}
+      ${kpi("Last 30 days", String(b.last30), vsPrev(b.last30, b.prev30, "buyers"))}
+      ${kpi("Repeat buyers", String(b.repeat), b.allTime ? `${Math.round((b.repeat / b.allTime) * 100)}% of all buyers · ${b.newLast30} new in 30 days` : "no buyers yet")}
+    </div>
+    <details style="margin-top:14px"${r.months.length ? " open" : ""}><summary><b>By month</b> <span class="soft">(last 12 with sales)</span></summary><div class="scroll"><table>
+      <tr><th>Month</th><th class="num">Orders</th><th class="num">Buyers</th><th class="num">New buyers</th><th class="num">Revenue</th><th class="num">Avg order</th></tr>
+      ${rows || `<tr><td colspan="6" class="soft">No paid orders yet.</td></tr>`}</table></div></details>
+    <p class="soft" style="font-size:.8rem;margin-top:8px">What customers paid, before Stripe and PostGrid costs, for paid, printing and mailed orders by payment date (Eastern time); refunded, cancelled and test orders are left out. A buyer is one person, matched by email or return address. Repeat = paid at two or more separate checkouts.</p>`;
 }
 
+const ORDER_TABS: { key: string; label: string }[] = [
+  { key: "paid", label: "Paid" }, { key: "printing", label: "Printing" }, { key: "mailed", label: "Mailed" },
+  { key: "awaiting_payment", label: "Unpaid" }, { key: "cancelled", label: "Cancelled" }, { key: "refunded", label: "Refunded" },
+  { key: "all", label: "All" }, { key: "tests", label: "Tests" },
+];
+const channel = (o: OrderRow) =>
+  `${o.source === "mcp" ? "Agent" : o.source === "api" ? "API" : "Website"}${o.client && o.client !== "web" ? `<span class="sub">${esc(o.client)}</span>` : ""}`;
+
 admin.get("/", async (req, res) => {
-  const status = typeof req.query.status === "string" ? req.query.status : "paid";
-  const orders = await listOrders(status === "all" ? undefined : status);
-  const newInquiries = (await listInquiries()).filter((i) => !i.handled_at).length;
-  const revenue = await revenueSummary().catch((e) => (console.error("revenue summary", e), null));
-  const tabs = ["paid", "printing", "mailed", "awaiting_payment", "cancelled", "refunded", "all", "tests"]
-    .map((s) => (s === status ? `<b>${s}</b>` : `<a href="?status=${s}">${s}</a>`))
-    .join(" · ");
+  const status = typeof req.query.status === "string" && ORDER_TABS.some((t) => t.key === req.query.status) ? req.query.status : "paid";
+  const [orders, inquiries, revenue, { rows: counts }] = await Promise.all([
+    listOrders(status === "all" ? undefined : status),
+    listInquiries(),
+    revenueSummary().catch((e) => (console.error("revenue summary", e), null)),
+    pool.query<{ status: string; n: string }>(`SELECT CASE WHEN is_test THEN 'tests' ELSE status END AS status, count(*) AS n FROM orders GROUP BY 1`),
+  ]);
+  const newInquiries = inquiries.filter((i) => !i.handled_at).length;
+  const count = (k: string) => (k === "all" ? counts.filter((c) => c.status !== "tests").reduce((a, c) => a + Number(c.n), 0) : Number(counts.find((c) => c.status === k)?.n ?? 0));
+  const tabs = ORDER_TABS.map((t) => `${t.key === "all" ? '<span class="sep"></span>' : ""}<a href="?status=${t.key}" class="${t.key === status ? "on" : ""}${t.key === "paid" && count("paid") ? " hot" : ""}">${t.label}<span class="n">${count(t.key)}</span></a>`).join("");
   const rows = orders
-    .map(
-      (o) => `<tr><td><a href="/admin/orders/${o.id}">${o.id}</a></td><td>${esc(PRODUCTS[o.product].name)}</td>
-      <td>${esc(o.status)}</td><td>${esc(o.to_address.name)}, ${esc(o.to_address.city)} ${esc(o.to_address.state)}</td>
-      <td>${esc(o.source)}${o.client ? ` / ${esc(o.client)}` : ""}</td><td>${o.free_offer ? "<b>FREE</b>" : `$${(o.price_cents / 100).toFixed(2)}${o.discount_cents ? " (−$1)" : ""}`}</td>
-      <td>${o.created_at.toISOString().slice(0, 16).replace("T", " ")}</td></tr>`,
-    )
+    .map((o) => {
+      const price = o.free_offer ? "<b>FREE</b>" : `${usd(o.price_cents)}${o.discount_cents ? `<span class="sub">−${usd(o.discount_cents)} discount</span>` : ""}`;
+      return `<tr><td><a class="id" href="/admin/orders/${o.id}">${o.id}</a></td><td>${statusPill(o.status)}</td><td>${esc(PRODUCTS[o.product].name)}</td>
+      <td>${esc(o.to_address.name)}<span class="sub">${esc(o.to_address.city)}, ${esc(o.to_address.state)}</span></td>
+      <td>${channel(o)}</td><td class="num">${price}</td>
+      <td class="num">${o.created_at.toISOString().slice(0, 16).replace("T", " ")}<span class="sub">${ago(o.created_at)}</span></td></tr>`;
+    })
     .join("");
+  const label = ORDER_TABS.find((t) => t.key === status)!.label.toLowerCase();
   res.send(
     page(
       "Admin",
-      `${revenue ? revenuePanel(revenue) : `<section><p class="err">Revenue couldn't be loaded (see the server log).</p></section>`}
-      <section><h1>Orders</h1><p>${tabs}</p><p class="soft"><a href="/admin/stats"><b>Stats</b></a> · <a href="/admin/seo"><b>SEO</b></a> · <a href="/admin/reviews">Reviews</a> · <a href="/admin/subscribers">Email list</a> · <a href="/admin/inquiries">Enterprise inquiries${newInquiries ? ` <b>(${newInquiries} new)</b>` : ""}</a></p><div class="scroll"><table>
-      <tr><th>Id</th><th>Product</th><th>Status</th><th>To</th><th>Source</th><th>Price</th><th>Created (UTC)</th></tr>
-      ${rows || `<tr><td colspan="7" class="soft">No ${esc(status)} orders.</td></tr>`}</table></div></section>
+      `<style>${ADMIN_CSS}</style><section class="adm">
+      <div class="links"><a href="/admin/stats">Stats</a><a href="/admin/seo">SEO</a><a href="/admin/reviews">Reviews</a><a href="/admin/subscribers">Email list</a><a href="/admin/inquiries">Enterprise inquiries${newInquiries ? ` <b>(${newInquiries} new)</b>` : ""}</a></div>
+      ${revenue ? revenuePanel(revenue) : `<p class="err">Revenue couldn't be loaded (see the server log).</p>`}
+      <div class="grp" style="margin-top:34px"><h2>Orders</h2>${status === "paid" && count("paid") ? `<span class="soft" style="font-size:.84rem">${count("paid")} waiting for your review</span>` : ""}</div>
+      <nav class="tabs">${tabs}</nav>
+      <div class="scroll"><table class="ord">
+      <tr><th>Order</th><th>Status</th><th>Product</th><th>To</th><th>Channel</th><th class="num">Price</th><th class="num">Created (UTC)</th></tr>
+      ${rows || `<tr><td colspan="7" class="soft">No ${esc(label)} orders.</td></tr>`}</table></div></section>
 `,
       { noindex: true },
     ),
