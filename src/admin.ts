@@ -11,7 +11,7 @@ import { AddressCheckError, assertDeliverable, describeField, explainPrintRefusa
 import { checkoutStatus, failuresBefore } from "./telemetry.ts";
 import { addressBlock, esc, printSheet } from "./render.ts";
 import { resetStats, statsPage, STATS_WINDOWS } from "./stats.ts";
-import { GscAccessError, OAUTH_REDIRECT, connectedAccount, gscMode, oauthDisconnect, oauthFinish, oauthStartUrl, weeklyByPage, type WeekGrid } from "./searchconsole.ts";
+import { gridFromSnapshot, loadSnapshot, saveSnapshot, type WeekGrid } from "./searchconsole.ts";
 import { deliveredDate, emailCustomer, emailsFor, sendTestEmail } from "./email.ts";
 import { CHANNELS, KINDS, VOLUMES, listInquiries, setInquiryHandled } from "./enterprise.ts";
 import { buyerStats, type BuyerRow } from "./buyers.ts";
@@ -390,46 +390,31 @@ function seoTable(g: WeekGrid, kind: "impressions" | "position") {
 }
 admin.get("/seo", async (req, res) => {
   const n = [8, 12, 16, 26].includes(Number(req.query.weeks)) ? Number(req.query.weeks) : 12;
-  const top = `${await adminNav("seo")}<section style="padding-bottom:0"><h1>Search: pages by week</h1>`;
-  const mode = await gscMode();
-  const account = mode === "oauth" ? await connectedAccount() : null;
-  const accountLine = mode === "oauth" ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px"><span class="soft">Connected Google account: <b>${account ? esc(account) : "not recorded (connected before Dec 20)"}</b></span>
-      <form method="post" action="/admin/seo/disconnect"><button class="btn alt">Disconnect Google</button></form><a class="btn alt" href="/admin/seo/connect">Connect a different account</a></div>` : "";
-  if (mode === "none") {
-    return res.send(page("Admin · SEO", `${top}<p>Not connected yet. In Google Cloud, create an OAuth client (type <b>Web application</b>) with the redirect URI <code>${esc(OAUTH_REDIRECT)}</code>, then set <code>GSC_OAUTH_CLIENT_ID</code> and <code>GSC_OAUTH_CLIENT_SECRET</code> on Render. A <b>Connect Google</b> button then appears here.</p></section>`, { noindex: true }));
+  const top = `${await adminNav("seo")}<section style="padding-bottom:0"><h1 style="font-size:clamp(1.7rem,3.2vw,2.3rem)">Search: pages by week</h1>`;
+  const snap = await loadSnapshot();
+  if (!snap) {
+    return res.send(page("Admin · SEO", `${top}<p>No Search Console data yet. Ask Claude (with OpenSEO) to "refresh the Sendpaper SEO page": it pulls Search Console through OpenSEO and sends it here.</p></section>`, { noindex: true }));
   }
-  if (mode === "oauth-unconnected") {
-    return res.send(page("Admin · SEO", `${top}<p>Sign in with the Google account that owns the sendmypaper.com Search Console property. Sendpaper only asks to <b>read</b> Search Console data.</p><p><a class="btn" href="/admin/seo/connect">Connect Google</a></p></section>`, { noindex: true }));
-  }
-  try {
-    const g = await weeklyByPage(n);
-    const picks = [8, 12, 16, 26].map((w) => (w === n ? `<b>${w} weeks</b>` : `<a href="/admin/seo?weeks=${w}">${w} weeks</a>`)).join(" · ");
-    res.send(page("Admin · SEO", `<style>${SEO_CSS}</style>${top}
-      <p class="soft">Google Search Console, web search, weeks starting Monday (Pacific Time). ${picks}. * = week not over yet, or includes the last 3 days, which Search Console hasn't finished counting. Updated ${esc(g.fetchedAt.toISOString().slice(0, 16).replace("T", " "))} UTC (refreshes every 6 hours).</p>
-      ${accountLine}
-      ${g.pages.length ? `<h2>Impressions</h2>${seoTable(g, "impressions")}<h2>Average position</h2><p class="soft">Lower is better; 1–10 is page one of Google. Averaged by impressions; – = no impressions that week.</p>${seoTable(g, "position")}` : "<p>No Search Console data for these weeks.</p>"}
-    </section>`, { noindex: true }));
-  } catch (e) {
-    const body = e instanceof GscAccessError
-      ? `<p class="err">${esc(e.message)}</p>
-        <p>Google signed in fine, but that account isn't a user on the Search Console property <code>${esc(e.tried)}</code>. Either click <b>Connect a different account</b> and sign in with the Google account that owns sendmypaper.com in Search Console, or add this account as a user there (Search Console → Settings → Users and permissions → Add user, Full or Restricted).</p>
-        <p class="soft">Properties this account can see: ${e.sites.length ? e.sites.map((x) => `<code>${esc(x)}</code>`).join(", ") : "none"}.</p>`
-      : `<p class="err">Couldn't read Search Console: ${esc((e as Error).message)}</p>`;
-    res.status(502).send(page("Admin · SEO", `${top}${accountLine || (mode === "service" ? "" : `<p><a class="btn alt" href="/admin/seo/connect">Connect Google again</a></p>`)}${body}</section>`, { noindex: true }));
-  }
+  const g = gridFromSnapshot(snap, n);
+  const picks = [8, 12, 16, 26].map((w) => (w === n ? `<b>${w} weeks</b>` : `<a href="/admin/seo?weeks=${w}">${w} weeks</a>`)).join(" · ");
+  const ageH = Math.round((Date.now() - g.fetchedAt.getTime()) / 3_600_000);
+  res.send(page("Admin · SEO", `<style>${SEO_CSS}</style>${top}
+    <p class="soft">Google Search Console (via OpenSEO), web search, weeks starting Monday (Pacific Time). ${picks}. * = week not over yet, or includes the last 3 days, which Search Console hasn't finished counting.</p>
+    <p class="soft">Last refreshed <b${ageH > 48 ? ' class="err"' : ""}>${esc(g.fetchedAt.toISOString().slice(0, 16).replace("T", " "))} UTC</b> (${ageH < 1 ? "under an hour" : ageH < 48 ? `${ageH} hours` : `${Math.round(ageH / 24)} days`} ago). To update it, ask Claude to "refresh the Sendpaper SEO page".</p>
+    ${g.pages.length ? `<h2>Impressions</h2>${seoTable(g, "impressions")}<h2>Average position</h2><p class="soft">Lower is better; 1–10 is page one of Google. Averaged by impressions; – = no impressions that week.</p>${seoTable(g, "position")}` : "<p>No Search Console data for these weeks.</p>"}
+  </section>`, { noindex: true }));
 });
 
-admin.get("/seo/connect", (_req, res) => res.redirect(303, oauthStartUrl()));
-admin.get("/seo/callback", async (req, res) => {
+// OpenSEO snapshot upload (2026-12-20): JSON {source, rows:[{page, date, impressions, position}]} from an agent that
+// pulled get_search_console_performance (dimensions page + date). Admin auth like every /admin route.
+admin.post("/seo/snapshot", express.json({ limit: "8mb" }), async (req, res) => {
   try {
-    if (req.query.error) throw new Error(`Google said: ${String(req.query.error)}`);
-    await oauthFinish(String(req.query.code ?? ""), String(req.query.state ?? ""));
-    res.redirect(303, "/admin/seo");
+    const s = await saveSnapshot(req.body);
+    res.json({ ok: true, rows: s.rows.length, fetchedAt: s.fetchedAt });
   } catch (e) {
-    res.status(400).send(page("Admin · SEO", `<section>${backLink("/admin/seo", "SEO")}<p class="err">${esc((e as Error).message)}</p></section>`, { noindex: true }));
+    res.status(422).json({ ok: false, error: e instanceof Error ? e.message.slice(0, 500) : String(e) });
   }
 });
-admin.post("/seo/disconnect", async (_req, res) => { await oauthDisconnect(); res.redirect(303, "/admin/seo"); });
 
 admin.post("/stats/reset", async (req, res) => {
   await resetStats(req.body.action === "clear");

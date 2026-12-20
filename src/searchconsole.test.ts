@@ -23,22 +23,19 @@ test("grid sums impressions per week and weights position by impressions", () =>
   assert.equal(g.pages[1].total, 10);
 });
 
-test("403 fallback picks the account's own property for the same site, domain property first", async () => {
-  const { pickSite } = await import("./searchconsole.ts");
-  const sites = [
-    { siteUrl: "https://example.org/", permissionLevel: "siteOwner" },
-    { siteUrl: "https://sendmypaper.com/", permissionLevel: "siteFullUser" },
-    { siteUrl: "sc-domain:sendmypaper.com", permissionLevel: "siteUnverifiedUser" },
-  ];
-  assert.equal(pickSite("sc-domain:sendmypaper.com", sites), "https://sendmypaper.com/", "an unverified domain property can't be read");
-  assert.equal(pickSite("sc-domain:sendmypaper.com", [...sites, { siteUrl: "sc-domain:sendmypaper.com", permissionLevel: "siteOwner" }]), "sc-domain:sendmypaper.com");
-  assert.equal(pickSite("sc-domain:sendmypaper.com", [{ siteUrl: "https://example.org/", permissionLevel: "siteOwner" }]), null);
-});
-
-test("the connected account's email is read from Google's id_token", async () => {
-  const { idTokenEmail } = await import("./searchconsole.ts");
-  const part = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
-  assert.equal(idTokenEmail(`${part({ alg: "RS256" })}.${part({ email: "owner@example.com" })}.sig`), "owner@example.com");
-  assert.equal(idTokenEmail(undefined), null);
-  assert.equal(idTokenEmail("not-a-token"), null);
+test("OpenSEO snapshots: bad rows are refused, good ones are drawn by week up to the snapshot date", async () => {
+  const { SnapshotSchema, gridFromSnapshot } = await import("./searchconsole.ts");
+  assert.throws(() => SnapshotSchema.parse({ rows: [{ page: "not a url", date: "2026-12-01", impressions: 1, position: 3 }] }));
+  assert.throws(() => SnapshotSchema.parse({ rows: [{ page: "https://sendmypaper.com/", date: "12/01/2026", impressions: 1, position: 3 }] }));
+  const ok = SnapshotSchema.parse({ rows: [{ page: "https://sendmypaper.com/", date: "2026-12-15", impressions: 10, position: 4 }] });
+  assert.equal(ok.source, "openseo");
+  const g = gridFromSnapshot({ source: "openseo", fetchedAt: "2026-12-20T18:00:00Z", rows: [
+    { page: "https://sendmypaper.com/", date: "2026-12-15", impressions: 10, position: 4 },
+    { page: "https://sendmypaper.com/", date: "2026-12-16", impressions: 30, position: 8 },
+    { page: "https://sendmypaper.com/a", date: "2026-12-01", impressions: 5, position: 20 },
+  ] }, 4);
+  assert.deepEqual(g.weeks, ["2026-11-23", "2026-11-30", "2026-12-07", "2026-12-14"]); // Mondays
+  assert.deepEqual(g.pages[0].impressions, [0, 0, 0, 40]);
+  assert.equal(g.pages[0].position[3], 7); // (10×4 + 30×8) / 40
+  assert.equal(g.partialFrom, "2026-12-17");
 });
