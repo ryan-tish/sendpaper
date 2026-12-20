@@ -74,3 +74,32 @@ export function gridFromSnapshot(snap: Snapshot, nWeeks = 12): WeekGrid {
   const partial = new Date(at); partial.setUTCDate(partial.getUTCDate() - 3);
   return { ...toGrid(snap.rows, weeks, day(partial)), fetchedAt: at };
 }
+
+// Content view (Ryan, 2026-12-20: "only real articles … and the totals too. Want to see how much content moves the
+// needle"): one row per article or comparison (http/https/www variants of the same path merged), then total rows for
+// all articles, the rest of the site (homepage, /send, docs, policy pages…) and the whole site. Positions in merged
+// and total rows are weighted by impressions, like Search Console's own averages.
+type GridRow = WeekGrid["pages"][number];
+export function combineRows(page: string, rows: GridRow[], nWeeks: number): GridRow {
+  const impressions = Array.from({ length: nWeeks }, (_, i) => rows.reduce((a, r) => a + r.impressions[i], 0));
+  const position = impressions.map((imp, i) => (imp ? Math.round((rows.reduce((a, r) => a + (r.position[i] ?? 0) * r.impressions[i], 0) / imp) * 10) / 10 : null));
+  return { page, impressions, position, total: impressions.reduce((a, b) => a + b, 0) };
+}
+export function contentView(g: WeekGrid, contentPaths: string[], host = "sendmypaper.com") {
+  const wanted = new Set(contentPaths);
+  const pathOf = (u: string) => { try { const x = new URL(u); return x.hostname.replace(/^www\./, "") === host ? x.pathname.replace(/\/$/, "") || "/" : null; } catch { return null; } };
+  // Every article gets a row, even with no impressions yet, so content that pulls nothing shows up too.
+  const byPath = new Map<string, GridRow[]>(contentPaths.map((path) => [path, []]));
+  const rest: GridRow[] = [];
+  for (const p of g.pages) {
+    const path = pathOf(p.page);
+    if (path && wanted.has(path)) byPath.set(path, [...(byPath.get(path) ?? []), p]);
+    else rest.push(p);
+  }
+  const n = g.weeks.length;
+  const articles = [...byPath].map(([path, rows]) => combineRows(`https://${host}${path}`, rows, n)).sort((a, b) => b.total - a.total || a.page.localeCompare(b.page));
+  return {
+    articles,
+    totals: [combineRows("All articles", articles, n), combineRows("Rest of the site", rest, n), combineRows("Whole site", g.pages, n)],
+  };
+}

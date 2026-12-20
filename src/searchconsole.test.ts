@@ -39,3 +39,23 @@ test("OpenSEO snapshots: bad rows are refused, good ones are drawn by week up to
   assert.equal(g.pages[0].position[3], 7); // (10×4 + 30×8) / 40
   assert.equal(g.partialFrom, "2026-12-17");
 });
+
+test("content view: only articles, variants merged, totals for articles / rest / whole site", async () => {
+  const { contentView } = await import("./searchconsole.ts");
+  const row = (page: string, impressions: number[], position: (number | null)[]) => ({ page, impressions, position, total: impressions.reduce((a, b) => a + b, 0) });
+  const g = { weeks: ["2026-12-07", "2026-12-14"], partialFrom: "2026-12-17", fetchedAt: new Date(), pages: [
+    row("https://sendmypaper.com/", [50, 60], [8, 6]),
+    row("https://sendmypaper.com/what-is-certified-mail", [10, 30], [40, 20]),
+    row("http://www.sendmypaper.com/what-is-certified-mail/", [10, 0], [60, null]),
+    row("https://docs.sendmypaper.com/what-is-certified-mail", [5, 5], [3, 3]),
+    row("https://sendmypaper.com/compare/lob", [0, 4], [null, 9]),
+  ] };
+  const v = contentView(g, ["/what-is-certified-mail", "/compare/lob"]);
+  assert.deepEqual(v.articles.map((a) => a.page), ["https://sendmypaper.com/what-is-certified-mail", "https://sendmypaper.com/compare/lob"]);
+  assert.deepEqual(v.articles[0].impressions, [20, 30]);
+  assert.deepEqual(v.articles[0].position, [50, 20]); // (10×40 + 10×60) / 20
+  const [arts, rest, site] = v.totals;
+  assert.deepEqual(arts.impressions, [20, 34]);
+  assert.deepEqual(rest.impressions, [55, 65], "homepage + docs page count as the rest");
+  assert.equal(site.total, arts.total + rest.total);
+});

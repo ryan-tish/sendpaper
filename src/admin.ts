@@ -11,7 +11,9 @@ import { AddressCheckError, assertDeliverable, describeField, explainPrintRefusa
 import { checkoutStatus, failuresBefore } from "./telemetry.ts";
 import { addressBlock, esc, printSheet } from "./render.ts";
 import { resetStats, statsPage, STATS_WINDOWS } from "./stats.ts";
-import { gridFromSnapshot, loadSnapshot, saveSnapshot, type WeekGrid } from "./searchconsole.ts";
+import { contentView, gridFromSnapshot, loadSnapshot, saveSnapshot, type WeekGrid } from "./searchconsole.ts";
+import { ARTICLE_PATHS } from "./articles.ts";
+import { COMPARE_PATHS } from "./compare.ts";
 import { deliveredDate, emailCustomer, emailsFor, sendTestEmail } from "./email.ts";
 import { CHANNELS, KINDS, VOLUMES, listInquiries, setInquiryHandled } from "./enterprise.ts";
 import { buyerStats, type BuyerRow } from "./buyers.ts";
@@ -79,21 +81,19 @@ export async function revenueSummary() {
 const backLink = (href: string, label: string) => `<p style="margin:0 0 8px"><a href="${href}" class="soft" style="text-decoration:none">← ${label}</a></p>`;
 
 // The admin's top tabs (Ryan, 2026-12-20: "only SEO, Enterprise, and the home page", plus API Stats). Reviews are
-// gone; the email list page still exists at /admin/subscribers but isn't a tab.
+// gone; the email list page still exists at /admin/subscribers but isn't a tab. No "new" badge on Enterprise (Ryan: the open one is our own test).
 type NavKey = "home" | "stats" | "seo" | "enterprise";
 const NAV_CSS = `
 .anav { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 24px; }
 .anav a { font-size: .86rem; text-decoration: none; color: var(--soft); border: 1px solid var(--rule); border-radius: 999px; padding: 5px 13px; background: var(--card); }
 .anav a:hover { color: var(--ink); border-color: var(--faint); }
 .anav a.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
-.anav b { font: 500 .74rem var(--f-mono); margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); }
 .anav + section { padding-top: 22px; }
 `;
 async function adminNav(active: NavKey) {
-  const fresh = (await listInquiries().catch(() => [])).filter((i) => !i.handled_at).length;
   const tabs: [NavKey, string, string][] = [["home", "Home", "/admin"], ["stats", "API Stats", "/admin/stats"], ["seo", "SEO", "/admin/seo"], ["enterprise", "Enterprise", "/admin/inquiries"]];
   return `<style>${NAV_CSS}</style><nav class="anav" aria-label="Admin">${tabs
-    .map(([k, label, href]) => `<a href="${href}"${k === active ? ' class="on" aria-current="page"' : ""}>${label}${k === "enterprise" && fresh ? `<b>${fresh} new</b>` : ""}</a>`)
+    .map(([k, label, href]) => `<a href="${href}"${k === active ? ' class="on" aria-current="page"' : ""}>${label}</a>`)
     .join("")}</nav>`;
 }
 
@@ -369,11 +369,14 @@ const SEO_CSS = `
 .seo td.none { color: var(--faint); }
 .seo td.tot { font-weight: 600; border-left: 1px solid var(--rule); }
 .seo .part { color: var(--faint); font-weight: 400; }
+.seo tr.sum td { font-weight: 600; background: var(--tint); }
+.seo tr.sum.first td { border-top: 2px solid var(--rule); }
 `;
 const seoPath = (u: string) => { try { const x = new URL(u); return (x.hostname.startsWith("docs.") ? "docs " : "") + (x.pathname || "/"); } catch { return u; } };
 const weekLabel = (w: string) => new Date(`${w}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-function seoTable(g: WeekGrid, kind: "impressions" | "position") {
-  const max = Math.max(1, ...g.pages.flatMap((p) => p.impressions));
+type SeoRows = ReturnType<typeof contentView>;
+function seoTable(g: WeekGrid, v: SeoRows, kind: "impressions" | "position") {
+  const max = Math.max(1, ...v.articles.flatMap((p) => p.impressions));
   const head = `<tr><th>Page</th>${g.weeks.map((w, i) => `<th>${esc(weekLabel(w))}${i === g.weeks.length - 1 || w > g.partialFrom ? '<span class="part">*</span>' : ""}</th>`).join("")}${kind === "impressions" ? "<th>Total</th>" : ""}</tr>`;
   const cell = (p: WeekGrid["pages"][number], i: number) => {
     if (kind === "impressions") {
@@ -386,7 +389,9 @@ function seoTable(g: WeekGrid, kind: "impressions" | "position") {
     const pct = v <= 10 ? 50 : v <= 20 ? 30 : v <= 50 ? 14 : 5;
     return `<td style="background:color-mix(in srgb, var(--green) ${pct}%, transparent)">${v.toFixed(1)}</td>`;
   };
-  return `<div class="seo-wrap"><table class="seo">${head}${g.pages.map((p) => `<tr><td title="${esc(p.page)}"><a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(seoPath(p.page))}</a></td>${g.weeks.map((_, i) => cell(p, i)).join("")}${kind === "impressions" ? `<td class="tot">${p.total.toLocaleString("en-US")}</td>` : ""}</tr>`).join("")}</table></div>`;
+  const totCell = (t: SeoRows["totals"][number], i: number) => kind === "impressions" ? `<td>${t.impressions[i].toLocaleString("en-US")}</td>` : `<td>${t.position[i] === null ? "–" : t.position[i]!.toFixed(1)}</td>`;
+  const totals = v.totals.map((t, k) => `<tr class="sum${k === 0 ? " first" : ""}"><td>${esc(t.page)}</td>${g.weeks.map((_, i) => totCell(t, i)).join("")}${kind === "impressions" ? `<td class="tot">${t.total.toLocaleString("en-US")}</td>` : ""}</tr>`).join("");
+  return `<div class="seo-wrap"><table class="seo">${head}${v.articles.map((p) => `<tr><td title="${esc(p.page)}"><a href="${esc(p.page)}" target="_blank" rel="noopener">${esc(seoPath(p.page))}</a></td>${g.weeks.map((_, i) => cell(p, i)).join("")}${kind === "impressions" ? `<td class="tot">${p.total.toLocaleString("en-US")}</td>` : ""}</tr>`).join("")}${totals}</table></div>`;
 }
 admin.get("/seo", async (req, res) => {
   const n = [8, 12, 16, 26].includes(Number(req.query.weeks)) ? Number(req.query.weeks) : 12;
@@ -396,12 +401,13 @@ admin.get("/seo", async (req, res) => {
     return res.send(page("Admin · SEO", `${top}<p>No Search Console data yet. Ask Claude (with OpenSEO) to "refresh the Sendpaper SEO page": it pulls Search Console through OpenSEO and sends it here.</p></section>`, { noindex: true }));
   }
   const g = gridFromSnapshot(snap, n);
+  const v = contentView(g, [...ARTICLE_PATHS, ...COMPARE_PATHS]);
   const picks = [8, 12, 16, 26].map((w) => (w === n ? `<b>${w} weeks</b>` : `<a href="/admin/seo?weeks=${w}">${w} weeks</a>`)).join(" · ");
   const ageH = Math.round((Date.now() - g.fetchedAt.getTime()) / 3_600_000);
   res.send(page("Admin · SEO", `<style>${SEO_CSS}</style>${top}
     <p class="soft">Google Search Console (via OpenSEO), web search, weeks starting Monday (Pacific Time). ${picks}. * = week not over yet, or includes the last 3 days, which Search Console hasn't finished counting.</p>
     <p class="soft">Last refreshed <b${ageH > 48 ? ' class="err"' : ""}>${esc(g.fetchedAt.toISOString().slice(0, 16).replace("T", " "))} UTC</b> (${ageH < 1 ? "under an hour" : ageH < 48 ? `${ageH} hours` : `${Math.round(ageH / 24)} days`} ago). To update it, ask Claude to "refresh the Sendpaper SEO page".</p>
-    ${g.pages.length ? `<h2>Impressions</h2>${seoTable(g, "impressions")}<h2>Average position</h2><p class="soft">Lower is better; 1–10 is page one of Google. Averaged by impressions; – = no impressions that week.</p>${seoTable(g, "position")}` : "<p>No Search Console data for these weeks.</p>"}
+    ${g.pages.length ? `<p class="soft">One row per article and comparison. The bottom rows total all articles, the rest of the site (homepage, /send, docs, policy pages) and the whole site.</p><h2>Impressions</h2>${seoTable(g, v, "impressions")}<h2>Average position</h2><p class="soft">Lower is better; 1–10 is page one of Google. Averaged by impressions; – = no impressions that week.</p>${seoTable(g, v, "position")}` : "<p>No Search Console data for these weeks.</p>"}
   </section>`, { noindex: true }));
 });
 
