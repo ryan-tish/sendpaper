@@ -2,7 +2,7 @@ import express, { Router, type Request, type Response } from "express";
 import { ZodError } from "zod";
 import { PdfError, normalizePdf, prepareLetterContent, storePdf } from "./pdf.ts";
 import { AddressCheckError, type CheckContext } from "./addresscheck.ts";
-import { BASE_URL, LIMITS, PRODUCTS, SUPPORT_EMAIL, letterProduct, postcardProduct } from "./config.ts";
+import { BASE_URL, LIMITS, PRODUCTS, SUPPORT_EMAIL, RETURN_SERVICE_CENTS, returnServiceOn, letterProduct, postcardProduct } from "./config.ts";
 import { InquirySchema, allowInquiry, createInquiry } from "./enterprise.ts";
 import { pool } from "./db.ts";
 import { PaymentError, payWithSharedToken } from "./payments.ts";
@@ -72,6 +72,7 @@ api.use(express.json({ limit: "200kb" }));
 api.get(["/products", "/pricing"], (_req, res) => {
   res.json({
     data: Object.entries(PRODUCTS).map(([id, p]) => ({ id, ...p, currency: "usd", amount_cents: p.cents })),
+    ...(returnServiceOn() ? { add_ons: [{ id: "return_to_sendpaper", name: "Sendpaper as return address", amount_cents: RETURN_SERVICE_CENTS, currency: "usd", applies_to: "letter_certified_rr", description: "Sendpaper's US address is the return address; the signed return receipt comes to us and we email you a copy. Required for return receipts when your return address is outside the US." }] } : {}),
   });
 });
 

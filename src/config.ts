@@ -16,6 +16,16 @@ export const SOCIAL: { name: string; url: string }[] = [
   { name: "LinkedIn", url: "https://www.linkedin.com/company/143959257" },
 ];
 
+function parseReturnAddress(raw: string | undefined): { name: string; company?: string; line1: string; line2?: string; city: string; state: string; zip: string } | null {
+  if (!raw?.trim()) return null;
+  try {
+    const a = JSON.parse(raw);
+    return a && a.name && a.line1 && a.city && a.state && a.zip ? a : null;
+  } catch {
+    return null;
+  }
+}
+
 export const env = {
   port: Number(process.env.PORT ?? 3000),
   databaseUrl: process.env.DATABASE_URL ?? "postgres://localhost:5432/sendpaper",
@@ -70,6 +80,10 @@ export const env = {
   posthogProjectId: process.env.POSTHOG_PROJECT_ID ?? "",
   // OpenAI (ChatGPT) ads measurement pixel, public by design (Ryan's Ads Manager, 2026-11-22). Only on the live
   // domain by default so local testing never sends events to the real pixel; set OPENAI_PIXEL_ID to override.
+  // Sendpaper as the return address (Ryan, 2026-12-20): a US address as JSON {name, company?, line1, line2?, city,
+  // state, zip}. Set = certified + return receipt letters can use it (+RETURN_SERVICE_CENTS) and the green card comes
+  // to us; Ryan emails the customer a copy. Unset = the option is hidden everywhere.
+  returnAddress: parseReturnAddress(process.env.SENDPAPER_RETURN_ADDRESS),
   openaiPixelId: process.env.OPENAI_PIXEL_ID ?? (BASE_URL === "https://sendmypaper.com" ? "7Si9qE3hxPE7iMjevdmcHa" : ""),
 };
 
@@ -117,6 +131,20 @@ export const EXPRESS_CENTS = 2199;
 
 // Letters can carry one photo (Ryan, 2026-10-04); a letter with a photo prints in color for this surcharge.
 export const COLOR_LETTER_CENTS = 100;
+// "Use Sendpaper as the return address" on certified + return receipt letters (Ryan, 2026-12-20): +$9.99. A return
+// receipt can't go to a return address outside the US (Ryan's rule), so senders abroad need this or plain certified.
+export const RETURN_SERVICE_CENTS = 999;
+export const returnServiceOn = () => Boolean(env.returnAddress);
+type Sender = { name: string; company?: string; line1: string; line2?: string; city: string; state?: string; zip?: string; country?: string };
+// Return address on the envelope. With "Sendpaper as return address" (2026-12-20) it's our US address, with the
+// customer's name on top ("<name> c/o Sendpaper") so the returned green card can be matched to the order.
+export function envelopeFrom<A extends Sender>(o: { from_address: A; return_to_sendpaper?: boolean }): A {
+  const us = env.returnAddress;
+  // Without the setting the customer's own address is shown; sendToPrint refuses such an order instead.
+  if (!o.return_to_sendpaper || !us) return o.from_address;
+  return { name: o.from_address.name.slice(0, 40), company: `c/o ${us.name}`, line1: us.line1, ...(us.line2 ? { line2: us.line2 } : {}), city: us.city, state: us.state, zip: us.zip } as unknown as A;
+}
+
 
 // Every letter product shares the letter layout and limits; certified ones add a USPS extra service.
 export const isLetter = (p: ProductId) => p === "letter" || p === "letter_certified" || p === "letter_certified_rr";

@@ -1,4 +1,4 @@
-import { BRAND, COUNTRIES, COLOR_LETTER_CENTS, EXPRESS_CENTS, LIMITS, POSTCARD_SIZES, PRODUCTS, type ProductId, EXTRA_SERVICE, isLetter, letterProduct, US_STATES } from "./config.ts";
+import { BRAND, COUNTRIES, COLOR_LETTER_CENTS, EXPRESS_CENTS, RETURN_SERVICE_CENTS, returnServiceOn, LIMITS, POSTCARD_SIZES, PRODUCTS, type ProductId, EXTRA_SERVICE, isLetter, letterProduct, US_STATES } from "./config.ts";
 import { MAX_RECIPIENTS } from "./orders.ts";
 import { docsUrl, page } from "./layout.ts";
 import { esc, THEMES } from "./render.ts";
@@ -384,6 +384,7 @@ export function sendPage(initial: string, fixed: SendKind) {
           <div id="recips" style="display:grid;gap:18px"><div class="recip" data-p="to">${addressFields("to", "Recipient address")}</div></div>
           <button type="button" class="linkbtn" id="addRecip" style="justify-self:start">+ Send it to more people</button></div>
         <div class="step" data-step="4"><h2 class="sub">From</h2><p class="addr-note">Outside the US? Choose your country at the bottom first.</p>${addressFields("from", "Return address")}
+          ${fixed === "certified" ? `<div id="rsBox" hidden>${returnServiceOn() ? `<label class="consent" style="margin:0"><input id="rsUs" type="checkbox"><span><b>Use ${BRAND} as the return address (+${usd(RETURN_SERVICE_CENTS)})</b>. The signed return receipt comes to us, and we email you a copy.</span></label>` : ""}<p class="fine" id="rsNote" hidden></p></div>` : ""}
           <label class="field"><span class="sr">Your email</span><input id="email" type="email" required autocomplete="email" placeholder="Your email, for the receipt and updates"></label>
           <p class="fine">We'll also send occasional reminders before holidays and tax deadlines. Unsubscribe anytime.</p>
           <p class="fine">By paying you agree to our <a href="/content-policy" target="_blank">content policy</a>. A person checks every piece before it prints.</p>
@@ -419,6 +420,14 @@ export function sendPage(initial: string, fixed: SendKind) {
     // A letter's product depends on its mailing option (regular, certified, certified + return receipt).
     const LETTER_PRODUCT = { none: "letter", express: "letter", certified: "letter_certified", certified_return_receipt: "letter_certified_rr" };
     const EXPRESS = ${EXPRESS_CENTS};
+    // Certified + return receipt (Ryan, 2026-12-20): a return address abroad can't get the receipt back, so it needs
+    // "Sendpaper as the return address" (+RETURN), offered to anyone, or plain certified.
+    const RETURN = ${RETURN_SERVICE_CENTS}, RETURN_ON = ${returnServiceOn() ? "true" : "false"};
+    const wantsRR = () => val("product") === "letter" && val("mailing") === "certified_return_receipt";
+    const rsChosen = () => wantsRR() && Boolean($("rsUs") && $("rsUs").checked);
+    const rrAbroadProblem = () => wantsRR() && $("from_country") && $("from_country").value !== "US" && !rsChosen()
+      ? (RETURN_ON ? "A return receipt can't be sent to an address outside the US. Tick the box to use ${BRAND} as the return address, or go back and choose Certified without a return receipt." : "A return receipt can't be sent to an address outside the US. Go back and choose Certified without a return receipt.")
+      : "";
     const EXTRA_SERVICE_IDS = ${JSON.stringify(Object.keys(EXTRA_SERVICE))};
     const H1 = ${JSON.stringify(info.h1)};
     let pdfUploaded = null;
@@ -553,6 +562,8 @@ export function sendPage(initial: string, fixed: SendKind) {
         const ps = prefixes(), problems = [];
         ps.forEach((p) => problems.push(...addressProblems(p, ps.length)));
         if ($("from_name")) problems.push(...addressProblems("from", ps.length));
+        const rr = rrAbroadProblem();
+        if (rr) problems.push([$("rsUs") ? "rsUs" : "from_country", rr]);
         const em = $("email") ? $("email").value.trim() : null;
         if (em && !/^[^@ ]+@[^@ ]+[.][^@ .]{2,}$/.test(em)) problems.push(["email", "Your email looks incomplete. Use the full address, like name@example.com"]);
         if (!problems.length) return "";
@@ -601,7 +612,13 @@ export function sendPage(initial: string, fixed: SendKind) {
       const count = prefixes().length;
       // The bar on the Addresses screen: "Letter · First-Class", "Postcard 6×9 × 3 · Express", "Certified letter".
       $("postageLine").textContent = PRODUCTS[product].name + (count > 1 ? " × " + count : "") + (EXTRA_SERVICE_IDS.includes(product) ? "" : " · " + (isExpress() ? "Express" : "First-Class")) + (color ? " · color" : "");
-      $("total").textContent = "$" + (count * (PRODUCTS[product].cents + (color ? COLOR_LETTER : 0) + (isExpress() ? EXPRESS : 0)) / 100).toFixed(2);
+      $("total").textContent = "$" + (count * (PRODUCTS[product].cents + (color ? COLOR_LETTER : 0) + (isExpress() ? EXPRESS : 0) + (rsChosen() ? RETURN : 0)) / 100).toFixed(2);
+      if (rsChosen()) $("postageLine").textContent += " · ${BRAND} return address";
+      if ($("rsBox")) {
+        $("rsBox").hidden = !wantsRR();
+        const note = rrAbroadProblem();
+        $("rsNote").hidden = !note; $("rsNote").textContent = note;
+      }
       if (count > 1) $("pvName").textContent = PRODUCTS[product].name + " × " + count;
       $("pdfBox").hidden = !isPdf(); $("writeBox").hidden = isPdf();
       $("pvCard").hidden = letter; $("pvLetter").hidden = !letter; $("flip").hidden = letter;
@@ -869,6 +886,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         if (product === "letter") {
           const m = val("mailing");
           url = "/v1/letters"; body = { certified: m === "express" ? "none" : m, express: m === "express" };
+          if (rsChosen()) body.return_to_sendpaper = true;
           if (isPdf()) {
             if (!pdfUploaded) throw new Error("Upload a PDF, or switch to Write it.");
             body.content = { pdf_url: pdfUploaded.url, color: $("pdfColor").checked };

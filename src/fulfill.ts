@@ -10,7 +10,7 @@
 //   cancellation.reason = "invalid_content".
 import { BASE_URL, BRAND, env, EXTRA_SERVICE, isLetter, postcardSpec } from "./config.ts";
 import { pool } from "./db.ts";
-import { getOrder, printsInColor, setStatus, type OrderRow, type SenderAddress } from "./orders.ts";
+import { envelopeFrom, getOrder, printsInColor, setStatus, type OrderRow, type SenderAddress } from "./orders.ts";
 import { esc, frontMarkup, letterParagraphs, MESSAGE_FONTS } from "./render.ts";
 
 const API = "https://api.postgrid.com/print-mail/v1";
@@ -90,9 +90,10 @@ async function recordPrint(id: string, fields: { print_id?: string; print_status
 export async function sendToPrint(o: OrderRow) {
   if (postgridMode() === "off") throw new Error("PostGrid isn't configured (POSTGRID_API_KEY).");
   if (o.status !== "paid") throw new Error(`Order is ${o.status}; only paid orders can be sent to print.`);
+  if (o.return_to_sendpaper && !env.returnAddress) throw new Error("This order uses Sendpaper as the return address, but SENDPAPER_RETURN_ADDRESS isn't set in Render.");
   const base = {
     to: contact(o.to_address),
-    from: contact(o.from_address),
+    from: contact(envelopeFrom(o)),
     description: `${BRAND} ${o.id}`,
     metadata: { order_id: o.id },
     // Express = USPS Priority Mail through PostGrid; certified letters always go First-Class (validated at order time).

@@ -3,7 +3,7 @@
 // answers a question first and sends readers to the right sending option second. Paragraphs use rich() markup:
 // **bold** for the one key distinction, [text](/path) for our pages, [text](https://…) for a source next to a claim.
 // Claim ledger: the private ryan-tish/sendpaper-content repo, sources/<slug>.md. Never state a fact that isn't in it.
-import { BASE_URL, BRAND, LIMITS, PRODUCTS } from "./config.ts";
+import { BASE_URL, BRAND, LIMITS, PRODUCTS, RETURN_SERVICE_CENTS, returnServiceOn } from "./config.ts";
 import { ARTICLE_CSS, INDEX_CSS, type CardArt, type CardCat, type IndexCard } from "./guides.ts";
 import { docsUrl, page } from "./layout.ts";
 import { competitorLinks, esc, plain, rich, sourceItem } from "./render.ts";
@@ -501,7 +501,7 @@ export const ARTICLES: Article[] = [
             ["What arrives", "Your own paper, signed in ink if you signed it", "A printed copy of what you typed or uploaded"],
             ["Postage", "International postage from your postal service", "US postage, included in the price"],
             ["Delivery time", "Your postal service's international estimate", "USPS estimates 1 to 5 days for First-Class Mail once mailed, plus review and printing time"],
-            ["Tracking", "Whatever your postal service offers abroad", "USPS Certified Mail tracking number, with an optional return receipt (no USPS mailing receipt)"],
+            ["Tracking", "Whatever your postal service offers abroad", `USPS Certified Mail tracking number (no USPS mailing receipt). ${returnServiceOn() ? `A return receipt needs a US return address: ${BRAND} can be yours for ${usd(RETURN_SERVICE_CENTS)}, and we email you a copy` : "No return receipt, since it can't be sent to an address abroad"}`],
             ["Return address", "Yours", "Yours, in any country"],
           ],
         },

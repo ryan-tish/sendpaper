@@ -816,6 +816,11 @@
             "default": false,
             "description": "USPS Priority Mail (2-3 days, tracked); not with certified."
           },
+          "return_to_sendpaper": {
+            "type": "boolean",
+            "default": false,
+            "description": "With `certified_return_receipt` only, for an extra charge listed under `add_ons` in GET /products when offered: Sendpaper's US address is the return address on the envelope, the signed return receipt comes to Sendpaper and we email you a copy. A return receipt can't go to a return address outside the US, so senders abroad need this (or plain `certified`)."
+          },
           "recipients": {
             "type": "array",
             "minItems": 2,

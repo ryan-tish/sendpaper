@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { BASE_URL, COLOR_LETTER_CENTS, EXPRESS_CENTS, EXTRA_SERVICE, firstOrderDiscount, LIMITS, POSTCARD_SIZE_NAMES, PRODUCTS, US_STATES, isLetter, isSenderCountry, type ProductId } from "./config.ts";
+import { envelopeFrom } from "./config.ts";
+import { BASE_URL, COLOR_LETTER_CENTS, EXPRESS_CENTS, EXTRA_SERVICE, RETURN_SERVICE_CENTS, returnServiceOn, firstOrderDiscount, LIMITS, POSTCARD_SIZE_NAMES, PRODUCTS, US_STATES, isLetter, isSenderCountry, type ProductId } from "./config.ts";
 import { pool } from "./db.ts";
 import { postcardLayout, THEME_NAMES } from "./render.ts";
 import { PREVIEW_IMAGES } from "./preview-image.ts";
@@ -84,6 +85,7 @@ export const SenderAddressSchema = z
   });
 // Older code paths and every stored order before 2026-10-31 have no `country`: that means US.
 export type SenderAddress = Address | { name: string; company?: string; line1: string; line2?: string; city: string; state?: string; zip?: string; country: string };
+export { envelopeFrom };
 export const isAbroad = (a: SenderAddress) => "country" in a && Boolean(a.country) && a.country !== "US";
 
 const imageUrl = z
@@ -183,7 +185,29 @@ export const CreateLetterSchema = z.object({
       "USPS Certified Mail. \"certified\": tracking number and proof of mailing and delivery. \"certified_return_receipt\": adds the recipient's signature as proof of delivery, which landlords, courts and agencies often require. \"none\": regular First-Class. Prices: get_pricing.",
     ),
   express,
-}).refine((l) => !(l.express && l.certified !== "none"), "Choose either certified or express, not both (certified letters already include tracking)");
+  return_to_sendpaper: z
+    .boolean()
+    .default(false)
+    .describe(
+      "Certified + return receipt only, for an extra charge (see get_pricing): Sendpaper's US address goes on the envelope as the return address, the signed return receipt comes to Sendpaper, and we email the customer a copy. Required when the return address (from) is outside the US, because a return receipt can't be sent to an address abroad.",
+    ),
+})
+  .refine((l) => !(l.express && l.certified !== "none"), "Choose either certified or express, not both (certified letters already include tracking)")
+  .superRefine((l, ctx) => {
+    if (l.return_to_sendpaper && !returnServiceOn())
+      ctx.addIssue({ code: "custom", path: ["return_to_sendpaper"], message: "Using Sendpaper as the return address isn't available right now." });
+    else if (l.return_to_sendpaper && l.certified !== "certified_return_receipt")
+      ctx.addIssue({ code: "custom", path: ["return_to_sendpaper"], message: "Sendpaper as the return address is only for certified letters with a return receipt." });
+    // Ryan, 2026-12-20: a return receipt can't come back to a return address outside the US.
+    if (l.certified === "certified_return_receipt" && isAbroad(l.from) && !l.return_to_sendpaper)
+      ctx.addIssue({
+        code: "custom",
+        path: ["certified"],
+        message: returnServiceOn()
+          ? "A return receipt can't be sent to a return address outside the US. Choose certified without a return receipt, or use Sendpaper as the return address (return_to_sendpaper, extra charge) and we'll email you a copy of the signed receipt."
+          : "A return receipt can't be sent to a return address outside the US. Choose certified without a return receipt.",
+      });
+  });
 
 export type OrderRow = {
   id: string;
@@ -211,6 +235,9 @@ export type OrderRow = {
   free_offer: boolean;
   discount_cents: number;
   express: boolean;
+  // Certified + return receipt mailed with Sendpaper's US address as the return address (+RETURN_SERVICE_CENTS);
+  // the return receipt comes to us and Ryan emails the customer a copy (2026-12-20).
+  return_to_sendpaper?: boolean;
   batch_id: string | null;
   analytics_id: string | null;
   utm: string | null;
@@ -241,23 +268,25 @@ type CreateInput = {
   // The person saw the USPS warning on /send and chose "Send anyway" (2026-12-06, Ryan: a typo is on them).
   send_anyway?: boolean;
   express?: boolean;
+  return_to_sendpaper?: boolean;
   batch_id?: string;
 };
 
 // A letter printed in color (a photo, or a PDF with color on) and express delivery cost extra; everything else is
 // the product's list price.
 export const printsInColor = (product: ProductId, content: Record<string, any>) => isLetter(product) && Boolean(content?.image_url || (content?.pdf_url && content?.color));
-export const orderPrice = (product: ProductId, content: Record<string, any>, express = false) =>
-  PRODUCTS[product].cents + (printsInColor(product, content) ? COLOR_LETTER_CENTS : 0) + (express ? EXPRESS_CENTS : 0);
+export const orderPrice = (product: ProductId, content: Record<string, any>, express = false, returnToUs = false) =>
+  PRODUCTS[product].cents + (printsInColor(product, content) ? COLOR_LETTER_CENTS : 0) + (express ? EXPRESS_CENTS : 0) + (returnToUs ? RETURN_SERVICE_CENTS : 0);
 
 // The receipt for an order: what was ordered, each add-on, the discount, and a total that always equals
 // price_cents (what we charge). Used by the order page and Stripe Checkout (Ryan, 2026-10-05: show the amount off).
 // Older orders whose parts don't add up (e.g. the retired free first postcard) get one line at the charged price.
 export type PriceLine = { label: string; cents: number; kind: "product" | "addon" | "discount" };
-export function priceLines(o: Pick<OrderRow, "product" | "content" | "express" | "discount_cents" | "price_cents">): PriceLine[] {
+export function priceLines(o: Pick<OrderRow, "product" | "content" | "express" | "discount_cents" | "price_cents" | "return_to_sendpaper">): PriceLine[] {
   const lines: PriceLine[] = [{ label: PRODUCTS[o.product].name, cents: PRODUCTS[o.product].cents, kind: "product" }];
   if (printsInColor(o.product, o.content)) lines.push({ label: "Color printing", cents: COLOR_LETTER_CENTS, kind: "addon" });
   if (o.express) lines.push({ label: "Express delivery (USPS Priority Mail)", cents: EXPRESS_CENTS, kind: "addon" });
+  if (o.return_to_sendpaper) lines.push({ label: "Sendpaper as return address (we email you the signed receipt)", cents: RETURN_SERVICE_CENTS, kind: "addon" });
   if (o.discount_cents) lines.push({ label: "First-order discount", cents: -o.discount_cents, kind: "discount" });
   const sum = lines.reduce((t, l) => t + l.cents, 0);
   return sum === o.price_cents ? lines : [{ label: PRODUCTS[o.product].name, cents: o.price_cents, kind: "product" }];
@@ -374,13 +403,14 @@ export async function createOrder(input: CreateInput): Promise<{ order: OrderRow
     { ctx, sentAnyway: !!input.send_anyway },
   );
   const id = newId("ord");
-  const list = orderPrice(input.product, input.content as Record<string, any>, input.express);
+  const returnToUs = Boolean(input.return_to_sendpaper) && input.product === "letter_certified_rr";
+  const list = orderPrice(input.product, input.content as Record<string, any>, input.express, returnToUs);
   const discount = (await senderHasPaid(input.from)) ? 0 : Math.min(firstOrderDiscount(list), list);
   const events = [{ at: new Date().toISOString(), status: "awaiting_payment" }];
   const { rows } = await pool.query<OrderRow>(
     `INSERT INTO orders (id, product, to_address, from_address, content, price_cents, customer_email,
-                         source, client, idempotency_key, events, analytics_id, discount_cents, express, batch_id, utm)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+                         source, client, idempotency_key, events, analytics_id, discount_cents, express, batch_id, utm, return_to_sendpaper)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
     [
       id,
       input.product,
@@ -398,6 +428,7 @@ export async function createOrder(input: CreateInput): Promise<{ order: OrderRow
       Boolean(input.express),
       input.batch_id ?? null,
       input.utm ?? null,
+      returnToUs,
     ],
   );
   let o = rows[0];
@@ -495,6 +526,7 @@ export function publicOrder(o: OrderRow, checkoutUrl?: string | null) {
     object: isLetter(o.product) ? "letter" : "postcard",
     certified: EXTRA_SERVICE[o.product] ?? "none",
     express: Boolean(o.express),
+    return_to_sendpaper: Boolean(o.return_to_sendpaper),
     product: o.product,
     product_name: PRODUCTS[o.product].name,
     status: o.status,

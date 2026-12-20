@@ -1,6 +1,6 @@
 // Print layouts. The same HTML is the customer preview and the operator's print sheet,
 // so what the customer approved is exactly what gets printed.
-import { BRAND, countryName, isLetter, postcardSpec } from "./config.ts";
+import { BRAND, countryName, envelopeFrom, isLetter, postcardSpec } from "./config.ts";
 import type { OrderRow, SenderAddress } from "./orders.ts";
 
 export const esc = (s: unknown) =>
@@ -130,7 +130,8 @@ export function postcardBack(o: Pick<OrderRow, "product" | "content" | "to_addre
   </div>`;
 }
 
-export function letterPages(o: Pick<OrderRow, "content" | "to_address" | "from_address" | "created_at">) {
+export function letterPages(o: Pick<OrderRow, "content" | "to_address" | "from_address" | "created_at"> & { return_to_sendpaper?: boolean }) {
+  const from = o.return_to_sendpaper ? envelopeFrom(o) : o.from_address;
   const date = new Date(o.created_at ?? Date.now()).toLocaleDateString("en-US", { dateStyle: "long" });
   // The same families as the print (fulfill.ts letterHtml); PRINT page loads them from Google Fonts.
   const font = o.content.font === "sans" ? "Inter,Helvetica,Arial,sans-serif" : "'Source Serif 4',Georgia,serif";
@@ -138,14 +139,14 @@ export function letterPages(o: Pick<OrderRow, "content" | "to_address" | "from_a
   if (o.content.pdf_url) {
     const pages = Number(o.content.pdf_pages ?? 1);
     return `<div class="piece letter" style="font-family:Helvetica,Arial,sans-serif">
-      <div class="window">${addressBlock(o.from_address)}<br><br>${addressBlock(o.to_address)}</div>
+      <div class="window">${addressBlock(from)}<br><br>${addressBlock(o.to_address)}</div>
       <p class="pdfnote">Address page, added automatically. Your document follows (${pages} page${pages === 1 ? "" : "s"}${o.content.color ? ", in color" : ", black and white"}).</p>
     </div>
     <div class="piece pdfdoc"><object data="${esc(o.content.pdf_url)}#view=FitH" type="application/pdf" style="width:8.5in;height:${Math.min(pages, 3) * 11}in;display:block">
       <p style="padding:1in;font:14px Helvetica,Arial,sans-serif">Your browser can't show the PDF here. <a href="${esc(o.content.pdf_url)}" target="_blank" rel="noopener">Open the document</a> to check it.</p></object></div>`;
   }
   return `<div class="piece letter" style="font-family:${font}">
-    <div class="window">${addressBlock(o.from_address)}<br><br>${addressBlock(o.to_address)}</div>
+    <div class="window">${addressBlock(from)}<br><br>${addressBlock(o.to_address)}</div>
     <div class="date">${esc(date)}</div>
     ${o.content.image_url ? `<img class="photo" alt="" src="${esc(o.content.image_url)}">` : ""}
     ${letterParagraphs(o.content.body ?? "")}

@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
-import { BASE_URL, BRAND, COLOR_LETTER_CENTS, EXPRESS_CENTS, LIMITS, FIRST_ORDER_DISCOUNT_PCT, OFFER_ACTIVE, OFFER_LINE, PRODUCTS, env, letterProduct, postcardProduct } from "./config.ts";
+import { BASE_URL, BRAND, COLOR_LETTER_CENTS, EXPRESS_CENTS, RETURN_SERVICE_CENTS, returnServiceOn, LIMITS, FIRST_ORDER_DISCOUNT_PCT, OFFER_ACTIVE, OFFER_LINE, PRODUCTS, env, letterProduct, postcardProduct } from "./config.ts";
 import { PaymentError, payWithSharedToken } from "./payments.ts";
 import { isOwnerRequest, recordApiCall } from "./stats.ts";
 import { PdfError, prepareLetterContent } from "./pdf.ts";
@@ -95,6 +95,7 @@ const PricingOutput = z.object({
   letter_photo: z.object({ amount_cents: z.number(), description: z.string() }).describe("Surcharge for a letter printed in color (a photo, or a PDF with color on)"),
   express: z.object({ amount_cents: z.number(), description: z.string() }).describe("Surcharge for express delivery"),
   pdf_letters: z.object({ max_pages: z.number(), description: z.string() }).describe("Mailing your own PDF as a letter"),
+  return_to_sendpaper: z.object({ amount_cents: z.number(), description: z.string() }).optional().describe("Surcharge for using Sendpaper as the return address (certified + return receipt)"),
 });
 
 // `to` becomes optional in the tool input so `recipients` can replace it; one of the two is required.
@@ -178,6 +179,14 @@ function build(client: string | undefined) {
           max_pages: LIMITS.pdfPages,
           description: "create_letter with content.pdf_url (a public https link to a PDF) mails that document instead of body text, at the letter price (or certified). Pages are fitted to 8.5×11; a blank address page is added in front.",
         },
+        ...(returnServiceOn()
+          ? {
+              return_to_sendpaper: {
+                amount_cents: RETURN_SERVICE_CENTS,
+                description: "Added when return_to_sendpaper is true (certified_return_receipt only): Sendpaper's US address is the return address, the signed return receipt comes to us and we email the customer a copy. Required when the return address is outside the US.",
+              },
+            }
+          : {}),
       }),
   );
 
@@ -211,7 +220,7 @@ function build(client: string | undefined) {
     {
       title: "Create a letter",
       description:
-        "Create a printed letter order (8.5x11, mailed in a #10 envelope) and get a payment link. Either write it (content.body, up to ~3 pages, optional photo) or mail the user's own PDF (content.pdf_url, a public https link, up to " + LIMITS.pdfPages + " pages). Set certified to \"certified\" for USPS Certified Mail with tracking and proof of delivery, or \"certified_return_receipt\" to add the recipient's signature; use these when the user needs proof (tax notice replies, lease notices, disputes, demand letters). Or set express for USPS Priority Mail (not with certified). Prices: get_pricing. Mails only after the user pays.",
+        "Create a printed letter order (8.5x11, mailed in a #10 envelope) and get a payment link. Either write it (content.body, up to ~3 pages, optional photo) or mail the user's own PDF (content.pdf_url, a public https link, up to " + LIMITS.pdfPages + " pages). Set certified to \"certified\" for USPS Certified Mail with tracking and proof of delivery, or \"certified_return_receipt\" to add the recipient's signature; use these when the user needs proof (tax notice replies, lease notices, disputes, demand letters). Or set express for USPS Priority Mail (not with certified). A return receipt can't go to a return address outside the US: for a sender abroad, use certified without one, or set return_to_sendpaper (extra charge, see get_pricing) so the receipt comes to Sendpaper and we email a copy. Prices: get_pricing. Mails only after the user pays.",
       inputSchema: { ...CreateLetterSchema.shape, ...toOrRecipients },
       outputSchema: OrderOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
