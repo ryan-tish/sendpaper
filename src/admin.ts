@@ -356,7 +356,7 @@ admin.get("/subscribers.csv", async (_req, res) => {
 
 admin.get("/stats", async (req, res) => {
   const days = (STATS_WINDOWS as readonly number[]).includes(Number(req.query.days)) ? Number(req.query.days) : 30;
-  res.send(page("Admin · API Stats", (await adminNav("stats")) + (await statsPage(days)), { noindex: true }));
+  res.send(page("Admin · API Stats", (await adminNav("stats")) + (await statsPage(days, { page: Number(req.query.log_page), kind: String(req.query.log_kind ?? "") })), { noindex: true }));
 });
 
 // Search Console by page and week (Ryan, 2026-12-15): impressions and average position, pages down, weeks across.

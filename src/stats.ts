@@ -181,12 +181,30 @@ const fmt = (v: number) => v.toLocaleString("en-US");
 const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : "–");
 export const STATS_WINDOWS = [7, 30, 90] as const;
 
-type Day = { day: string; api: number; mcp: number };
+type Day = { day: string; real: number; bot: number; probe: number; api: number; mcp: number };
 
-// Stacked column chart: agent tool calls (green) under REST API calls (lime), a tooltip per day, weekly date labels.
+// Each call is sorted into one of three kinds (Ryan, 2026-12-20: "real calls vs. likely fraudulent"). A guess from the
+// URL, status and app name, not proof:
+// - probe: a REST call to a URL we don't have (404 "No such endpoint") or one that looks for secrets or config files
+//   (.env, .git, config, .php, wp-…, .aws, backups). Scanners do this to every site.
+// - bot: directory and uptime checkers, crawlers and data-enrichment bots (their app name says so), and agents calling
+//   a tool that doesn't exist (MCP directories probing whether we answer).
+// - real: everything else, including real people's validation errors.
+export const CALL_KINDS = ["real", "bot", "probe"] as const;
+export type CallKind = (typeof CALL_KINDS)[number];
+export const KIND_LABEL: Record<CallKind, string> = { real: "Real use", bot: "Bots and directory checkers", probe: "Probing (unknown URLs, secret files)" };
+const PROBE_PATH = String.raw`(\.env|\.git|\.aws|\.ssh|config|\.php|wp-|phpinfo|actuator|backup|\.sql|\.bak|secret|credential|\.ds_store|server-status)`;
+const BOT_APP = "(bot|probe|check|crawl|collector|index|scout|enrich|monitor|spider|scan|sync|go-http-client|uptime|health)";
+export const KIND_SQL = `CASE
+  WHEN channel = 'api' AND ((status = 404 AND coalesce(error, '') LIKE 'not_found:%') OR endpoint ~* '${PROBE_PATH}') THEN 'probe'
+  WHEN endpoint LIKE '\\_\\_%' OR split_part(client, '/', 1) ~* '${BOT_APP}' THEN 'bot'
+  ELSE 'real' END`;
+
+// Stacked column chart: real use (green) under bots (lime) under probing (red), a tooltip per day with the channel
+// split, weekly date labels.
 function dailyChart(days: Day[]) {
   const W = 960, H = 220, top = 16, bottom = 28, left = 36, right = 8;
-  const max = Math.max(1, ...days.map((d) => d.api + d.mcp));
+  const max = Math.max(1, ...days.map((d) => d.real + d.bot + d.probe));
   const step = (W - left - right) / days.length;
   const bw = Math.max(2, step - 2);
   const y = (v: number) => top + (H - top - bottom) * (1 - v / max);
@@ -196,10 +214,11 @@ function dailyChart(days: Day[]) {
   const bars = days.map((d, i) => {
     const x = left + i * step + 1;
     const label = new Date(d.day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-    const hm = H - bottom - y(d.mcp), ha = H - bottom - y(d.api);
-    return `<g class="col"><rect x="${x}" y="${top}" width="${bw}" height="${H - top - bottom}" class="hit"><title>${label}: ${d.mcp} agent tool calls, ${d.api} API calls</title></rect>
-      ${d.mcp ? `<rect x="${x}" y="${H - bottom - hm}" width="${bw}" height="${hm}" class="bar mcp"/>` : ""}
-      ${d.api ? `<rect x="${x}" y="${H - bottom - hm - ha}" width="${bw}" height="${ha}" class="bar api"/>` : ""}
+    const hr = H - bottom - y(d.real), hb = H - bottom - y(d.bot), hp = H - bottom - y(d.probe);
+    return `<g class="col"><rect x="${x}" y="${top}" width="${bw}" height="${H - top - bottom}" class="hit"><title>${label}: ${d.real} real, ${d.bot} bots and checkers, ${d.probe} probing (${d.mcp} agent tool calls, ${d.api} API calls)</title></rect>
+      ${d.real ? `<rect x="${x}" y="${H - bottom - hr}" width="${bw}" height="${hr}" class="bar real"/>` : ""}
+      ${d.bot ? `<rect x="${x}" y="${H - bottom - hr - hb}" width="${bw}" height="${hb}" class="bar bot"/>` : ""}
+      ${d.probe ? `<rect x="${x}" y="${H - bottom - hr - hb - hp}" width="${bw}" height="${hp}" class="bar probe"/>` : ""}
       ${i % every === 0 ? `<text x="${x + bw / 2}" y="${H - 8}" class="tick" text-anchor="middle">${label}</text>` : ""}</g>`;
   }).join("");
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="API and agent calls per day" class="chart">${grid}${bars}</svg>`;
@@ -207,13 +226,18 @@ function dailyChart(days: Day[]) {
 
 // /admin/stats = "API Stats" (Ryan, 2026-12-20: "only look at MCP and API usage, which PostHog doesn't have insight
 // into"). Website traffic, X/listing links, address checks and the discount panel were removed; PostHog covers the website.
-export async function statsPage(windowDays: number) {
+export type LogOpts = { page?: number; kind?: string };
+const LOG_PAGE = 50;
+export async function statsPage(windowDays: number, log: LogOpts = {}) {
   const SINCE = `greatest(now() - interval '${windowDays} days', ${RESET})`;
-  const [daysRaw, totals, endpoints, clients, orders, errors] = await Promise.all([
-    q<{ day: string; api: string; mcp: string }>(`
-      SELECT to_char(d, 'YYYY-MM-DD') AS day, count(c.id) FILTER (WHERE c.channel = 'api') AS api, count(c.id) FILTER (WHERE c.channel = 'mcp') AS mcp
+  const logKind = (CALL_KINDS as readonly string[]).includes(log.kind ?? "") ? (log.kind as CallKind) : null;
+  const logPage = Math.max(1, Math.floor(Number(log.page) || 1));
+  const [daysRaw, totals, endpoints, clients, orders, errors, kinds, logRows, logCount] = await Promise.all([
+    q<{ day: string; api: string; mcp: string; real: string; bot: string; probe: string }>(`
+      SELECT to_char(d, 'YYYY-MM-DD') AS day, count(c.id) FILTER (WHERE c.channel = 'api') AS api, count(c.id) FILTER (WHERE c.channel = 'mcp') AS mcp,
+             count(c.id) FILTER (WHERE c.kind = 'real') AS real, count(c.id) FILTER (WHERE c.kind = 'bot') AS bot, count(c.id) FILTER (WHERE c.kind = 'probe') AS probe
       FROM generate_series((now() AT TIME ZONE 'UTC')::date - ${windowDays - 1}, (now() AT TIME ZONE 'UTC')::date, '1 day') d
-      LEFT JOIN api_calls c ON (c.at AT TIME ZONE 'UTC')::date = d AND NOT c.owner AND c.at >= ${RESET}
+      LEFT JOIN (SELECT id, at, channel, ${KIND_SQL} AS kind FROM api_calls WHERE NOT owner AND at >= ${RESET}) c ON (c.at AT TIME ZONE 'UTC')::date = d
       GROUP BY d ORDER BY d`),
     q<{ channel: string; calls: string; errors: string; clients: string; p50: string; p95: string; today: string }>(`
       SELECT channel, count(*) AS calls, count(*) FILTER (WHERE NOT ok) AS errors, count(DISTINCT split_part(client, '/', 1)) AS clients,
@@ -238,6 +262,15 @@ export async function statsPage(windowDays: number) {
     q<{ at: string; channel: string; endpoint: string; status: string; client: string; error: string }>(`
       SELECT to_char(at AT TIME ZONE 'UTC', 'Mon DD HH24:MI') AS at, channel, endpoint, status, split_part(client, '/', 1) AS client, coalesce(error, '') AS error
       FROM api_calls WHERE NOT ok AND NOT owner AND at > ${SINCE} ORDER BY api_calls.at DESC LIMIT 20`),
+    q<{ kind: CallKind; calls: string; apps: string; top: string }>(`
+      SELECT kind, count(*) AS calls, count(DISTINCT split_part(client, '/', 1)) AS apps,
+             (array_agg(split_part(client, '/', 1) ORDER BY client))[1] AS top
+      FROM (SELECT client, ${KIND_SQL} AS kind FROM api_calls WHERE NOT owner AND at > ${SINCE}) k GROUP BY kind`),
+    // Every call ever logged (not just this window or since a reset), newest first, LOG_PAGE at a time.
+    q<{ at: string; channel: string; endpoint: string; status: string; client: string; ms: string; error: string; order_id: string; kind: CallKind }>(`
+      SELECT * FROM (SELECT to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS at, at AS ts, channel, endpoint, status, client, ms, coalesce(error, '') AS error, coalesce(order_id, '') AS order_id, ${KIND_SQL} AS kind
+        FROM api_calls WHERE NOT owner) h ${logKind ? "WHERE kind = $1" : ""} ORDER BY ts DESC LIMIT ${LOG_PAGE} OFFSET ${(logPage - 1) * LOG_PAGE}`, logKind ? [logKind] : []),
+    q<{ total: string }>(`SELECT count(*) AS total FROM (SELECT ${KIND_SQL} AS kind FROM api_calls WHERE NOT owner) h ${logKind ? "WHERE kind = $1" : ""}`, logKind ? [logKind] : []),
   ]);
   const resetAt = await statsResetAt();
   const ch = (c: string) => totals.find((t) => t.channel === c);
@@ -246,7 +279,11 @@ export async function statsPage(windowDays: number) {
   const od = (s: string) => orders.find((o) => o.source === s);
   const oSum = (k: "created" | "paid" | "cents") => orders.reduce((a, o) => a + n(o[k]), 0);
   const appCount = new Set(clients.map((c) => c.client)).size;
-  const days: Day[] = daysRaw.map((d) => ({ day: d.day, api: n(d.api), mcp: n(d.mcp) }));
+  const days: Day[] = daysRaw.map((d) => ({ day: d.day, api: n(d.api), mcp: n(d.mcp), real: n(d.real), bot: n(d.bot), probe: n(d.probe) }));
+  const kindN = (k: CallKind) => n(kinds.find((x) => x.kind === k)?.calls);
+  const logTotal = n(logCount[0]?.total), logPages = Math.max(1, Math.ceil(logTotal / LOG_PAGE));
+  const logHref = (p: number, k: CallKind | null = logKind) => `/admin/stats?days=${windowDays}${k ? `&log_kind=${k}` : ""}${p > 1 ? `&log_page=${p}` : ""}#history`;
+  const kindPill = (k: CallKind) => `<span class="kind k-${k}">${k === "real" ? "Real" : k === "bot" ? "Bot" : "Probe"}</span>`;
   const kpi = (label: string, value: string, sub: string) => `<div class="kpi"><span class="l">${label}</span><span class="v">${value}</span><span class="s">${sub}</span></div>`;
   const windowNote = resetAt && resetAt.getTime() > Date.now() - windowDays * 86_400_000 ? `period since the reset on ${esc(resetAt.toISOString().slice(0, 16).replace("T", " "))} UTC` : `last ${windowDays} days (UTC)`;
   const picks = STATS_WINDOWS.map((w) => (w === windowDays ? `<b>${w} days</b>` : `<a href="/admin/stats?days=${w}">${w} days</a>`)).join(" · ");
@@ -261,7 +298,11 @@ export async function statsPage(windowDays: number) {
     .apistats h3 { margin: 0; font-size: 1rem; } .apistats .note { font-size: .82rem; margin: 0; }
     .apistats .chart { width: 100%; height: auto; display: block; }
     .apistats .chart .grid { stroke: var(--rule); } .apistats .chart .tick { fill: var(--faint); font: 11px var(--f-mono); }
-    .apistats .chart .mcp { fill: var(--green); } .apistats .chart .api { fill: var(--lime); } .apistats .chart .hit { fill: transparent; }
+    .apistats .chart .real { fill: var(--green); } .apistats .chart .bot { fill: var(--lime); } .apistats .chart .probe { fill: var(--bad); } .apistats .chart .hit { fill: transparent; }
+    .apistats .kind { font: 500 .72rem var(--f-mono); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+    .apistats .k-real { background: var(--ok-bg); color: var(--ok); } .apistats .k-bot { background: var(--warn-bg); color: var(--warn); } .apistats .k-probe { background: var(--warn-bg); color: var(--bad); }
+    .apistats .filters { display: flex; gap: 12px; flex-wrap: wrap; font-size: .86rem; } .apistats .pager { display: flex; gap: 14px; align-items: center; font-size: .86rem; }
+    .apistats .hist td { font-size: .82rem; } .apistats .hist code { font-size: .8rem; word-break: break-all; }
     .apistats .chart .col:hover .hit { fill: var(--tint); }
     .apistats .legend { display: flex; gap: 16px; font-size: .8rem; color: var(--soft); } .apistats .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
     .apistats .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 16px; }
@@ -282,12 +323,13 @@ export async function statsPage(windowDays: number) {
       </form></div>
     <div class="kpis">
       ${kpi("Calls", fmt(all), `${fmt(n(ch("api")?.today) + n(ch("mcp")?.today))} today`)}
+      ${kpi("Real use", fmt(kindN("real")), `${fmt(kindN("bot"))} bots · ${fmt(kindN("probe"))} probing`)}
       ${kpi("Agent tool calls", fmt(n(ch("mcp")?.calls)), `${fmt(n(ch("mcp")?.clients))} agent app${n(ch("mcp")?.clients) === 1 ? "" : "s"}`)}
       ${kpi("REST API calls", fmt(n(ch("api")?.calls)), `${fmt(n(ch("api")?.clients))} app${n(ch("api")?.clients) === 1 ? "" : "s"}`)}
       ${kpi("Failed", pct(failed, all) === "–" ? "0%" : pct(failed, all), `${fmt(failed)} call${failed === 1 ? "" : "s"}`)}
       ${kpi("Orders via agents + API", fmt(oSum("created")), `${fmt(oSum("paid"))} paid · $${(oSum("cents") / 100).toFixed(2)}`)}
     </div>
-    ${card("Calls per day", `${dailyChart(days)}<div class="legend"><span><i style="background:var(--green)"></i>Agent tools</span><span><i style="background:var(--lime)"></i>REST API</span></div>`)}
+    ${card("Calls per day", `${dailyChart(days)}<div class="legend"><span><i style="background:var(--green)"></i>${KIND_LABEL.real}</span><span><i style="background:var(--lime)"></i>${KIND_LABEL.bot}</span><span><i style="background:var(--bad)"></i>${KIND_LABEL.probe}</span></div>`, "A best guess from the URL, the status and the app's name. Probing = REST calls to URLs we don't have, or looking for secret files like .env. Bots = directory and uptime checkers, crawlers, and agents calling tools that don't exist. Hover a day for the agent / API split.")}
     <div class="two">
       ${card("By channel", `<table><tr><th>Channel</th><th class="num">Calls</th><th class="num">Failed</th><th class="num">Apps</th><th class="num">Median</th><th class="num">95th %</th></tr>
         ${["mcp", "api"].map((c) => { const t = ch(c); return `<tr><td>${chanName(c)}</td><td class="num">${fmt(n(t?.calls))}</td><td class="num">${fmt(n(t?.errors))} <span class="tag">${pct(n(t?.errors), n(t?.calls))}</span></td><td class="num">${fmt(n(t?.clients))}</td><td class="num">${t ? `${fmt(n(t.p50))} ms` : "–"}</td><td class="num">${t ? `${fmt(n(t.p95))} ms` : "–"}</td></tr>`; }).join("")}</table>`, "Failed = HTTP 4xx/5xx, or a tool that returned an error.")}
@@ -300,5 +342,9 @@ export async function statsPage(windowDays: number) {
       ${endpoints.map((e) => `<tr><td><code>${esc(e.endpoint)}</code></td><td class="soft">${e.channel === "mcp" ? "Agent" : "API"}</td><td class="num">${fmt(n(e.calls))}</td><td class="num">${fmt(n(e.errors))} <span class="tag">${pct(n(e.errors), n(e.calls))}</span></td><td class="num">${fmt(n(e.p50))} ms</td></tr>`).join("")}</table>` : `<p class="soft">No calls yet.</p>`)}
     ${card("Recent failures", errors.length ? `<table><tr><th>When (UTC)</th><th>Call</th><th class="num">Status</th><th>App</th><th>Reason</th></tr>
       ${errors.map((e) => `<tr><td class="soft" style="white-space:nowrap">${esc(e.at)}</td><td><code>${esc(e.endpoint)}</code></td><td class="num">${esc(e.status)}</td><td>${esc(e.client)}</td><td class="why">${esc(e.error)}</td></tr>`).join("")}</table>` : `<p class="soft">No failures in this window.</p>`, "The last 20. Only field names and our own error messages are stored, never addresses or what the customer wrote.")}
+    <div id="history">${card(`Every call <span class="tag">${fmt(logTotal)}</span>`, `<div class="filters">${[null, ...CALL_KINDS].map((k) => (k === logKind ? `<b>${k ? KIND_LABEL[k] : "All"}</b>` : `<a href="${logHref(1, k)}">${k ? KIND_LABEL[k] : "All"}</a>`)).join(" · ")}</div>
+      ${logRows.length ? `<table class="hist"><tr><th>When (UTC)</th><th>Kind</th><th>Channel</th><th>Call</th><th class="num">Status</th><th>App</th><th class="num">ms</th><th>Order / reason</th></tr>
+      ${logRows.map((r) => `<tr><td class="soft" style="white-space:nowrap">${esc(r.at)}</td><td>${kindPill(r.kind)}</td><td class="soft">${r.channel === "mcp" ? "Agent" : "API"}</td><td><code>${esc(r.endpoint)}</code></td><td class="num">${esc(r.status)}</td><td>${esc(r.client)}</td><td class="num">${fmt(n(r.ms))}</td><td class="why">${r.order_id ? `<a href="/admin/orders/${esc(r.order_id)}">${esc(r.order_id)}</a> ` : ""}${esc(r.error)}</td></tr>`).join("")}</table>
+      <div class="pager">${logPage > 1 ? `<a href="${logHref(logPage - 1)}">← Newer</a>` : ""}<span class="soft">Page ${fmt(logPage)} of ${fmt(logPages)}</span>${logPage < logPages ? `<a href="${logHref(logPage + 1)}">Older →</a>` : ""}</div>` : `<p class="soft">No calls.</p>`}`, "Every API and agent call ever logged, newest first, whatever the window or reset above. Your own calls are left out. The app is the full X-Client or user agent.")}</div>
   </section>`;
 }
