@@ -87,12 +87,15 @@ async function recordPrint(id: string, fields: { print_id?: string; print_status
 }
 
 // Operator-approved: create the PostGrid job. Idempotent per order, so a double click never prints twice.
-export async function sendToPrint(o: OrderRow) {
+/** `forceAddress` (admin "Send anyway", Ryan 2026-12-21): PostGrid's `forceVerifiedStatus` on the RECIPIENT, so a US
+ * address its verifier refuses (e.g. "Missing Value: Suite identifier" on a building USPS itself accepts) still mails.
+ * Uses its own idempotency key, since PostGrid may replay the refused request under the normal one. */
+export async function sendToPrint(o: OrderRow, opts: { forceAddress?: boolean } = {}) {
   if (postgridMode() === "off") throw new Error("PostGrid isn't configured (POSTGRID_API_KEY).");
   if (o.status !== "paid") throw new Error(`Order is ${o.status}; only paid orders can be sent to print.`);
   if (o.return_to_sendpaper && !env.returnAddress) throw new Error("This order uses Sendpaper as the return address, but SENDPAPER_RETURN_ADDRESS isn't set in Render.");
   const base = {
-    to: contact(o.to_address),
+    to: { ...contact(o.to_address), ...(opts.forceAddress ? { forceVerifiedStatus: true } : {}) },
     from: contact(envelopeFrom(o)),
     description: `${BRAND} ${o.id}`,
     metadata: { order_id: o.id },
@@ -114,9 +117,9 @@ export async function sendToPrint(o: OrderRow) {
           ...(EXTRA_SERVICE[o.product] ? { extraService: EXTRA_SERVICE[o.product] } : {}),
         }
       : { ...base, size: postcardSpec(o.product).postgrid, ...postcardHtml(o) };
-  const job = await pg(`/${kind(o)}`, { method: "POST", body, idempotencyKey: `sendpaper-${o.id}` });
+  const job = await pg(`/${kind(o)}`, { method: "POST", body, idempotencyKey: `sendpaper-${o.id}${opts.forceAddress ? "-force" : ""}` });
   await recordPrint(o.id, { print_id: job.id, print_status: job.status, print_error: null });
-  return setStatus(o.id, "printing", `sent to PostGrid (${postgridMode()}) ${job.id}`);
+  return setStatus(o.id, "printing", `sent to PostGrid (${postgridMode()}) ${job.id}${opts.forceAddress ? " with the recipient address forced past PostGrid's check (admin)" : ""}`);
 }
 
 const MAILED = new Set(["processed_for_delivery", "completed"]);

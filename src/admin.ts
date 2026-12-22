@@ -486,8 +486,9 @@ admin.post("/inquiries/:id", async (req, res) => {
 admin.post("/orders/:id/print-send", async (req, res) => {
   const o = await getOrder(String(req.params.id));
   if (!o) return res.status(404).send("No such order");
+  const force = req.body.force === "1";
   try {
-    await sendToPrint(o);
+    await sendToPrint(o, { forceAddress: force });
     res.redirect(303, `/admin/orders/${o.id}`);
   } catch (e) {
     const raw = e instanceof Error ? e.message : String(e);
@@ -498,7 +499,10 @@ admin.post("/orders/:id/print-send", async (req, res) => {
     const body = addr
       ? `<p class="err"><b>${addr.field === "to" ? "Recipient address" : "Return address"} problem.</b> ${esc(addr.message)}</p>
          <p>Nothing was printed or charged by PostGrid. Fix the ${addr.field === "to" ? "<b>To</b>" : "<b>From</b>"} address under <b>Edit addresses</b> on the order (it's re-checked with USPS when you save), then click Approve again.</p>
-         <details><summary class="soft">PostGrid's exact words (for support)</summary><p class="soft"><code>${esc(raw)}</code></p></details>`
+         <details><summary class="soft">PostGrid's exact words (for support)</summary><p class="soft"><code>${esc(raw)}</code></p></details>
+         ${addr.field === "to" && !force ? `<div class="card" style="gap:8px;margin-top:12px"><b>Sure the address is right?</b>
+           <p class="soft">For example, USPS's own ZIP lookup accepts it without a unit. This tells PostGrid to treat the recipient address as verified and mail it as written. If USPS can't deliver it, it comes back to the return address and the money isn't recovered.</p>
+           <form method="post" action="/admin/orders/${o.id}/print-send"><input type="hidden" name="force" value="1"><button class="btn">Send anyway with this address</button></form></div>` : ""}`
       : `<p class="err">${esc(raw)}</p>`;
     res.status(409).send(page("Not sent", `<section><h1>Not sent to print</h1>${body}<p><a href="/admin/orders/${o.id}${addr ? "?edit=1#edit" : ""}">${addr ? "Fix the address" : "Back to order"}</a></p></section>`, { noindex: true }));
   }
