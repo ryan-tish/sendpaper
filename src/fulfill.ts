@@ -10,7 +10,7 @@
 //   cancellation.reason = "invalid_content".
 import { BASE_URL, BRAND, env, EXTRA_SERVICE, isLetter, postcardSpec } from "./config.ts";
 import { pool } from "./db.ts";
-import { envelopeFrom, getOrder, printsInColor, setStatus, type OrderRow, type SenderAddress } from "./orders.ts";
+import { envelopeFrom, getOrder, PRINT_RESET_NOTE, printsInColor, setStatus, type OrderRow, type SenderAddress } from "./orders.ts";
 import { esc, frontMarkup, letterParagraphs, MESSAGE_FONTS } from "./render.ts";
 
 const API = "https://api.postgrid.com/print-mail/v1";
@@ -118,7 +118,9 @@ export async function sendToPrint(o: OrderRow, opts: { forceAddress?: boolean } 
           ...(EXTRA_SERVICE[o.product] ? { extraService: EXTRA_SERVICE[o.product] } : {}),
         }
       : { ...base, size: postcardSpec(o.product).postgrid, ...postcardHtml(o) };
-  const job = await pg(`/${kind(o)}`, { method: "POST", body, idempotencyKey: `sendpaper-${o.id}${opts.forceAddress ? "-skip" : ""}` });
+  // After a reset (resetCancelledPrint), a new key: PostGrid would otherwise replay the cancelled job.
+  const resets = (o.events ?? []).filter((e) => e.note?.startsWith(PRINT_RESET_NOTE)).length;
+  const job = await pg(`/${kind(o)}`, { method: "POST", body, idempotencyKey: `sendpaper-${o.id}${resets ? `-r${resets}` : ""}${opts.forceAddress ? "-skip" : ""}` });
   await recordPrint(o.id, { print_id: job.id, print_status: job.status, print_error: null });
   return setStatus(o.id, "printing", `sent to PostGrid (${postgridMode()}) ${job.id}${opts.forceAddress ? " with PostGrid's recipient address check skipped (admin)" : ""}`);
 }

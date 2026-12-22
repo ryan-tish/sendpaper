@@ -487,6 +487,22 @@ export async function setStatus(id: string, status: Status, note?: string, extra
   return o ?? null;
 }
 
+// Admin (Ryan, 2026-12-22): a PostGrid job cancelled in PostGrid's dashboard (e.g. to change the address) puts the
+// order back to Paid with no print job, so addresses can be edited and it can be approved again. Only when PostGrid
+// reports the job cancelled. No email or analytics event: the customer already got "paid".
+export const PRINT_RESET_NOTE = "PostGrid job cancelled; back to Paid";
+export async function resetCancelledPrint(id: string) {
+  const old = await getOrder(id);
+  if (!old || old.print_status !== "cancelled" || (old.status !== "printing" && old.status !== "paid")) return null;
+  const { rows } = await pool.query<OrderRow>(
+    `UPDATE orders SET status = 'paid', print_provider = NULL, print_id = NULL, print_status = NULL, print_error = NULL, tracking_number = NULL,
+       events = events || jsonb_build_array(jsonb_build_object('at', $2::text, 'status', 'paid', 'note', $3::text))
+     WHERE id = $1 AND print_status = 'cancelled' AND status IN ('printing', 'paid') RETURNING *`,
+    [id, new Date().toISOString(), `${PRINT_RESET_NOTE} (was ${old.print_id})`],
+  );
+  return rows[0] ?? null;
+}
+
 // The operator corrects an address before printing (2026-10-31: PostGrid refused a London return address that the
 // old US-only form had forced into "London, CA 93654"). Refused once the order is with PostGrid or closed. The old
 // addresses go into the event log, which get_order shows; they're the customer's own details.

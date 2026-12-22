@@ -4,7 +4,7 @@ import { COUNTRIES, EXTRA_SERVICE, PRODUCTS, RETURN_SERVICE_CENTS, env, envelope
 import { pool } from "./db.ts";
 import { listSubscribers, subscriberCounts, subscribersCsv } from "./subscribers.ts";
 import { page } from "./layout.ts";
-import { AddressSchema, getOrder, listOrders, SenderAddressSchema, setAddresses, setService, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
+import { AddressSchema, getOrder, listOrders, SenderAddressSchema, resetCancelledPrint, setAddresses, setService, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
 import { stripe } from "./payments.ts";
 import { postgridMode, printProofUrl, sendToPrint, syncPrint } from "./fulfill.ts";
 import { AddressCheckError, assertDeliverable, describeField, explainPrintRefusal } from "./addresscheck.ts";
@@ -287,7 +287,9 @@ admin.get("/orders/:id", async (req, res) => {
     ${o.print_id
       ? `<p>Job <code>${esc(o.print_id)}</code> · status <b>${esc(o.print_status ?? "?")}</b>${proof ? ` · <a href="${esc(proof)}" target="_blank" rel="noopener">PDF proof</a>` : ""}</p>
          ${o.print_error ? `<p class="err">PostGrid cancelled it: ${esc(o.print_error)}</p>` : ""}
-         <form method="post" action="/admin/orders/${o.id}/print-sync"><button class="btn alt">Refresh status</button></form>`
+         <form method="post" action="/admin/orders/${o.id}/print-sync"><button class="btn alt">Refresh status</button></form>
+         ${o.print_status === "cancelled" && (o.status === "printing" || o.status === "paid") ? `<form method="post" action="/admin/orders/${o.id}/print-reset"><button class="btn">Back to Paid (drop this cancelled job)</button></form>
+         <p class="soft">Puts the order back to Paid with no print job, so you can edit the addresses and Approve it again. No email to the customer.</p>` : ""}`
       : o.status === "paid" && mode !== "off"
         ? `<p class="soft">Check the print sheet first. This sends the order to PostGrid${mode === "live" ? " and it will be printed and mailed" : " in test mode (a PDF proof, nothing mailed)"}.</p>
            <form method="post" action="/admin/orders/${o.id}/print-send"><button class="btn">Approve &amp; send to print</button></form>`
@@ -508,6 +510,12 @@ admin.post("/orders/:id/print-send", async (req, res) => {
         : `<p class="err">${esc(raw)}</p>`;
     res.status(409).send(page("Not sent", `<section><h1>Not sent to print</h1>${body}<p><a href="/admin/orders/${o.id}${addr ? "?edit=1#edit" : ""}">${addr ? "Fix the address" : "Back to order"}</a></p></section>`, { noindex: true }));
   }
+});
+
+admin.post("/orders/:id/print-reset", async (req, res) => {
+  const o = await resetCancelledPrint(String(req.params.id));
+  if (!o) return res.status(409).send(page("Not changed", `<section><h1>Not changed</h1><p class="err">Only an order whose PostGrid job is cancelled can go back to Paid. Click Refresh status first if you just cancelled it in PostGrid.</p><p><a href="/admin/orders/${esc(String(req.params.id))}">Back to order</a></p></section>`, { noindex: true }));
+  res.redirect(303, `/admin/orders/${o.id}`);
 });
 
 admin.post("/orders/:id/print-sync", async (req, res) => {
