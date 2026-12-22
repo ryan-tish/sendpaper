@@ -482,9 +482,9 @@ export const ARTICLES: Article[] = [
     metaTitle: "How to Send a Letter to the US From Another Country",
     description: "You don't need to be in the US to mail a US address. Compare posting it from home with having it printed and mailed inside the US, plus the caveats.",
     lede: "Post it from where you are, or have it printed and mailed inside the US. Here's how to choose.",
-    checked: "October 31, 2026",
+    checked: "December 21, 2026",
     published: "2026-10-31",
-    modified: "2026-10-31",
+    modified: "2026-12-21",
     card: { cat: "documents", date: "2026-10-31", art: "abroad", label: "From Abroad", blurb: "Two ways to get a letter to a US address when you live somewhere else, and when each one fits." },
     answer: [
       "You can send a letter to a US address from anywhere. **Either post it from your country with international postage, or have it printed and mailed inside the US** by an online service, so it travels as ordinary US mail.",
@@ -501,13 +501,13 @@ export const ARTICLES: Article[] = [
             ["What arrives", "Your own paper, signed in ink if you signed it", "A printed copy of what you typed or uploaded"],
             ["Postage", "International postage from your postal service", "US postage, included in the price"],
             ["Delivery time", "Your postal service's international estimate", "USPS estimates 1 to 5 days for First-Class Mail once mailed, plus review and printing time"],
-            ["Tracking", "Whatever your postal service offers abroad", `USPS Certified Mail tracking number (no USPS mailing receipt). ${returnServiceOn() ? `A return receipt needs a US return address: ${BRAND} can be yours for ${usd(RETURN_SERVICE_CENTS)}, and we email you a copy` : "No return receipt, since it can't be sent to an address abroad"}`],
+            ["Tracking", "Whatever your postal service offers abroad", returnServiceOn() ? `None with your own return address: Certified Mail needs a US return address. ${BRAND} can be yours for ${usd(RETURN_SERVICE_CENTS)} on a certified letter with a return receipt, and we email you a copy of the receipt` : "None: Certified Mail needs a US return address"],
             ["Return address", "Yours", "Yours, in any country"],
           ],
         },
         after: [
           "**Post it yourself** when the recipient needs your original document or an ink signature. A printing service can only send a printed copy, so check whether the recipient accepts one.",
-          "**Print it in the US** when you'd rather it travel as US mail, when you want USPS tracking, or when you don't have a printer or stamps handy.",
+          "**Print it in the US** when you'd rather it travel as US mail, or when you don't have a printer or stamps handy.",
         ],
       },
       {
@@ -518,8 +518,8 @@ export const ARTICLES: Article[] = [
           "**Type the letter (up to about 3 pages) or upload a PDF** of up to 6 pages.",
           "**Enter the recipient's US address.** Puerto Rico, US territories and APO/FPO/DPO military addresses count.",
           "**Enter your return address and pick your country.** Outside the US, the state and ZIP boxes become an optional region and postcode, so you type your address the way it's written at home.",
-          `**Pay by card** in US dollars: ${LETTER} for a letter or ${CERT} for [Certified Mail](/what-is-certified-mail). Black-and-white printing, envelope and US postage are included.`,
-          "**A person reviews it, then our print partner prints it and hands it to USPS** inside the US. After you pay, you land on your order page: bookmark it. It shows the status and, for certified letters, the USPS tracking number.",
+          `**Pay by card** in US dollars: ${LETTER} for a letter. Black-and-white printing, envelope and US postage are included. [Certified Mail](/what-is-certified-mail) needs a US return address, so it isn't available with a return address abroad.`,
+          "**A person reviews it, then our print partner prints it and hands it to USPS** inside the US. After you pay, you land on your order page: bookmark it. It shows the status.",
         ],
       },
       {
@@ -541,11 +541,11 @@ export const ARTICLES: Article[] = [
     cta: {
       title: "Send a letter to the US from anywhere",
       primary: ["Send a letter", "/send/letter"],
-      secondary: ["Send it by Certified Mail", "/send/certified"],
     },
     faqs: [
       ["Do I need a US address to send a letter to the US?", `No. The recipient must have a US address, but your return address can be in any country. On the ${BRAND} form, pick your country and the address fields change to match.`],
       ["How long does it take?", "Posted from abroad, it depends on your postal service; Canada Post, for example, estimates 4 to 6 business days to the US. Printed and mailed in the US, USPS says First-Class Mail takes 1 to 5 days once it's mailed, after the order is reviewed and printed."],
+      ["Can I send certified mail to the US from abroad?", returnServiceOn() ? `Not with your own return address: Certified Mail needs a US return address. You can use ${BRAND} as the return address on a certified letter with a return receipt (${usd(RETURN_SERVICE_CENTS)} extra); the receipt comes to us and we email you a copy. Otherwise send it as a regular letter.` : "Not with a return address outside the US: Certified Mail needs a US return address, so send it as a regular letter. If you need proof of delivery, use the US address of someone you trust as the return address, with their permission."],
       [`Can I send mail from the US to another country with ${BRAND}?`, "No. We only deliver to US addresses, including Puerto Rico, US territories and APO/FPO/DPO military addresses."],
       ["Can I pay with a card from outside the US?", "Checkout takes major credit and debit cards, in US dollars. Your bank, and Stripe's fraud checks, decide whether the payment goes through, and your bank may add a foreign exchange or cross-border fee."],
       ["Will the recipient get my original document?", "No. We print and mail what you type or upload, so they get a printed copy. If they need the original or an ink signature, post it yourself from your country."],

@@ -16,9 +16,18 @@ test("a return receipt to a return address abroad is refused", () => {
   assert.equal(r.success, false);
   assert.deepEqual(issue(r)!.path, ["certified"]);
   assert.match(issue(r)!.message, /outside the US/);
-  // Plain certified, and a US return address, are unchanged.
-  assert.equal(CreateLetterSchema.safeParse({ to: us, from: it, content, certified: "certified" }).success, true);
+  // A US return address is unchanged.
   assert.equal(CreateLetterSchema.safeParse({ to: us, from: us, content, certified: "certified_return_receipt" }).success, true);
+});
+
+// 2026-12-21: PostGrid refused a paid plain-certified letter from abroad, so plain certified is refused too.
+test("plain certified with a return address abroad is refused; a regular letter is fine", () => {
+  const r = CreateLetterSchema.safeParse({ to: us, from: it, content, certified: "certified" });
+  assert.deepEqual(issue(r)!.path, ["certified"]);
+  assert.match(issue(r)!.message, /regular letter/);
+  assert.equal(CreateLetterSchema.safeParse({ to: us, from: it, content }).success, true);
+  assert.equal(CreateLetterSchema.safeParse({ to: us, from: us, content, certified: "certified" }).success, true);
+  withHQ(() => assert.equal(CreateLetterSchema.safeParse({ to: us, from: it, content, certified: "certified" }).success, false, "return_to_sendpaper is return-receipt only"));
 });
 
 test("Sendpaper as return address: off without the setting, only with a return receipt", () => {

@@ -72,7 +72,7 @@ api.use(express.json({ limit: "200kb" }));
 api.get(["/products", "/pricing"], (_req, res) => {
   res.json({
     data: Object.entries(PRODUCTS).map(([id, p]) => ({ id, ...p, currency: "usd", amount_cents: p.cents })),
-    ...(returnServiceOn() ? { add_ons: [{ id: "return_to_sendpaper", name: "Sendpaper as return address", amount_cents: RETURN_SERVICE_CENTS, currency: "usd", applies_to: "letter_certified_rr", description: "Sendpaper's US address is the return address; the signed return receipt comes to us and we email you a copy. Required for return receipts when your return address is outside the US." }] } : {}),
+    ...(returnServiceOn() ? { add_ons: [{ id: "return_to_sendpaper", name: "Sendpaper as return address", amount_cents: RETURN_SERVICE_CENTS, currency: "usd", applies_to: "letter_certified_rr", description: "Sendpaper's US address is the return address; the signed return receipt comes to us and we email you a copy. Required for certified mail when your return address is outside the US." }] } : {}),
   });
 });
 

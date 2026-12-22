@@ -189,7 +189,7 @@ export const CreateLetterSchema = z.object({
     .boolean()
     .default(false)
     .describe(
-      "Certified + return receipt only, for an extra charge (see get_pricing): Sendpaper's US address goes on the envelope as the return address, the signed return receipt comes to Sendpaper, and we email the customer a copy. Required when the return address (from) is outside the US, because a return receipt can't be sent to an address abroad.",
+      "Certified + return receipt only, for an extra charge (see get_pricing): Sendpaper's US address goes on the envelope as the return address, the signed return receipt comes to Sendpaper, and we email the customer a copy. Required for certified mail when the return address (from) is outside the US.",
     ),
 })
   .refine((l) => !(l.express && l.certified !== "none"), "Choose either certified or express, not both (certified letters already include tracking)")
@@ -198,14 +198,16 @@ export const CreateLetterSchema = z.object({
       ctx.addIssue({ code: "custom", path: ["return_to_sendpaper"], message: "Using Sendpaper as the return address isn't available right now." });
     else if (l.return_to_sendpaper && l.certified !== "certified_return_receipt")
       ctx.addIssue({ code: "custom", path: ["return_to_sendpaper"], message: "Sendpaper as the return address is only for certified letters with a return receipt." });
-    // Ryan, 2026-12-20: a return receipt can't come back to a return address outside the US.
-    if (l.certified === "certified_return_receipt" && isAbroad(l.from) && !l.return_to_sendpaper)
+    // Ryan, 2026-12-21 (was return receipt only, 2026-12-20): no Certified Mail with a return address outside the US.
+    // PostGrid refused a paid certified letter from abroad ("usps_first_class_certified" needs the return address in
+    // the recipient's country). Only Sendpaper as the return address (a US one) gets around it.
+    if (l.certified !== "none" && isAbroad(l.from) && !l.return_to_sendpaper)
       ctx.addIssue({
         code: "custom",
         path: ["certified"],
         message: returnServiceOn()
-          ? "A return receipt can't be sent to a return address outside the US. Choose certified without a return receipt, or use Sendpaper as the return address (return_to_sendpaper, extra charge) and we'll email you a copy of the signed receipt."
-          : "A return receipt can't be sent to a return address outside the US. Choose certified without a return receipt.",
+          ? "Certified Mail can't be sent with a return address outside the US. Send it as a regular letter (certified: none), or choose certified_return_receipt with Sendpaper as the return address (return_to_sendpaper, extra charge)."
+          : "Certified Mail can't be sent with a return address outside the US. Send it as a regular letter (certified: none).",
       });
   });
 

@@ -183,7 +183,7 @@ function build(client: string | undefined) {
           ? {
               return_to_sendpaper: {
                 amount_cents: RETURN_SERVICE_CENTS,
-                description: "Added when return_to_sendpaper is true (certified_return_receipt only): Sendpaper's US address is the return address, the signed return receipt comes to us and we email the customer a copy. Required when the return address is outside the US.",
+                description: "Added when return_to_sendpaper is true (certified_return_receipt only): Sendpaper's US address is the return address, the signed return receipt comes to us and we email the customer a copy. Required for certified mail when the return address is outside the US.",
               },
             }
           : {}),
@@ -220,7 +220,7 @@ function build(client: string | undefined) {
     {
       title: "Create a letter",
       description:
-        "Create a printed letter order (8.5x11, mailed in a #10 envelope) and get a payment link. Either write it (content.body, up to ~3 pages, optional photo) or mail the user's own PDF (content.pdf_url, a public https link, up to " + LIMITS.pdfPages + " pages). Set certified to \"certified\" for USPS Certified Mail with tracking and proof of delivery, or \"certified_return_receipt\" to add the recipient's signature; use these when the user needs proof (tax notice replies, lease notices, disputes, demand letters). Or set express for USPS Priority Mail (not with certified). A return receipt can't go to a return address outside the US: for a sender abroad, use certified without one, or set return_to_sendpaper (extra charge, see get_pricing) so the receipt comes to Sendpaper and we email a copy. Prices: get_pricing. Mails only after the user pays.",
+        "Create a printed letter order (8.5x11, mailed in a #10 envelope) and get a payment link. Either write it (content.body, up to ~3 pages, optional photo) or mail the user's own PDF (content.pdf_url, a public https link, up to " + LIMITS.pdfPages + " pages). Set certified to \"certified\" for USPS Certified Mail with tracking and proof of delivery, or \"certified_return_receipt\" to add the recipient's signature; use these when the user needs proof (tax notice replies, lease notices, disputes, demand letters). Or set express for USPS Priority Mail (not with certified). Certified Mail can't be sent with a return address outside the US: for a sender abroad, send a regular letter, or (when get_pricing lists it) use certified_return_receipt with return_to_sendpaper (extra charge) so Sendpaper's US address is the return address and we email a copy of the receipt. Prices: get_pricing. Mails only after the user pays.",
       inputSchema: { ...CreateLetterSchema.shape, ...toOrRecipients },
       outputSchema: OrderOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },

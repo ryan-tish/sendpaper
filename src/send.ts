@@ -425,8 +425,10 @@ export function sendPage(initial: string, fixed: SendKind) {
     const RETURN = ${RETURN_SERVICE_CENTS}, RETURN_ON = ${returnServiceOn() ? "true" : "false"};
     const wantsRR = () => val("product") === "letter" && val("mailing") === "certified_return_receipt";
     const rsChosen = () => wantsRR() && Boolean($("rsUs") && $("rsUs").checked);
-    const rrAbroadProblem = () => wantsRR() && $("from_country") && $("from_country").value !== "US" && !rsChosen()
-      ? (RETURN_ON ? "A return receipt can't be sent to an address outside the US. Tick the box to use ${BRAND} as the return address, or go back and choose Certified without a return receipt." : "A return receipt can't be sent to an address outside the US. Go back and choose Certified without a return receipt.")
+    // 2026-12-21: no Certified Mail at all with a return address abroad (PostGrid refuses it), unless ${BRAND} is the return address.
+    const wantsCertified = () => val("product") === "letter" && (val("mailing") === "certified" || val("mailing") === "certified_return_receipt");
+    const rrAbroadProblem = () => wantsCertified() && $("from_country") && $("from_country").value !== "US" && !rsChosen()
+      ? (wantsRR() && RETURN_ON ? "Certified Mail can't be sent with a return address outside the US. Tick the box to use ${BRAND} as the return address, or send it as a regular letter instead." : "Certified Mail can't be sent with a return address outside the US. Send it as a regular letter instead.")
       : "";
     const EXTRA_SERVICE_IDS = ${JSON.stringify(Object.keys(EXTRA_SERVICE))};
     const H1 = ${JSON.stringify(info.h1)};
@@ -563,7 +565,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         ps.forEach((p) => problems.push(...addressProblems(p, ps.length)));
         if ($("from_name")) problems.push(...addressProblems("from", ps.length));
         const rr = rrAbroadProblem();
-        if (rr) problems.push([$("rsUs") ? "rsUs" : "from_country", rr]);
+        if (rr) problems.push([$("rsUs") && wantsRR() ? "rsUs" : "from_country", rr]);
         const em = $("email") ? $("email").value.trim() : null;
         if (em && !/^[^@ ]+@[^@ ]+[.][^@ .]{2,}$/.test(em)) problems.push(["email", "Your email looks incomplete. Use the full address, like name@example.com"]);
         if (!problems.length) return "";
@@ -615,8 +617,9 @@ export function sendPage(initial: string, fixed: SendKind) {
       $("total").textContent = "$" + (count * (PRODUCTS[product].cents + (color ? COLOR_LETTER : 0) + (isExpress() ? EXPRESS : 0) + (rsChosen() ? RETURN : 0)) / 100).toFixed(2);
       if (rsChosen()) $("postageLine").textContent += " · ${BRAND} return address";
       if ($("rsBox")) {
-        $("rsBox").hidden = !wantsRR();
         const note = rrAbroadProblem();
+        $("rsBox").hidden = !wantsRR() && !note;
+        if ($("rsUs")) $("rsUs").closest("label").hidden = !wantsRR();
         $("rsNote").hidden = !note; $("rsNote").textContent = note;
       }
       if (count > 1) $("pvName").textContent = PRODUCTS[product].name + " × " + count;
