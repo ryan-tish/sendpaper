@@ -509,10 +509,12 @@ export async function setAddresses(id: string, to: Address, from: SenderAddress)
   return rows[0] ?? null;
 }
 
-/** Admin: switch a certified letter between "certified" and "certified_return_receipt" before printing
- * (Ryan, 2026-12-21: a paid return-receipt letter that couldn't be sent that way). Price paid is unchanged;
- * any refund of the difference is done by hand in Stripe. Plain certified drops "Sendpaper as return address". */
-export async function setService(id: string, product: "letter_certified" | "letter_certified_rr") {
+/** Admin: switch a certified letter to plain certified, certified + return receipt, or a regular First-Class
+ * letter before printing (Ryan, 2026-12-21: a paid return-receipt letter from abroad that PostGrid refused,
+ * since it won't do Certified Mail when the return address's country differs from the recipient's). Price paid is
+ * unchanged; any refund of the difference is done by hand in Stripe. Anything but return receipt drops
+ * "Sendpaper as return address". */
+export async function setService(id: string, product: "letter" | "letter_certified" | "letter_certified_rr") {
   const old = await getOrder(id);
   if (!old || !EXTRA_SERVICE[old.product]) return null;
   if (old.product === product) return old;
