@@ -503,7 +503,9 @@ admin.post("/orders/:id/print-send", async (req, res) => {
          ${addr.field === "to" && !force ? `<div class="card" style="gap:8px;margin-top:12px"><b>Sure the address is right?</b>
            <p class="soft">For example, USPS's own ZIP lookup accepts it without a unit. This tells PostGrid to treat the recipient address as verified and mail it as written. If USPS can't deliver it, it comes back to the return address and the money isn't recovered.</p>
            <form method="post" action="/admin/orders/${o.id}/print-send"><input type="hidden" name="force" value="1"><button class="btn">Send anyway with this address</button></form></div>` : ""}`
-      : `<p class="err">${esc(raw)}</p>`;
+      : force && /not enabled for this organization/i.test(raw)
+        ? `<p class="err">PostGrid won't skip its address check on this account: <code>${esc(raw)}</code></p><p>Nothing was printed or charged. Ask support@postgrid.com to enable it, or add the unit number under <b>Edit addresses</b>.</p>`
+        : `<p class="err">${esc(raw)}</p>`;
     res.status(409).send(page("Not sent", `<section><h1>Not sent to print</h1>${body}<p><a href="/admin/orders/${o.id}${addr ? "?edit=1#edit" : ""}">${addr ? "Fix the address" : "Back to order"}</a></p></section>`, { noindex: true }));
   }
 });
