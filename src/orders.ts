@@ -509,7 +509,24 @@ export async function setAddresses(id: string, to: Address, from: SenderAddress)
   return rows[0] ?? null;
 }
 
-export const analyticsId = (o: OrderRow) => o.analytics_id ?? (o.client ? `agent:${o.client}` : `order:${o.id}`);
+/** Admin: switch a certified letter between "certified" and "certified_return_receipt" before printing
+ * (Ryan, 2026-12-21: a paid return-receipt letter that couldn't be sent that way). Price paid is unchanged;
+ * any refund of the difference is done by hand in Stripe. Plain certified drops "Sendpaper as return address". */
+export async function setService(id: string, product: "letter_certified" | "letter_certified_rr") {
+  const old = await getOrder(id);
+  if (!old || !EXTRA_SERVICE[old.product]) return null;
+  if (old.product === product) return old;
+  const { rows } = await pool.query<OrderRow>(
+    `UPDATE orders SET
+       events = events || jsonb_build_array(jsonb_build_object('at', $3::text, 'status', status, 'note', $4::text)),
+       product = $2, return_to_sendpaper = CASE WHEN $2 = 'letter_certified_rr' THEN return_to_sendpaper ELSE false END
+     WHERE id = $1 AND print_id IS NULL AND status IN ('awaiting_payment', 'paid') RETURNING *`,
+    [id, product, new Date().toISOString(), `service changed before printing: ${old.product} → ${product}${old.return_to_sendpaper && product !== "letter_certified_rr" ? " (Sendpaper return address removed)" : ""}`],
+  );
+  return rows[0] ?? null;
+}
+
+export const analyticsId =(o: OrderRow) => o.analytics_id ?? (o.client ? `agent:${o.client}` : `order:${o.id}`);
 
 export async function attachSession(id: string, sessionId: string) {
   await pool.query("UPDATE orders SET stripe_session = $2, checkout_opened_at = now(), checkout_opens = checkout_opens + 1 WHERE id = $1", [id, sessionId]);

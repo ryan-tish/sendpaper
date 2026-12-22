@@ -4,7 +4,7 @@ import { COUNTRIES, EXTRA_SERVICE, PRODUCTS, RETURN_SERVICE_CENTS, env, envelope
 import { pool } from "./db.ts";
 import { listSubscribers, subscriberCounts, subscribersCsv } from "./subscribers.ts";
 import { page } from "./layout.ts";
-import { AddressSchema, getOrder, listOrders, SenderAddressSchema, setAddresses, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
+import { AddressSchema, getOrder, listOrders, SenderAddressSchema, setAddresses, setService, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
 import { stripe } from "./payments.ts";
 import { postgridMode, printProofUrl, sendToPrint, syncPrint } from "./fulfill.ts";
 import { AddressCheckError, assertDeliverable, describeField, explainPrintRefusal } from "./addresscheck.ts";
@@ -265,6 +265,16 @@ admin.post("/orders/:id/address", async (req, res) => {
   res.redirect(303, `/admin/orders/${o.id}`);
 });
 
+admin.post("/orders/:id/service", async (req, res) => {
+  const o = await getOrder(String(req.params.id));
+  if (!o) return res.status(404).send("No such order");
+  const want = req.body.product;
+  if ((want !== "letter_certified" && want !== "letter_certified_rr") || !EXTRA_SERVICE[o.product] || !editable(o) || !(await setService(o.id, want))) {
+    return res.status(422).send(page("Not changed", `<section><h1>Mail service not changed</h1><p class="err">Only a certified letter that hasn't gone to PostGrid yet can switch between Certified and Certified + return receipt.</p><p><a href="/admin/orders/${o.id}">Back to order</a></p></section>`, { noindex: true }));
+  }
+  res.redirect(303, `/admin/orders/${o.id}`);
+});
+
 admin.get("/orders/:id", async (req, res) => {
   let o = await getOrder(String(req.params.id));
   if (!o) return res.status(404).send("No such order");
@@ -304,6 +314,10 @@ admin.get("/orders/:id", async (req, res) => {
       `<section>${backLink(`/admin?status=${o.is_test ? "tests" : o.status}`, `${o.is_test ? "Test" : o.status === "awaiting_payment" ? "Unpaid" : o.status[0].toUpperCase() + o.status.slice(1)} orders`)}<h1>${esc(o.id)}</h1>
       <p><b>${esc(PRODUCTS[o.product].name)}</b> · ${esc(o.status)} · ${o.free_offer ? `<span class="pill ok">FREE · first postcard</span> (reject with "Cancel without refund")` : `$${(o.price_cents / 100).toFixed(2)}${o.discount_cents ? ` (after $${(o.discount_cents / 100).toFixed(2)} first-order discount)` : ""}`} · ${esc(o.customer_email ?? "no email")} · via ${esc(o.source)} ${esc(o.client ?? "")}</p>
       ${EXTRA_SERVICE[o.product] ? `<p><span class="pill ok">USPS ${EXTRA_SERVICE[o.product] === "certified_return_receipt" ? "Certified + return receipt" : "Certified"}</span> ${o.delivered_at ? `<b>Delivered ${esc(deliveredDate(o.delivered_at))}</b> (USPS)${o.delivery_summary ? ` · ${esc(o.delivery_summary)}` : ""} · ` : ""}${o.tracking_number ? `Tracking <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${esc(o.tracking_number)}" target="_blank" rel="noopener">${esc(o.tracking_number)}</a>` : "Tracking number appears after PostGrid hands it to USPS."}</p>` : ""}
+      ${editable(o) && EXTRA_SERVICE[o.product] ? `<form method="post" action="/admin/orders/${o.id}/service" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="hidden" name="product" value="${o.product === "letter_certified_rr" ? "letter_certified" : "letter_certified_rr"}">
+        <button class="btn alt">Switch to ${o.product === "letter_certified_rr" ? "plain Certified (no return receipt)" : "Certified + return receipt"}</button>
+        <span class="soft">Before printing only. The price paid doesn't change; refund any difference in Stripe.${o.return_to_sendpaper && o.product === "letter_certified_rr" ? " Also removes Sendpaper as the return address." : ""}</span></form>` : ""}
       ${o.return_to_sendpaper ? `<p><span class="pill ok">Sendpaper as return address · +$${(RETURN_SERVICE_CENTS / 100).toFixed(2)}</span> The envelope's return address is ours (${esc(env.returnAddress ? [env.returnAddress.line1, env.returnAddress.city, env.returnAddress.state].join(", ") : "SENDPAPER_RETURN_ADDRESS NOT SET: Approve will fail")}). Get the signed return receipt (a green card in our mail, or the electronic one at USPS Tracking with the tracking number) and email a copy to ${esc(o.customer_email ?? "the customer (no email on the order)")}.</p>` : ""}
       <div class="grid"><div class="card"><b>To</b>${addressBlock(o.to_address)}</div><div class="card"><b>From</b>${addressBlock(o.from_address)}${o.return_to_sendpaper && env.returnAddress ? `<p style="margin:.5em 0 0"><b>On the envelope:</b></p>${addressBlock(envelopeFrom(o))}` : ""}</div></div>
       ${editable(o) ? addressForm(o, req.query.edit === "1") : ""}
