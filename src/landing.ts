@@ -8,7 +8,7 @@ import { ARTICLES } from "./articles.ts";
 // most of them sat "discovered, not indexed" or unknown to Google. The certified-mail hub and its spokes are pinned
 // (the SEO focus, see content-ops/seo/), then the newest other articles fill the row, so a new article shows up here
 // the day it publishes. Add new certified-mail spokes to PINNED_GUIDES.
-const PINNED_GUIDES = ["what-is-certified-mail", "how-to-send-certified-mail", "certified-mail-cost", "certified-mail-online", "certified-mail-labels", "certified-mail-vs-return-receipt", "registered-vs-certified-mail", "certified-mail-to-po-box"];
+const PINNED_GUIDES = ["what-is-certified-mail", "how-to-send-certified-mail", "certified-mail-cost", "certified-mail-online", "certified-mail-labels", "certified-mail-vs-return-receipt", "registered-vs-certified-mail", "certified-mail-to-po-box", "certified-mail-restricted-delivery"];
 const HOME_GUIDES_MAX = 6; // two rows of 3 (Ryan, 2026-12-15; was 9)
 // Kept off the homepage row (Ryan, 2026-12-15); still on /guides, in the footer and in the sitemap.
 const HOME_GUIDES_SKIP = ["certified-mail-online", "can-ai-send-mail", "certified-mail-vs-return-receipt"];

@@ -361,7 +361,7 @@ export const ARTICLES: Article[] = [
     },
     faqs: [
       ["Can I add a return receipt after mailing?", "No. USPS sells a return receipt only at the time of mailing, so decide before you send. With Certified Mail alone, you can still look up the delivery record with the tracking number."],
-      ["Is a return receipt the same as restricted delivery?", "No. [Restricted delivery](https://www.usps.com/ship/insurance-extra-services.htm) limits who can sign for the letter. A return receipt tells you who did sign."],
+      ["Is a return receipt the same as restricted delivery?", "No. [Restricted delivery](/certified-mail-restricted-delivery) limits who can sign for the letter. A return receipt tells you who did sign."],
       ["What does \"Return Receipt Requested\" mean on an envelope?", "The sender bought a green card return receipt. Whoever accepts the letter signs the card, and USPS mails it back to the sender as a record of who received it and when ([DMM 503, 6.1.1 and 6.1.3](https://pe.usps.com/text/dmm300/503.htm))."],
       [`I sent my letter with ${BRAND}. How do I get the delivery record?`, `Your order page shows the USPS tracking number once it's assigned, and you can look up delivery with it. For anything more, contact our support with your order number and we'll help you get the delivery record.`],
       ["Does a return receipt prove what was in the envelope?", "No. It records delivery and who signed, not the contents. Keep a copy of exactly what you sent."],
@@ -1347,7 +1347,7 @@ Sincerely,
         ps: [
           "**Weight.** Postage goes up by about $0.29 with each ounce, up to 3.5 oz for a letter. Weigh it at home, or let the clerk do it. A letter over 3.5 oz pays large-envelope prices ([DMM 101, 1.1](https://pe.usps.com/text/dmm300/101.htm)), which start at $1.69 for the first ounce ([Notice 123](https://pe.usps.com/text/dmm300/Notice123.htm)).",
           "**A return receipt.** It adds $2.91 or $4.65, and you have to buy it when you mail the letter ([DMM 503, 6.1.1](https://pe.usps.com/text/dmm300/503.htm)). Here's [when a return receipt is worth it](/certified-mail-vs-return-receipt).",
-          "**Restricted delivery or an adult signature.** Each one is listed at $14.35, about two and a half times the regular fee. Adult Signature works only with Priority Mail ([DMM 503, Exhibit 1.4.1](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Restricted delivery or an adult signature.** Each one is listed at $14.35, about two and a half times the regular fee. Here's [how restricted delivery works](/certified-mail-restricted-delivery). Adult Signature works only with Priority Mail ([DMM 503, Exhibit 1.4.1](https://pe.usps.com/text/dmm300/503.htm)).",
           "**A faster mail class.** Certified Mail also works with Priority Mail, but not with Priority Mail Express ([DMM 503, Exhibit 1.4.1](https://pe.usps.com/text/dmm300/503.htm)). A Priority Mail Flat Rate Envelope costs $13.90 at retail, so $19.45 with Certified Mail. Certified Mail itself doesn't speed anything up.",
         ],
       },
@@ -1429,7 +1429,7 @@ Sincerely,
         h: "Who can sign for certified mail at a PO box",
         ps: [
           "The box belongs to the person who signed the box application, or to the company or group they signed for ([DMM 508, 4.1.2](https://pe.usps.com/text/dmm300/508.htm)). Anyone else allowed to pick up its mail must be listed on that application, **PS Form 1093** ([DMM 508, 4.2.1](https://pe.usps.com/text/dmm300/508.htm)).",
-          "**Restricted Delivery** narrows this to one person. It's an add-on you buy when you mail the letter, and the letter must be addressed to a person by name, not a company ([DMM 503, 3.2.2](https://pe.usps.com/text/dmm300/503.htm)). Then only that person, or an agent they authorized in writing, can sign ([DMM 508, 1.1.8](https://pe.usps.com/text/dmm300/508.htm)).",
+          "**Restricted Delivery** narrows this to one person. It's an add-on you buy when you mail the letter, and the letter must be addressed to a person by name, not a company ([DMM 503, 3.2.2](https://pe.usps.com/text/dmm300/503.htm)). Then only that person, or an agent they authorized in writing, can sign ([DMM 508, 1.1.8](https://pe.usps.com/text/dmm300/508.htm)). More on [how restricted delivery works](/certified-mail-restricted-delivery).",
         ],
         table: {
           head: ["", "Certified Mail", "Certified Mail with Restricted Delivery"],
@@ -1498,6 +1498,131 @@ Sincerely,
       ["USPS: addressing mail", "https://pe.usps.com/text/dmm100/addressing-mail.htm"],
     ],
     sourceNote: "USPS rules checked December 19, 2026. USPS changes its rules from time to time; check its current pages before you mail.",
+  },
+  {
+    // Slate #10b (Ryan, 2026-12-19: "let's make restricted delivery the next article"). Ledger
+    // sources/certified-mail-restricted-delivery.md, QA qa/certified-mail-restricted-delivery.md. This page owns
+    // Restricted Delivery; the PO box page keeps its short RD paragraph + table and links here (rule 14). USPS fees
+    // stay on /certified-mail-cost (link only). We don't sell Restricted Delivery: the page says so.
+    slug: "certified-mail-restricted-delivery",
+    navLabel: "Certified mail restricted delivery",
+    kicker: "Certified mail",
+    title: "Certified mail restricted delivery: only the person you name can sign",
+    metaTitle: "Certified Mail Restricted Delivery: Who Can Sign, When to Use It",
+    description: "Restricted Delivery means only the person named on a certified letter, or their authorized agent, can sign for it. Who counts, how to buy it, when to use it.",
+    lede: "Ordinary certified mail can be signed by whoever answers. This add-on narrows it to one person.",
+    checked: "December 22, 2026",
+    published: "2026-12-22",
+    modified: "2026-12-22",
+    card: { cat: "proof", date: "2026-12-22", art: "restricted", label: "Restricted Delivery", blurb: "Only the person you name, or their agent, can sign. Who counts, how to buy it, and when it's worth it." },
+    answer: [
+      "**With Restricted Delivery, only the person you name on a certified letter can sign for it, or an agent they authorized** ([DMM 503, 3.2.2](https://pe.usps.com/text/dmm300/503.htm)). Without it, a family member, a coworker or a front desk can usually sign.",
+      "It's a USPS add-on you buy at the post office when you mail the letter. The letter must be addressed to a person by name, not a company.",
+    ],
+    sections: [
+      {
+        id: "first",
+        h: "First, who signs for ordinary certified mail",
+        ps: [
+          "**Certified Mail** gives you a USPS record of when your letter was delivered, including the signature of whoever accepted it ([DMM 503, 3.1.1](https://pe.usps.com/text/dmm300/503.htm)). More on [what certified mail proves, with examples](/what-is-certified-mail).",
+          "That signature doesn't have to be the addressee's. USPS's general rule is that mail can go to an employee, a competent family member, or anyone authorized to represent the addressee ([DMM 508, 1.4.1](https://pe.usps.com/text/dmm300/508.htm)). At an office, a receptionist or the mailroom may sign. At home, it may be a spouse or a roommate.",
+          "**Restricted Delivery** is how you take that choice away. You decide who may sign, and USPS delivers only to them.",
+        ],
+      },
+      {
+        id: "compare",
+        h: "Certified Mail vs. Certified Mail Restricted Delivery",
+        ps: ["Same letter, same tracking. The difference is who may sign:"],
+        table: {
+          head: ["", "Certified Mail", "Certified Mail Restricted Delivery"],
+          rows: [
+            ["Who can sign", "Usually anyone at the address who accepts mail: a family member, an employee, a front desk", "Only the named person, or an agent they authorized in writing"],
+            ["Who it can be addressed to", "A person or a company", "A person, by name"],
+            ["ID", "Not usually asked for", "USPS may ask the person signing for ID"],
+            ["If they're not there", "Someone else may sign; otherwise USPS leaves a notice", "USPS leaves a notice; the named person or their agent picks it up"],
+            ["Where to buy it", "A post office, or an online service", "A post office counter, when you mail it"],
+            ["Common uses", "Disputes, cancellations, notices to a company, replies to an agency", "A notice that one specific person must receive, such as a personal notice sent to a shared address or a busy office"],
+          ],
+        },
+        after: [
+          "**In one line:** use plain Certified Mail when anyone at the address can accept the letter for the person or company you're writing to. Add Restricted Delivery when one named person must sign.",
+          "These are common choices, not rules: if a contract, law or notice says how to send it, do that. Browse [ready-made certified letters by situation](/use-cases).",
+        ],
+      },
+      {
+        id: "who",
+        h: "Who can sign for a restricted delivery letter",
+        ps: ["USPS delivers a restricted letter only to the addressee or someone the addressee authorized in writing. It may ask for ID ([DMM 508, 1.1.8](https://pe.usps.com/text/dmm300/508.htm)). The same section lists who else counts:"],
+        after: [
+          "**An agent the addressee authorized.** Someone who often gets restricted mail can file **PS Form 3801**, or a letter to the postmaster, naming an agent ([DMM 508, 1.1.8](https://pe.usps.com/text/dmm300/508.htm)). A one-off authorization can be written on the delivery notice, **PS Form 3849**.",
+          "**A parent or guardian**, for a minor or a person under guardianship.",
+          "**An authorized person at a government office**, for officials of the executive, legislative and judicial branches, under the agency's own procedures.",
+          "**An authorized agent at a large organization.** USPS says mail for executives and famous people normally goes to an agent authorized to sign for it.",
+          "**The unit's mail clerk**, for a military commander addressed by name and title, if the clerk is named on DD Form 285.",
+          "**The warden or a designee**, for an inmate, when the inmate's own signature can't be obtained.",
+          "**Everyone named, together**, when a letter is addressed to two or more people. And for a letter to one person \"in care of\" another, either of them may sign.",
+        ],
+      },
+      {
+        id: "notthere",
+        h: "What happens if the person isn't there",
+        ps: [
+          "**Nobody else can take it for them.** In an apartment building or a hotel, ordinary mail can go to whoever receives mail for the building. That shortcut doesn't apply when the sender restricted delivery ([DMM 508, 1.1.7](https://pe.usps.com/text/dmm300/508.htm)).",
+          "Instead, USPS leaves a notice. If nobody picks the letter up or asks for redelivery, it goes back to the sender after 15 days ([DMM 508, 1.1.7](https://pe.usps.com/text/dmm300/508.htm)). Here's [what happens after you mail a certified letter](/how-to-send-certified-mail#after).",
+          "**Sending to a PO box?** It works the same way: only the named person or their agent can sign at the counter. More on [who signs at a PO box](/certified-mail-to-po-box#who).",
+        ],
+      },
+      {
+        id: "buy",
+        h: "How to send a letter with Restricted Delivery",
+        ps: ["Restricted Delivery has to be bought **when you mail the letter**. You can't add it later ([DMM 503, 1.4.1](https://pe.usps.com/text/dmm300/503.htm)). At the post office:"],
+        numbered: true,
+        after: [
+          "**Address the letter to a person by name.** USPS requires the addressee to be \"an individual (natural person) specified by name\" ([DMM 503, 3.2.2](https://pe.usps.com/text/dmm300/503.htm)). You can add the company on the next line.",
+          "**Fill in the Certified Mail form, PS Form 3800, and tick its Restricted Delivery box.** The form is free at the counter. Here's [what each part of the form is for](/certified-mail-labels).",
+          "**Tell the clerk you want Restricted Delivery,** or write \"Restricted Delivery\" on the envelope above the address and to the right of the return address ([DMM 503, 3.2.2](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Adding a return receipt? Tick the restricted delivery box on that form too.** On the green card, PS Form 3811, that box tells USPS restricted delivery applies ([DMM 503, 3.2.2](https://pe.usps.com/text/dmm300/503.htm)). The receipt then shows you who signed.",
+          "**Pay the fee and keep your receipt.** Restricted Delivery is priced on its own, on top of the Certified Mail fee and postage. The current fees are on our [certified mail cost](/certified-mail-cost) page.",
+        ],
+      },
+      {
+        id: "adult",
+        h: "Adult Signature Restricted Delivery is a different service",
+        ps: [
+          "The names are close, but it isn't the same thing. **Adult Signature Restricted Delivery** limits delivery to the named person or their agent, who must also be 21 or older. If they aren't 21, USPS returns it ([DMM 503, 8.1.1](https://pe.usps.com/text/dmm300/503.htm)).",
+          "USPS says it isn't sold at post office counters. You add it to a qualifying shipping label bought online ([USPS](https://www.usps.com/ship/insurance-extra-services.htm)). For an everyday letter, Certified Mail Restricted Delivery is the one you want.",
+          "Restricted Delivery also comes with a few other USPS services, such as Registered Mail and insurance over $500 ([USPS](https://www.usps.com/ship/insurance-extra-services.htm)). Here's [how registered and certified mail differ](/registered-vs-certified-mail).",
+        ],
+      },
+      {
+        id: "sendpaper",
+        h: `Can you get Restricted Delivery with ${BRAND}?`,
+        ps: [
+          `**No. ${BRAND} doesn't offer Restricted Delivery.** We print your letter and mail it by Certified Mail for ${CERT}, or ${RR} with a return receipt. Anyone who accepts mail at the address may sign.`,
+          "If one named person must sign, mail it from a post office counter with Restricted Delivery, using the steps above.",
+        ],
+      },
+    ],
+    cta: {
+      title: "Send a certified letter without the post office",
+      primary: ["Send a certified letter", "/send/certified"],
+      secondary: ["Ask your AI agent to send it", docsUrl("/quickstart")],
+    },
+    faqs: [
+      ["What does restricted delivery mean on certified mail?", "Only the person named on the letter, or an agent they authorized in writing, can sign for it. Without it, someone else at the address, such as a family member or an employee, can usually sign."],
+      ["Can someone else sign for restricted delivery mail?", "Only people USPS allows: an agent the addressee authorized in writing (on PS Form 3801, a letter to the postmaster or the delivery notice), a parent or guardian, or an authorized person in a few cases, such as a government office or a military unit."],
+      ["Can I send restricted delivery to a company?", "Not to the company itself. The letter must be addressed to a person by name. You can add the company on the next line. At a large organization, an agent the person authorized may still sign."],
+      ["Do I need a return receipt with restricted delivery?", "No, they're separate. Restricted Delivery controls who signs, and a [return receipt](/certified-mail-vs-return-receipt) shows you who did. If you buy both, tick the restricted delivery box on the return receipt form too."],
+      ["Can I add restricted delivery after I mail the letter?", "No. USPS sells it at the time of mailing only."],
+      ["How much does restricted delivery cost?", "It's an extra USPS fee on top of Certified Mail and postage. We list the current fee on our [certified mail cost](/certified-mail-cost) page."],
+      [`Can ${BRAND} send certified mail with restricted delivery?`, `No. We send Certified Mail, with or without a return receipt, but not Restricted Delivery. For that, mail it at a post office counter.`],
+    ],
+    sources: [
+      ["USPS Domestic Mail Manual 503: extra services at mailing (1.4.1), Certified Mail (3.1.1), Certified Mail Restricted Delivery (3.2.2), Adult Signature (8.1.1)", "https://pe.usps.com/text/dmm300/503.htm"],
+      ["USPS Domestic Mail Manual 508: accountable mail delivery (1.1.7), Restricted Delivery (1.1.8), delivery to others (1.4.1)", "https://pe.usps.com/text/dmm300/508.htm"],
+      ["USPS: insurance and extra services (Restricted Delivery, Adult Signature Restricted Delivery)", "https://www.usps.com/ship/insurance-extra-services.htm"],
+    ],
+    sourceNote: "USPS rules checked December 22, 2026. USPS changes its rules from time to time; check its current pages before you mail.",
   },
 ];
 
