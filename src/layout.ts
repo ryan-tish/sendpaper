@@ -138,7 +138,7 @@ const navCol = (name: string, links: NavLink[]) =>
   `<nav aria-label="${esc(name)}"><span class="fh">${esc(name)}</span>${links.map((l) => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join("")}</nav>`;
 function footer() {
   return `<div class="wrap"><footer class="site"><div class="fcols">
-${navCol("Send", [{ href: "/send/postcard", label: "Send a postcard" }, { href: "/send/letter", label: "Send a letter" }, { href: "/send/certified", label: "Send certified mail" }, { href: "/#pricing", label: "Pricing" }, { href: "/use-cases", label: "Use cases" }])}
+${navCol("Send", [{ href: "/send/postcard", label: "Send a postcard" }, { href: "/send/letter", label: "Send a letter" }, { href: "/send/certified", label: "Send certified mail" }, { href: "/#pricing", label: "Pricing" }, { href: "/use-cases", label: "Use cases" }, { href: "/track", label: "Track my order" }])}
 ${navCol("Guides", [...footerGuides, { href: "/guides", label: "All guides" }])}
 ${navCol("Compare", footerCompares)}
 ${navCol("Company", [{ href: "/enterprise", label: "Enterprise" }, { href: docsUrl(), label: "Docs" }, { href: "/terms", label: "Terms" }, { href: "/privacy", label: "Privacy" }, { href: "/content-policy", label: "Content policy" }])}

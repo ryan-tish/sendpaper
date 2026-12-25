@@ -14,6 +14,7 @@ import { startTelemetry } from "./telemetry.ts";
 import { web } from "./web.ts";
 import { quick } from "./quick.ts";
 import { enterprise } from "./enterprise.ts";
+import { track } from "./track.ts";
 import { subscribers } from "./subscribers.ts";
 import { goLink, shortLink, trackApi, trackViews } from "./stats.ts";
 import { pingIndexNow, PUBLIC_PATHS, seo } from "./seo.ts";
@@ -98,6 +99,7 @@ app.use(trackViews);
 app.use(docs);
 app.use(quick);
 app.use(enterprise); // /enterprise form (volume inquiries)
+app.use(track); // /track: email a customer their order links
 app.use(subscribers); // /unsubscribe (campaign emails)
 app.use(web);
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { composeEmail, trustpilotSnippet } from "./email.ts";
+import { composeEmail, composeOrderLinks, trustpilotSnippet } from "./email.ts";
 import type { OrderRow } from "./orders.ts";
 
 const base = {
@@ -30,8 +30,26 @@ test("paid: certified wording; a group gets one email for all its pieces", () =>
 
 test("mailed: tracking link when known, honest wording when not", () => {
   assert.match(composeEmail("mailed", { ...base, tracking_number: "9407111899223197428490" } as OrderRow).html, /tLabels=9407111899223197428490/);
-  assert.match(composeEmail("mailed", base).html, /once USPS assigns it/);
+  assert.match(composeEmail("mailed", base).html, /We'll email it to you as soon as it does/);
+  assert.match(composeEmail("mailed", { ...base, product: "postcard_4x6", express: true } as OrderRow).html, /We'll email it to you/);
   assert.doesNotMatch(composeEmail("mailed", { ...base, product: "postcard_4x6" } as OrderRow).html, /tracking/i);
+});
+
+// 2026-12-25: a tracking number that arrives after the "mailed" email gets its own email.
+test("tracking: the number and a USPS link, never the words of the mail", () => {
+  const t = composeEmail("tracking", { ...base, tracking_number: "9407111899223197428490" } as OrderRow);
+  assert.match(t.subject, /^Tracking number for your letter to /);
+  assert.match(t.html, /tLabels=9407111899223197428490/);
+  assert.doesNotMatch(t.html, /PRIVATE LETTER TEXT/);
+});
+
+test("order links: one link per order, status, nothing from the mail", () => {
+  const r = composeOrderLinks([{ ...base, id: "ord_a", status: "mailed", created_at: new Date("2026-12-20T12:00:00Z") } as OrderRow, { ...base, id: "ord_b", status: "paid", created_at: new Date("2026-12-21T12:00:00Z") } as OrderRow]);
+  assert.match(r.html, /\/o\/ord_a/);
+  assert.match(r.html, /\/o\/ord_b/);
+  assert.match(r.html, /Mailed/);
+  assert.match(r.html, /Paid, waiting to print/);
+  assert.doesNotMatch(r.html, /PRIVATE LETTER TEXT/);
 });
 
 test("refunded: amount and the operator's reason, escaped", () => {

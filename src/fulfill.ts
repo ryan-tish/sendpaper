@@ -10,6 +10,7 @@
 //   cancellation.reason = "invalid_content".
 import { BASE_URL, BRAND, env, EXTRA_SERVICE, isLetter, postcardSpec } from "./config.ts";
 import { pool } from "./db.ts";
+import { emailCustomer } from "./email.ts";
 import { envelopeFrom, getOrder, PRINT_RESET_NOTE, printsInColor, setStatus, type OrderRow, type SenderAddress } from "./orders.ts";
 import { esc, frontMarkup, letterParagraphs, MESSAGE_FONTS } from "./render.ts";
 
@@ -145,8 +146,16 @@ export async function syncPrint(orderId: string) {
   await recordPrint(o.id, { print_status: job.status, print_error: err });
   // USPS tracking appears once the piece is accepted (certified letters always get one).
   const tracking = trackingNumber(job);
-  if (tracking && tracking !== o.tracking_number) await pool.query("UPDATE orders SET tracking_number = $2 WHERE id = $1", [o.id, tracking]);
+  const newTracking = Boolean(tracking && tracking !== o.tracking_number);
+  if (newTracking) await pool.query("UPDATE orders SET tracking_number = $2 WHERE id = $1", [o.id, tracking]);
   if (o.status === "printing" && MAILED.has(job.status)) return setStatus(o.id, "mailed", `PostGrid ${job.status}`);
+  // The number came after the "mailed" email (which then said it was coming): email it once (key tracking:<id>).
+  // Only when that email went out with no number, so nobody gets a number they already have.
+  if (newTracking && !o.tracking_number && o.status === "mailed") {
+    const fresh = await getOrder(o.id);
+    if (fresh) await emailCustomer("tracking", fresh);
+    return fresh;
+  }
   return getOrder(o.id);
 }
 

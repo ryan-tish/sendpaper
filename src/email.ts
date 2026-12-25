@@ -12,7 +12,7 @@ import { senderKey, type OrderRow } from "./orders.ts";
 // created and still not paid, sent by startUnpaidReminders below. Never repeated.
 // "payment_failed" (Ryan, 2026-11-07, after Stripe flagged a payment): sent by hand from the admin order page when Stripe did
 // NOT take the money. Deliberately no names, addresses or product: only the order number (Ryan: "just the order").
-type Kind = "paid" | "mailed" | "delivered" | "refunded" | "unpaid" | "payment_failed";
+type Kind = "paid" | "mailed" | "tracking" | "delivered" | "refunded" | "unpaid" | "payment_failed";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const orderUrl = (id: string) => `${BASE_URL}/o/${id}`;
@@ -129,8 +129,8 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
   if (kind === "mailed") {
     const tracking = o.tracking_number
       ? `USPS tracking number: <b>${esc(o.tracking_number)}</b>. <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(o.tracking_number)}" style="color:#0f7a52">Track it on usps.com</a>.`
-      : certified
-        ? `Your USPS tracking number will appear on your order page once USPS assigns it.`
+      : certified || o.express
+        ? `USPS hasn't assigned your tracking number yet. We'll email it to you as soon as it does, and it will also appear on your order page.`
         : "";
     return {
       subject: `Your ${noun(o)} to ${o.to_address.name} is in the mail`,
@@ -138,6 +138,17 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
         `Your ${pieceName(o)} to <b>${to}</b> has been printed and handed over for mailing.`,
         `${o.express ? "Express mail usually arrives in 2–3 days" : "First-Class mail usually arrives in 1–5 business days"}, though USPS doesn't guarantee delivery times.`,
         ...(tracking ? [tracking] : []),
+      ], { href: orderUrl(o.id), label: "View your order" }),
+    };
+  }
+  if (kind === "tracking") {
+    // A tracking number that arrived after the "mailed" email went out without one (fulfill.ts syncPrint).
+    const num = o.tracking_number ?? "";
+    return {
+      subject: `Tracking number for your ${noun(o)} to ${o.to_address.name}`,
+      html: layout("Your tracking number is ready.", [
+        `USPS has assigned a tracking number to your ${pieceName(o)} to <b>${to}</b>.`,
+        `USPS tracking number: <b>${esc(num)}</b>. <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(num)}" style="${LINK}">Track it on usps.com</a>.`,
       ], { href: orderUrl(o.id), label: "View your order" }),
     };
   }
@@ -297,4 +308,28 @@ export function startUnpaidReminders() {
   };
   setTimeout(() => tick().catch(console.error), 60 * 1000).unref();
   setInterval(() => tick().catch(console.error), 10 * 60 * 1000).unref();
+}
+
+
+// "Track my order" (Ryan, 2026-12-25): the /track page emails a customer the links to their orders. Goes only to the
+// address that placed them, so it may name recipients like the other order emails; never the words of the mail.
+const STATUS_NAME: Record<string, string> = { awaiting_payment: "Not paid yet", paid: "Paid, waiting to print", printing: "Printing", mailed: "Mailed", cancelled: "Cancelled", refunded: "Refunded" };
+export function composeOrderLinks(orders: OrderRow[]) {
+  const items = orders.map((o) => {
+    const when = new Date(o.created_at as unknown as string).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+    const status = o.delivered_at ? "Delivered" : STATUS_NAME[o.status] ?? o.status;
+    return `<a href="${orderUrl(o.id)}" style="${LINK}">${esc(PRODUCTS[o.product].name)} to ${esc(o.to_address.name)}</a> · ${status} · ${when}`;
+  });
+  return {
+    subject: `Your ${BRAND} orders`,
+    html: layout("Here are your orders.", [
+      `You asked for links to the orders placed with this email address. Each link opens that order's page, with its status and tracking.`,
+      list("Your orders", items),
+      `Didn't ask for this? You can ignore this email; nobody else can see these links unless you share them.`,
+    ]),
+  };
+}
+export async function sendOrderLinks(email: string, orders: OrderRow[]) {
+  const { subject, html } = composeOrderLinks(orders);
+  return send(email, subject, html);
 }
