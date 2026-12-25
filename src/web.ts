@@ -147,40 +147,95 @@ const EDIT_JS = `<script>(function () {
 const kindOf = (o: OrderRow): "letter" | "postcard" => (isLetter(o.product) ? "letter" : "postcard");
 const formPath = (o: OrderRow) => `/send/${isLetter(o.product) ? (EXTRA_SERVICE[o.product] ? "certified" : "letter") : "postcard"}`;
 
-// Order tracker on a paid order's page (Ryan, 2026-12-25): Received → Printed → Mailed → Delivered, top to bottom with
-// arrows between; done steps green with a check, the current one a filled green dot, later ones grey; cancelled or
-// refunded shows one red step. "Delivered" is only known from USPS tracking (`delivered_at`, certified letters).
-export const TRACK_CSS = `.track { list-style: none; margin: 18px 0 22px; padding: 0; max-width: 520px; }
-.track li { display: grid; grid-template-columns: 30px 1fr; column-gap: 14px; }
-.track .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--rule); color: var(--soft); background: var(--paper); font-size: 15px; font-weight: 700; }
-.track .done .dot { background: var(--ok); border-color: var(--ok); color: var(--btn-fg); }
-.track .now .dot { border-color: var(--ok); box-shadow: 0 0 0 4px var(--ok-bg); }
-.track .now .dot::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ok); }
-.track .bad .dot { background: var(--bad); border-color: var(--bad); color: #fff; }
-.track .arrow { grid-column: 1; justify-self: center; display: flex; flex-direction: column; align-items: center; padding: 3px 0; color: var(--rule); }
-.track .arrow::before { content: ""; width: 2px; height: 16px; background: currentColor; }
-.track .arrow::after { content: ""; border: 6px solid transparent; border-top: 7px solid currentColor; border-bottom: 0; }
-.track .arrow.on { color: var(--ok); }
-.track b { display: block; line-height: 30px; }
-.track .todo b { color: var(--soft); font-weight: 500; }
-.track .bad b { color: var(--bad); }
-`;
+// Paid order page = design C (Ryan picked it 2026-12-25 from the canvas https://claude.ai/artifact/U7rCRN2Qn2R89vr5xomxPb):
+// a green sidebar with the tracker (Received → Printed → Mailed → Delivered, arrows down, labels only) and the USPS
+// tracking number, and beside it the title, one row of To / From / Paid, a one-line Trustpilot ask and the support
+// line. Done steps: white circle with a green check; the step underway: lime ring; later steps: faint outline.
+// Cancelled or refunded: the sidebar turns red with one ✕ step. No print preview after payment (PII).
+export const TRACK_CSS = `section.op-sec { padding-block: 32px 0; }
+@media (max-width: 720px) { section.op-sec { padding-block: 20px 0; } .op-side { max-width: none; } }
+.op { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+.op-side { flex: 1 1 240px; max-width: 280px; box-sizing: border-box; background: #0f7a52; color: #fff; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+:root[data-theme="dark"] .op-side { background: #11402e; }
+.op-side.bad { background: #b3261e; }
+.op-side h2 { margin: 0; font-size: .82rem; font-weight: 600; color: #eef9f3; letter-spacing: 0; }
+.op-side a { color: #fff; }
+.track { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.track li { display: flex; align-items: center; gap: 12px; }
+.track .dot { flex: none; width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; border: 2px solid rgba(255,255,255,.45); }
+.track .done .dot { background: #fff; border-color: #fff; color: #0f7a52; }
+.track .now .dot { border-color: #8fd16a; box-shadow: 0 0 0 4px rgba(143,209,106,.25); }
+.track .now .dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #8fd16a; }
+.track .bad .dot { background: #fff; border-color: #fff; color: #b3261e; }
+.track b { font-weight: 600; }
+.track .todo b { font-weight: 500; color: rgba(255,255,255,.85); }
+.track .arrow { width: 28px; gap: 0; display: flex; flex-direction: column; align-items: center; padding: 2px 0; color: rgba(255,255,255,.4); }
+.track .arrow::before { content: ""; width: 2px; height: 14px; background: currentColor; }
+.track .arrow::after { content: ""; border: 5px solid transparent; border-top: 6px solid currentColor; border-bottom: 0; }
+.track .arrow.on { color: #8fd16a; }
+.op-trk { border-top: 1px solid rgba(255,255,255,.25); padding-top: 14px; display: flex; flex-direction: column; gap: 2px; }
+.op-trk span { font-size: .8rem; color: #eef9f3; }
+.op-trk a, .op-trk em { font-family: var(--mono, "Geist Mono", monospace); font-size: .82rem; font-style: normal; overflow-wrap: anywhere; }
+.op-main { flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.op-main h1 { margin: 4px 0 0; font-size: clamp(1.6rem, 3vw, 1.9rem); line-height: 1.15; }
+.op-id { font-family: var(--mono, "Geist Mono", monospace); font-size: .78rem; color: var(--soft); }
+.op-grid { border: 1px solid var(--rule); border-radius: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.op-grid > div { padding: 16px 18px; }
+.op-grid h2 { margin: 0 0 6px; font-size: .82rem; font-weight: 600; color: var(--soft); letter-spacing: 0; }
+.op-grid p { margin: 0; }
+.op-grid .rl { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+.op-grid .rt { font-weight: 600; border-top: 1px solid var(--rule); padding-top: 6px; margin-top: 6px; }
+.op-grid .off { color: var(--green); }
+.op-tp { background: var(--tint); border-radius: 12px; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.op-tp .btn { min-height: 44px; }
+.op-note { margin: 0; font-size: .92rem; }`;
+
+const usps = (n: string) => `<a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${esc(n)}" target="_blank" rel="noopener">${esc(n)}</a>`;
+
 export function orderTracker(o: OrderRow): string {
   if (o.status === "cancelled" || o.status === "refunded")
     return `<ol class="track" aria-label="Order status"><li class="bad"><span class="dot" aria-hidden="true">✕</span><b>${o.status === "refunded" ? "Refunded" : "Cancelled"}</b></li></ol>`;
   const delivered = Boolean(o.delivered_at);
   // Steps finished: paid = Received; printing = Received (Printed is underway); mailed = up to Mailed; delivered = all.
-  // Labels only, no notes under them (Ryan, 2026-12-25); the delivery date rides on the Delivered label.
   const done = delivered ? 4 : ({ paid: 1, printing: 1, mailed: 3 } as Record<string, number>)[o.status] ?? 0;
   const steps = ["Received", "Printed", "Mailed", delivered ? `Delivered ${deliveredDate(o.delivered_at!)}` : "Delivered"];
   return `<ol class="track" aria-label="Order status">${steps
     .map((name, i) => {
       const n = i + 1;
       const cls = n <= done ? "done" : n === done + 1 ? "now" : "todo";
-      const arrow = n < steps.length ? `<span class="arrow${n <= done ? " on" : ""}" aria-hidden="true"></span>` : "";
-      return `<li class="${cls}"${cls === "now" ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true">${cls === "done" ? "✓" : ""}</span><b>${esc(name)}</b>${arrow}</li>`;
+      const arrow = n < steps.length ? `<li class="arrow${n <= done ? " on" : ""}" aria-hidden="true"></li>` : "";
+      return `<li class="${cls}"${cls === "now" ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true">${cls === "done" ? "✓" : ""}</span><b>${esc(name)}</b></li>${arrow}`;
     })
     .join("")}</ol>`;
+}
+
+function paidOrderSection(o: OrderRow, p: ReturnType<typeof publicOrder>) {
+  const closed = o.status === "cancelled" || o.status === "refunded";
+  const tracked = Boolean(EXTRA_SERVICE[o.product]) || o.express;
+  const trk = tracked && !closed
+    ? `<div class="op-trk"><span>USPS tracking${o.express ? " · Priority Mail" : ""}</span>${o.tracking_number ? usps(o.tracking_number) : "<em>Not assigned yet</em>"}</div>`
+    : "";
+  const paidOn = o.paid_at ? ` · Paid ${new Date(o.paid_at).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric" })}` : "";
+  const rr = EXTRA_SERVICE[o.product] === "certified_return_receipt";
+  const notes = [
+    o.return_to_sendpaper ? `The signed return receipt goes to ${BRAND}. We'll email you a copy of it once the letter is signed for.` : "",
+    rr && o.tracking_number && !o.return_to_sendpaper ? `Return receipt: once the letter is delivered, open USPS Tracking with this number, choose Return Receipt (Electronic) and enter your email; USPS emails you the signed receipt as a PDF. Can't get it? Email us with your order number.` : "",
+    tracked && !o.tracking_number && !closed && o.customer_email ? "We'll email you the tracking number as soon as USPS assigns it." : "",
+  ].filter(Boolean);
+  return `<div class="op">
+    <aside class="op-side${closed ? " bad" : ""}"><h2>${closed ? "Order status" : "Where it is"}</h2>${orderTracker(o)}${trk}</aside>
+    <div class="op-main">
+      <div><span class="op-id">Order ${esc(o.id)}${paidOn}</span><h1>${esc(p.product_name)} to ${esc(o.to_address.name)}</h1></div>
+      <div class="op-grid">
+        <div><h2>To</h2><p>${addressBlock(o.to_address)}</p></div>
+        <div><h2>From</h2><p>${addressBlock(o.from_address)}</p>${o.return_to_sendpaper ? `<p class="soft" style="margin-top:.5em;font-size:.88rem">On the envelope, the return address is ${BRAND}'s US address, with your name on it.</p>` : ""}</div>
+        <div><h2>${closed ? "Charged" : "Paid"}</h2>${priceLines(o).map((l) => `<div class="rl${l.kind === "discount" ? " off" : ""}"><span>${esc(l.label)}</span><span>${l.cents < 0 ? "−" : ""}$${(Math.abs(l.cents) / 100).toFixed(2)}</span></div>`).join("")}<div class="rl rt"><span>Total</span><span>${esc(p.price.display)}</span></div></div>
+      </div>
+      ${notes.map((n) => `<p class="op-note soft">${esc(n)}</p>`).join("")}
+      ${PAID_STATES.has(o.status) ? `<div class="op-tp"><span><b>Like using ${esc(BRAND)}?</b> <span class="soft">A quick Trustpilot review helps other people find us.</span></span><a class="btn" href="${TRUSTPILOT_REVIEW_URL}" target="_blank" rel="noopener">Review us</a></div>` : ""}
+      <p class="soft" style="margin:0">Something wrong? ${o.status === "paid" ? `Email ${esc(SUPPORT_EMAIL)} with your order id before it's printed.` : `Email ${esc(SUPPORT_EMAIL)} with your order id.`}</p>
+    </div>
+  </div>`;
 }
 
 web.get("/o/:id", async (req, res) => {
@@ -192,10 +247,11 @@ web.get("/o/:id", async (req, res) => {
   const paid = o.status !== "awaiting_payment";
   // Back from Stripe Checkout and paid: report it to OpenAI ads if this visitor came from one (analytics.ts).
   const adFrame = req.query.session_id && PAID_STATES.has(o.status) ? adConversionFrame(req.headers.cookie, o.id, o.price_cents) : "";
+  if (paid) return res.send(page(`Order ${o.id} — ${BRAND}`, `<style>${TRACK_CSS}</style><section class="op-sec">${paidOrderSection(o, p)}${EDIT_JS}${adFrame}</section>`, { noindex: true }));
   res.send(
     page(
       `Order ${o.id} — ${BRAND}`,
-      `<style>${STEPPER_CSS}${TRACK_CSS}</style><style>.receipt { display: grid; gap: 10px; max-width: 420px; padding: 22px 24px; } .receipt .rl { display: flex; justify-content: space-between; gap: 16px; font-size: .95rem; } .receipt .rl span:last-child { font-variant-numeric: tabular-nums; } .receipt .off { color: var(--green); } .receipt .rt { border-top: 1px solid var(--rule); padding-top: 10px; font-weight: 600; font-size: 1.05rem; }</style>
+      `<style>${STEPPER_CSS}</style><style>.receipt { display: grid; gap: 10px; max-width: 420px; padding: 22px 24px; } .receipt .rl { display: flex; justify-content: space-between; gap: 16px; font-size: .95rem; } .receipt .rl span:last-child { font-variant-numeric: tabular-nums; } .receipt .off { color: var(--green); } .receipt .rt { border-top: 1px solid var(--rule); padding-top: 10px; font-weight: 600; font-size: 1.05rem; }</style>
       <section${paid ? "" : ' class="flow"'}>${o.status === "awaiting_payment" ? `<div class="toprow">${o.batch_id ? "" : `<a class="back-link editOrder" href="${esc(editHref(o))}">← Back to edit</a>`}${stepNav(kindOf(o), 3)}</div>` : `<span class="eyebrow">Order ${esc(o.id)}</span>`}
         <h1>${esc(p.product_name)} to ${esc(o.to_address.name)}</h1>
         ${paid ? orderTracker(o) : ""}
