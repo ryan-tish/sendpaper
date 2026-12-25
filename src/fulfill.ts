@@ -158,6 +158,25 @@ export async function printProofUrl(o: OrderRow): Promise<string | null> {
   return job?.url ?? null;
 }
 
+// PostGrid often adds the USPS tracking number after the piece is already marked mailed, when the 15-minute sync below
+// has stopped looking at it (2026-12-25). So tracked mail (certified, express) without a number keeps being checked,
+// for 45 days after mailing.
+export async function syncMissingTracking() {
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT id FROM orders WHERE status = 'mailed' AND print_id IS NOT NULL AND tracking_number IS NULL AND NOT is_test
+       AND (product = ANY($1) OR express) AND COALESCE(mailed_at, created_at) > now() - interval '45 days'
+     ORDER BY mailed_at LIMIT 200`,
+    [Object.keys(EXTRA_SERVICE)],
+  );
+  let found = 0;
+  for (const r of rows) {
+    const o = await syncPrint(r.id).catch((e) => void console.error("tracking sync", r.id, e.message));
+    if (o?.tracking_number) found++;
+  }
+  if (rows.length) console.log(`tracking sync: ${rows.length} without a number, ${found} found`);
+  return { checked: rows.length, found };
+}
+
 // Free Render instances sleep, so this only runs while awake; opening /admin also syncs.
 export function startPrintSync() {
   if (postgridMode() === "off") return;
@@ -166,4 +185,8 @@ export function startPrintSync() {
     for (const r of rows) await syncPrint(r.id).catch((e) => console.error("print sync", r.id, e.message));
   };
   setInterval(() => tick().catch(console.error), 15 * 60 * 1000).unref();
+  // Every 3 hours, and a minute after boot (each deploy restarts the clock).
+  const tracking = () => syncMissingTracking().catch((e) => console.error("tracking sync", e.message));
+  setTimeout(tracking, 60 * 1000).unref();
+  setInterval(tracking, 3 * 60 * 60 * 1000).unref();
 }
