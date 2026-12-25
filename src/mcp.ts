@@ -12,6 +12,7 @@ import {
   AddressSchema,
   CreateLetterSchema,
   CreatePostcardSchema,
+  IdempotencyConflict,
   MAX_RECIPIENTS,
   RecipientsSchema,
   batchSummary,
@@ -117,7 +118,7 @@ const addressProblem = (e: AddressCheckError) => ({
   isError: true as const,
   content: [{ type: "text" as const, text: `${e.message} Nothing was ordered. Ask the user for the corrected address (usually the apartment or suite number), then call this tool again. If the user is sure the address is right, they can send it from the web form at sendmypaper.com/send, which lets them send anyway.` }],
 });
-const orAddressProblem = <T,>(work: () => Promise<T>) => work().catch((e) => { if (e instanceof AddressCheckError) return addressProblem(e); throw e; });
+const orAddressProblem = <T,>(work: () => Promise<T>) => work().catch((e) => { if (e instanceof AddressCheckError) return addressProblem(e); if (e instanceof IdempotencyConflict) return { isError: true as const, content: [{ type: "text" as const, text: e.message }] }; throw e; });
 
 function nextStep(o: ReturnType<typeof publicOrder>) {
   const off = o.discount ? ` That includes ${o.discount.display} as their first order.` : "";
@@ -240,7 +241,7 @@ function build(client: string | undefined) {
         const g = await createGroupOrders(recipients, (to: Address, _key, batch_id) => createOrder({ ...input, to, content, batch_id, product: letterProduct(certified), source: "mcp", client }), undefined, false, { source: "mcp", client });
         return groupResult(g.batchId, g.orders);
       }
-      const { order } = await createOrder({ ...input, content, product: letterProduct(certified), source: "mcp", client });
+      const { order } = await createOrder({ ...input, content, request_content: input.content, product: letterProduct(certified), source: "mcp", client });
       const o = publicOrder(order);
       return result(o, nextStep(o), await previewBlock(order));
     }),

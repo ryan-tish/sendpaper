@@ -7,7 +7,7 @@ export const docs = Router();
 
 const example = `curl ${BASE_URL}/v1/postcards \\
   -H "Content-Type: application/json" \\
-  -H "Idempotency-Key: bday-sam-2026" \\
+  -H "Idempotency-Key: 5f0c9a52-7d3e-4b1a-9c64-2e8b7f1d0a36" \\
   -d '{
     "size": "4x6",
     "to":   { "name": "Sam Rivera", "line1": "12 Oak St", "city": "Austin", "state": "TX", "zip": "78701" },
@@ -40,7 +40,7 @@ docs.get("/docs", (_req, res) => {
       `<section><span class="eyebrow">REST · JSON · no API key</span><h1>API reference</h1>
       <p class="soft">Base URL <code>${esc(BASE_URL)}/v1</code>. Create an order, send the person to <code>checkout_url</code>, and we mail it once they pay. Agents can use the same thing over MCP at <code>${esc(BASE_URL)}/mcp</code> (<a href="/agents">setup</a>).</p></section>
       <section><h2>Create a postcard</h2><p><code>POST /v1/postcards</code></p><pre><code>${esc(example)}</code></pre>
-        <p class="soft">Response <code>201</code> (or <code>200</code> when the <code>Idempotency-Key</code> was already used — you get the original order back, never a duplicate):</p><pre><code>${esc(response)}</code></pre></section>
+        <p class="soft">Response <code>201</code> (or <code>200</code> when you repeat the same request with the same <code>Idempotency-Key</code>: you get the original order back, never a duplicate; a key already used for a different request gets <code>409</code>):</p><pre><code>${esc(response)}</code></pre></section>
       <section><h2>Fields</h2><div class="scroll"><table>
         <tr><th>Field</th><th>Notes</th></tr>
         <tr><td><code>size</code></td><td>Postcards only: <code>4x6</code> (default), <code>6x9</code> or <code>6x11</code>.</td></tr>

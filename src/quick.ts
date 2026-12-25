@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import express, { Router } from "express";
 import { BASE_URL, BRAND, PRODUCTS, type ProductId, letterProduct, type Certified, isLetter, postcardProduct } from "./config.ts";
 import { page } from "./layout.ts";
-import { CreateLetterSchema, CreatePostcardSchema, createOrder, orderPrice } from "./orders.ts";
+import { CreateLetterSchema, CreatePostcardSchema, createOrder, IdempotencyConflict, orderPrice } from "./orders.ts";
 import { AddressCheckError } from "./addresscheck.ts";
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 import { addressBlock, esc, letterPages, postcardBack, postcardFront, PRINT_CSS } from "./render.ts";
@@ -195,6 +195,8 @@ quick.post("/quick", async (req, res) => {
     if (e instanceof AddressCheckError) {
       return res.status(422).send(fixPage(q, e.fields.map((f) => ({ param: f.field === "from" ? "from_line1, from_line2" : "to_line1, to_line2", message: f.message }))));
     }
+    // The page's one-time code was used for something else: show the review page again with a fresh one.
+    if (e instanceof IdempotencyConflict) return res.redirect(303, `/quick?${new URLSearchParams(q).toString()}`);
     throw e;
   }
   res.redirect(303, order.status === "awaiting_payment" ? `/o/${order.id}/pay` : `/o/${order.id}`);

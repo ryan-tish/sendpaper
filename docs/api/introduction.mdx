@@ -13,7 +13,9 @@ Prefer Postman? Every endpoint is in the public [Sendpaper workspace](https://ww
 
 ## Idempotency
 
-Send an `Idempotency-Key` header (or an `idempotency_key` field) on create calls. A repeat with the same key returns the original order with status `200` instead of `201`, so retries never double-mail.
+Send an `Idempotency-Key` header (or an `idempotency_key` field) on create calls. Use a new random value for each order, such as a UUID. Repeating the same request with the same key returns the original order with status `200` instead of `201`, so retries never double-mail.
+
+A key that was already used for a different request returns `409` with type `idempotency_conflict`. Send the request again with a new key.
 
 ## Errors
 
@@ -41,6 +43,6 @@ Addresses are checked against USPS data before an order is created, so mail is n
 | Status | When |
 | --- | --- |
 | `404` | No such order |
-| `409` | Order can't be cancelled (already paid or closed) |
+| `409` | Order can't be cancelled (already paid or closed), or the idempotency key was already used for a different request (`idempotency_conflict`) |
 | `422` | Invalid request; see `fields` |
 | `500` | Our side. Retry with the same idempotency key. |

@@ -498,7 +498,7 @@ ${BRAND} prints and mails real postcards and letters to US addresses through USP
 
 ## The flow
 1. **Confirm with your user** the recipient's address, their return address and the exact wording. If you wrote the words, show them first.
-2. **Create the order** (create_postcard or create_letter, or POST /v1/postcards or /v1/letters). Send an idempotency key so a retry doesn't make a second order.
+2. **Create the order** (create_postcard or create_letter, or POST /v1/postcards or /v1/letters). Send a random idempotency key (e.g. a UUID) so a retry doesn't make a second order.
 3. **Show the price and the preview** before anything is paid: preview_url is the exact print preview page.
 4. **Pay, only after your user approves this purchase and its price:** either call pay_order with a Stripe shared payment token for the order's exact amount (e.g. via Stripe Link), or give your user the checkout_url to pay themselves.
 5. **Track it** with get_order or the order_url. A person reviews every order before printing; certified letters get a USPS tracking number once it's assigned.

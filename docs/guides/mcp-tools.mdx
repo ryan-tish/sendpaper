@@ -27,7 +27,7 @@ description: "The tools Sendpaper exposes to your agent."
 <ParamField path="content.message" type="string" required>The message on the back, up to 600 characters.</ParamField>
 <ParamField path="content.message_font" type="string" default="handwriting">`handwriting`, `serif` or `sans`.</ParamField>
 <ParamField path="express" type="boolean" default="false">USPS Priority Mail, usually 2–3 days with tracking, for an extra charge (see `get_pricing`).</ParamField>
-<ParamField path="idempotency_key" type="string">Any unique string; a retry with the same key returns the original order.</ParamField>
+<ParamField path="idempotency_key" type="string">A random unique string, such as a UUID. Retrying the same request with the same key returns the original order; a key already used for a different request is refused.</ParamField>
 
 ## create_letter
 

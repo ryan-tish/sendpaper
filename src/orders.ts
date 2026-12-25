@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { envelopeFrom } from "./config.ts";
 import { BASE_URL, COLOR_LETTER_CENTS, EXPRESS_CENTS, EXTRA_SERVICE, RETURN_SERVICE_CENTS, returnServiceOn, firstOrderDiscount, LIMITS, POSTCARD_SIZE_NAMES, PRODUCTS, US_STATES, isLetter, isSenderCountry, type ProductId } from "./config.ts";
@@ -163,7 +163,7 @@ const common = {
     .trim()
     .max(120)
     .optional()
-    .describe("Any unique string; retrying with the same key returns the original order instead of creating a duplicate"),
+    .describe("A random unique string, e.g. a UUID; retrying the same request with the same key returns the original order instead of creating a duplicate. A key already used for a different request is refused"),
 };
 
 // Express: USPS Priority Mail (2–3 days, tracked) instead of First-Class. Not combinable with Certified Mail.
@@ -223,6 +223,7 @@ export type OrderRow = {
   source: string;
   client: string | null;
   idempotency_key: string | null;
+  request_hash?: string | null;
   stripe_session: string | null;
   stripe_payment: string | null;
   operator_note: string | null;
@@ -259,6 +260,8 @@ type CreateInput = {
   to: Address;
   from: SenderAddress;
   content: object;
+  // The content as the caller sent it, when `content` was changed since (a linked PDF gets a new stored copy each time).
+  request_content?: object;
   customer_email?: string;
   idempotency_key?: string;
   source: "web" | "api" | "mcp";
@@ -273,6 +276,33 @@ type CreateInput = {
   return_to_sendpaper?: boolean;
   batch_id?: string;
 };
+
+// Idempotency keys are shared by every caller (there are no accounts), so a key alone must never open an order: it
+// holds names, addresses and the letter. Only a repeat of the SAME request gets the order back (2026-12-25).
+export class IdempotencyConflict extends Error {
+  constructor() {
+    super("This idempotency key was already used for a different request. Use a new random key, e.g. a UUID.");
+  }
+}
+type RequestParts = Pick<CreateInput, "product" | "to" | "from" | "content" | "customer_email" | "express" | "return_to_sendpaper">;
+// Keys sorted, because jsonb doesn't keep the order they were written in.
+const canonical = (v: unknown): unknown =>
+  Array.isArray(v) ? v.map(canonical)
+  : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, canonical(x)]))
+  : v;
+export function requestHash(r: RequestParts) {
+  const parts = [r.product, r.to, r.from, r.content, r.customer_email ?? null, Boolean(r.express), Boolean(r.return_to_sendpaper)];
+  return createHash("sha256").update(JSON.stringify(canonical(parts))).digest("hex");
+}
+const inputHash = (i: CreateInput) => requestHash({ ...i, content: i.request_content ?? i.content });
+export function isSameRequest(o: OrderRow, i: CreateInput) {
+  // A group member's order links to the whole group, so a single request never gets one back (or the reverse).
+  if (Boolean(o.batch_id) !== Boolean(i.batch_id)) return false;
+  if (o.request_hash) return o.request_hash === inputHash(i);
+  // Orders from before request_hash: compare what was stored. The email is left out (Stripe may have filled it in).
+  const old = { product: o.product, to: o.to_address as Address, from: o.from_address, content: o.content, express: o.express, return_to_sendpaper: o.return_to_sendpaper };
+  return requestHash(old) === requestHash({ ...i, customer_email: undefined });
+}
 
 // A letter printed in color (a photo, or a PDF with color on) and express delivery cost extra; everything else is
 // the product's list price.
@@ -360,6 +390,14 @@ export async function createGroupOrders(
   sendAnyway = false,
   ctx: CheckContext = {},
 ): Promise<{ batchId: string; orders: OrderRow[]; existing: boolean }> {
+  // A reused key: the earlier group must fit inside this one, or its page would show this caller other recipients.
+  // (Each order's details are compared in createOrder, earlier ones first, before anything new is written.)
+  if (key) {
+    const keys = Array.from({ length: MAX_RECIPIENTS }, (_, i) => `${key}:${i}`);
+    const { rows } = await pool.query<OrderRow>("SELECT * FROM orders WHERE idempotency_key = ANY($1)", [keys]);
+    const batch = rows[0]?.batch_id;
+    if (rows.length && (!batch || rows.length > recipients.length || rows.some((r) => r.batch_id !== batch))) throw new IdempotencyConflict();
+  }
   // Every recipient is checked before the first order is written, so a bad address never leaves half a group behind.
   const overrides = await assertDeliverable(recipients.map((address, i) => ({ field: `recipients.${i}`, address })), { ctx, sentAnyway: sendAnyway });
   let batchId = newId("batch"), existing = false;
@@ -394,7 +432,10 @@ export const publicBatch = (batchId: string, orders: OrderRow[]) => ({ batch: ba
 export async function createOrder(input: CreateInput): Promise<{ order: OrderRow; existing: boolean }> {
   if (input.idempotency_key) {
     const prior = await pool.query<OrderRow>("SELECT * FROM orders WHERE idempotency_key = $1", [input.idempotency_key]);
-    if (prior.rows[0]) return { order: prior.rows[0], existing: true };
+    if (prior.rows[0]) {
+      if (!isSameRequest(prior.rows[0], input)) throw new IdempotencyConflict();
+      return { order: prior.rows[0], existing: true };
+    }
   }
   // USPS check through PostGrid before anything is saved or charged (addresscheck.ts). In a group the recipients
   // were already checked by createGroupOrders, so this is a cache hit for `to`.
@@ -411,8 +452,8 @@ export async function createOrder(input: CreateInput): Promise<{ order: OrderRow
   const events = [{ at: new Date().toISOString(), status: "awaiting_payment" }];
   const { rows } = await pool.query<OrderRow>(
     `INSERT INTO orders (id, product, to_address, from_address, content, price_cents, customer_email,
-                         source, client, idempotency_key, events, analytics_id, discount_cents, express, batch_id, utm, return_to_sendpaper)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
+                         source, client, idempotency_key, events, analytics_id, discount_cents, express, batch_id, utm, return_to_sendpaper, request_hash)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
     [
       id,
       input.product,
@@ -431,6 +472,7 @@ export async function createOrder(input: CreateInput): Promise<{ order: OrderRow
       input.batch_id ?? null,
       input.utm ?? null,
       returnToUs,
+      input.idempotency_key ? inputHash(input) : null,
     ],
   );
   let o = rows[0];

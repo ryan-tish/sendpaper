@@ -9,6 +9,7 @@ import { PaymentError, payWithSharedToken } from "./payments.ts";
 import {
   CreateLetterSchema,
   CreatePostcardSchema,
+  IdempotencyConflict,
   RecipientsSchema,
   createGroupOrders,
   createOrder,
@@ -36,6 +37,7 @@ const handle = (fn: (req: Request, res: Response) => Promise<unknown>) => async 
   } catch (e) {
     if (e instanceof ZodError) return apiError(res, 422, "invalid_request", "Some fields are invalid.", zodFields(e));
     if (e instanceof PdfError) return apiError(res, 422, "invalid_request", e.message, [{ field: "content.pdf_url", message: e.message }]);
+    if (e instanceof IdempotencyConflict) return apiError(res, 409, "idempotency_conflict", e.message);
     // USPS can't confirm an address (PostGrid's check, addresscheck.ts); `field` is the whole address: to, from or recipients.<i>.
     if (e instanceof AddressCheckError) return apiError(res, 422, "invalid_request", "USPS can't confirm an address. Fix it and send the request again.", e.fields);
     if ((e as { type?: string })?.type === "entity.too.large") return apiError(res, 413, "too_large", "That file is too large.");
@@ -120,13 +122,14 @@ api.post(
       const { certified, ...input } = CreateLetterSchema.parse({ ...req.body, recipients: undefined, to: recipients[0] });
       const content = await prepareLetterContent(input.content); // a PDF is fetched and stored once for the whole group
       return createGroup(res, recipients, (to, key, batch_id) => createOrder({
-        ...input, to, content, idempotency_key: key, batch_id, product: letterProduct(certified), source: source(req), client: client(req), ...visitorTracking(req),
+        ...input, to, content, request_content: input.content, idempotency_key: key, batch_id, product: letterProduct(certified), source: source(req), client: client(req), ...visitorTracking(req),
       }), idem(req, input), !!visitorTracking(req).send_anyway, groupCtx(req));
     }
     const { certified, ...input } = CreateLetterSchema.parse(req.body);
     const { order, existing } = await createOrder({
       ...input,
       content: await prepareLetterContent(input.content),
+      request_content: input.content,
       idempotency_key: idem(req, input),
       product: letterProduct(certified),
       source: source(req),

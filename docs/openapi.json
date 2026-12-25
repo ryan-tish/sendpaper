@@ -149,6 +149,23 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "Idempotency-Key already used: the original order is returned (a Batch when the request used `recipients`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Order"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Batch"
+                    }
+                  ]
+                }
+              }
+            }
+          },
           "201": {
             "description": "Order created (a Batch when the request used `recipients`)",
             "content": {
@@ -166,19 +183,12 @@
               }
             }
           },
-          "200": {
-            "description": "Idempotency-Key already used: the original order is returned (a Batch when the request used `recipients`)",
+          "409": {
+            "description": "Idempotency-Key already used for a different request (type idempotency_conflict); use a new key",
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/Order"
-                    },
-                    {
-                      "$ref": "#/components/schemas/Batch"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -268,6 +278,23 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "Idempotency-Key already used: the original order is returned (a Batch when the request used `recipients`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Order"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Batch"
+                    }
+                  ]
+                }
+              }
+            }
+          },
           "201": {
             "description": "Order created (a Batch when the request used `recipients`)",
             "content": {
@@ -285,19 +312,12 @@
               }
             }
           },
-          "200": {
-            "description": "Idempotency-Key already used: the original order is returned (a Batch when the request used `recipients`)",
+          "409": {
+            "description": "Idempotency-Key already used for a different request (type idempotency_conflict); use a new key",
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/Order"
-                    },
-                    {
-                      "$ref": "#/components/schemas/Batch"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -438,6 +458,9 @@
               }
             }
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "409": {
             "description": "Order already paid or closed",
             "content": {
@@ -447,9 +470,6 @@
                 }
               }
             }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -530,7 +550,7 @@
         "name": "Idempotency-Key",
         "in": "header",
         "required": false,
-        "description": "Any unique string. Retrying with the same key returns the original order instead of creating a duplicate.",
+        "description": "A random unique string, such as a UUID. Retrying the same request with the same key returns the original order instead of creating a duplicate; a key already used for a different request returns 409.",
         "schema": {
           "type": "string",
           "maxLength": 120

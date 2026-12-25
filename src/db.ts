@@ -70,6 +70,8 @@ export async function migrate() {
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS express boolean NOT NULL DEFAULT false;
     -- One design to many people (2026-10-05): every recipient is its own order; a group shares batch_id and one checkout.
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS batch_id text;
+    -- Hash of the create request, so a reused idempotency key only returns the order to the same request (2026-12-25).
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_hash text;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS utm text;
     CREATE INDEX IF NOT EXISTS orders_batch_id ON orders (batch_id) WHERE batch_id IS NOT NULL;
     -- Orders created while building and testing Sendpaper (2026-10-01..04); hidden from /admin lists and stats.
