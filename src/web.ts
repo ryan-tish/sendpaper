@@ -164,26 +164,21 @@ export const TRACK_CSS = `.track { list-style: none; margin: 18px 0 22px; paddin
 .track b { display: block; line-height: 30px; }
 .track .todo b { color: var(--soft); font-weight: 500; }
 .track .bad b { color: var(--bad); }
-.track small { grid-column: 2; display: block; color: var(--soft); font-size: .9rem; margin-top: -4px; }`;
+`;
 export function orderTracker(o: OrderRow): string {
   if (o.status === "cancelled" || o.status === "refunded")
-    return `<ol class="track" aria-label="Order status"><li class="bad"><span class="dot" aria-hidden="true">✕</span><b>${o.status === "refunded" ? "Refunded" : "Cancelled"}</b><small>Nothing was mailed.</small></li></ol>`;
+    return `<ol class="track" aria-label="Order status"><li class="bad"><span class="dot" aria-hidden="true">✕</span><b>${o.status === "refunded" ? "Refunded" : "Cancelled"}</b></li></ol>`;
   const delivered = Boolean(o.delivered_at);
   // Steps finished: paid = Received; printing = Received (Printed is underway); mailed = up to Mailed; delivered = all.
+  // Labels only, no notes under them (Ryan, 2026-12-25); the delivery date rides on the Delivered label.
   const done = delivered ? 4 : ({ paid: 1, printing: 1, mailed: 3 } as Record<string, number>)[o.status] ?? 0;
-  const tracked = Boolean(EXTRA_SERVICE[o.product]) || o.express;
-  const steps: [string, string][] = [
-    ["Received", "Paid. A person checks every piece before it prints."],
-    ["Printed", o.status === "printing" ? "Being printed now." : done >= 2 ? "Printed and put in its envelope." : "Usually within 1 business day."],
-    ["Mailed", o.express ? "By USPS Priority Mail. Usually delivered 2–3 days after mailing." : "By USPS First-Class. Usually delivered in 1–5 business days."],
-    ["Delivered", delivered ? `Delivered ${deliveredDate(o.delivered_at!)}, per USPS tracking.` : tracked ? (done === 3 ? "On its way. Shown here once USPS tracking confirms delivery." : "Shown here once USPS tracking confirms it.") : done === 3 ? "On its way. USPS doesn't track regular mail, so we can't confirm delivery." : "USPS doesn't track regular mail, so we can't confirm delivery."],
-  ];
+  const steps = ["Received", "Printed", "Mailed", delivered ? `Delivered ${deliveredDate(o.delivered_at!)}` : "Delivered"];
   return `<ol class="track" aria-label="Order status">${steps
-    .map(([name, note], i) => {
+    .map((name, i) => {
       const n = i + 1;
       const cls = n <= done ? "done" : n === done + 1 ? "now" : "todo";
       const arrow = n < steps.length ? `<span class="arrow${n <= done ? " on" : ""}" aria-hidden="true"></span>` : "";
-      return `<li class="${cls}"${cls === "now" ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true">${cls === "done" ? "✓" : ""}</span><b>${name}</b><small>${esc(note)}</small>${arrow}</li>`;
+      return `<li class="${cls}"${cls === "now" ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true">${cls === "done" ? "✓" : ""}</span><b>${esc(name)}</b>${arrow}</li>`;
     })
     .join("")}</ol>`;
 }
@@ -222,7 +217,7 @@ web.get("/o/:id", async (req, res) => {
         </div>
         ${paid ? "" : `<h2>Print preview</h2>
         <iframe src="/o/${esc(o.id)}/preview${paid ? "" : "?fit=1"}" title="Print preview" style="width:100%;height:${Math.round((isLetter(o.product) ? 1150 : postcardSpec(o.product).h >= 6 ? 1250 : 900) * (paid ? 1 : Math.min(1, 680 / ((isLetter(o.product) ? 8.5 : postcardSpec(o.product).w + 0.25) * 96 + 40))))}px;border:1px solid var(--rule);border-radius:10px;background:#e9e7e2"></iframe>`}
-        <p class="soft">Something wrong? ${o.status === "awaiting_payment" ? (o.batch_id ? `<a href="/send">Start a new order</a>. Unpaid orders are never mailed.` : `<a class="editOrder" href="${esc(editHref(o))}">Go back and edit</a>. Unpaid orders are never mailed.`) : `Email ${esc(SUPPORT_EMAIL)} with your order id before it's printed.`}</p>
+        <p class="soft">Something wrong? ${o.status === "awaiting_payment" ? (o.batch_id ? `<a href="/send">Start a new order</a>. Unpaid orders are never mailed.` : `<a class="editOrder" href="${esc(editHref(o))}">Go back and edit</a>. Unpaid orders are never mailed.`) : o.status === "paid" ? `Email ${esc(SUPPORT_EMAIL)} with your order id before it's printed.` : `Email ${esc(SUPPORT_EMAIL)} with your order id.`}</p>
         ${o.batch_id && o.status === "awaiting_payment" ? "" : EDIT_JS}${adFrame}
       </section>`,
       { noindex: true },
