@@ -7,7 +7,7 @@ import { BASE_URL, BRAND, LIMITS, PRODUCTS, RETURN_SERVICE_CENTS, returnServiceO
 import { ARTICLE_CSS, INDEX_CSS, type CardArt, type CardCat, type IndexCard } from "./guides.ts";
 import { docsUrl, page } from "./layout.ts";
 import { competitorLinks, esc, plain, rich, sourceItem } from "./render.ts";
-import { CERTIFIED_LETTER_SVG, ENVELOPE_SVG, PS3800_SVG } from "./article-figures.ts";
+import { CERTIFIED_LETTER_SVG, ENVELOPE_SVG, PS3800_SVG, PS3817_SVG } from "./article-figures.ts";
 import { GYM_SOURCES, GYM_STATE_ROWS } from "./gym-laws.ts";
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -219,6 +219,7 @@ export const ARTICLES: Article[] = [
     faqs: [
       ["Can I drop certified mail in a mailbox?", "Yes, if the postage and fees are already on it in stamps. Stick on the sticker, tear off the receipt, write the date on it, and put the letter in (not on) a mailbox, or give it to your carrier ([DMM 503, 1.5.1 and 3.2.1](https://pe.usps.com/text/dmm300/503.htm)). You won't get a postmarked receipt, and USPS may not postmark the letter until it reaches a processing plant, which can be days after you drop it off ([Taxpayer Advocate Service](https://www.taxpayeradvocate.irs.gov/news/nta-blog/new-u-s-postal-service-rules-could-affect-whether-your-tax-filing-is-considered-on-time/2026/04/)). For a deadline, use the counter."],
       ["Can I send certified mail to a PO box?", "Yes. The box holder signs for it at the counter. Here's [what happens when certified mail goes to a PO box](/certified-mail-to-po-box), and who can sign for it."],
+      ["Is a certificate of mailing the same as certified mail?", "No. A certificate of mailing (PS Form 3817) is a receipt the clerk postmarks to show the day you mailed a letter. It has no tracking and no delivery record. Certified Mail has both. Here's [what a certificate of mailing proves](/certificate-of-mailing)."],
       ["How do I send certified mail to the IRS?", "The same way as any certified letter, to the address in your notice or your form's instructions. The IRS treats a mailed return as on time if it's properly addressed, has enough postage and is postmarked by the due date ([IRS](https://www.irs.gov/taxtopics/tc301)). Near a deadline, the Taxpayer Advocate Service suggests getting Certified Mail at a post office counter, because it gives you proof of the mailing ([Taxpayer Advocate Service](https://www.taxpayeradvocate.irs.gov/news/nta-blog/new-u-s-postal-service-rules-could-affect-whether-your-tax-filing-is-considered-on-time/2026/04/))."],
       ["Does certified mail arrive faster?", "No. It travels at the speed of the mail class you choose ([USPS](https://faq.usps.com/s/article/Certified-Mail-The-Basics)): First-Class Mail usually takes 1–5 business days and Priority Mail 2–3 ([USPS](https://faq.usps.com/s/article/Mailing-Your-Tax-Return)). Certified Mail adds proof, not speed."],
       ["Can I send a large envelope by certified mail?", "Yes. Certified Mail works with First-Class Mail and Priority Mail, including large envelopes. The sticker goes in the same place, and a green card goes on the front of a large envelope, as long as it doesn't cover the address ([DMM 503, 3.2.1](https://pe.usps.com/text/dmm300/503.htm)). Postage costs more than for a standard letter."],
@@ -1264,9 +1265,9 @@ Sincerely,
     metaTitle: "How Much Does Certified Mail Cost? USPS Fees for 2026",
     description: "Certified Mail costs $5.55 plus postage: $6.37 for a 1-ounce letter. A return receipt adds $2.91 or $4.65. The USPS fees, and what changes the total.",
     lede: "The USPS fees, what a letter costs in total by weight, and what makes it cost more.",
-    checked: "December 13, 2026",
+    checked: "December 25, 2026",
     published: "2026-12-13",
-    modified: "2026-12-13",
+    modified: "2026-12-25",
     card: { cat: "proof", date: "2026-12-13", art: "cost", label: "Certified Mail Cost", blurb: "The USPS fees for a certified letter, what a typical one costs in total, and what pushes the price up." },
     answer: [
       "**A one-ounce certified letter costs $6.37 at the post office: $0.82 First-Class postage plus the $5.55 Certified Mail fee.** That's USPS's price list effective October 4, 2026.",
@@ -1368,6 +1369,7 @@ Sincerely,
     faqs: [
       ["How much is certified mail with a return receipt?", "At the post office, a one-ounce letter costs $9.28 with an emailed return receipt, or $11.02 with the green card: $0.82 postage, the $5.55 Certified Mail fee and the return receipt fee ($2.91 or $4.65). Prices are from USPS's list effective October 4, 2026."],
       ["Can I pay for certified mail with Forever stamps?", "Yes. USPS lets you pay extra service fees with ordinary postage stamps ([DMM 503, 1.3](https://pe.usps.com/text/dmm300/503.htm)). Add enough stamps for the postage and the fees, then put the letter in (not on) a mailbox or give it to your carrier. You won't get a postmarked receipt that way."],
+      ["How much is a certificate of mailing?", "$2.45 per letter for PS Form 3817, on top of postage, so $3.27 for a one-ounce stamped letter. For three or more pieces at once, the firm sheet (PS Form 3665) costs $0.75 per piece listed. It proves the day you mailed the letter, not delivery. Certified Mail, at $5.55, also records delivery. Here's [how a certificate of mailing works](/certificate-of-mailing)."],
       ["Is certified mail cheaper online?", "The Certified Mail fee is the same: USPS lists one $5.55 fee. Metered postage is a little lower ($0.78 for one ounce instead of $0.82 with a stamp), but online services add their own price or plan. A print-and-mail service also covers printing and the envelope."],
       ["Does a longer letter cost more?", `At the post office, only if it weighs more: postage goes up by about $0.29 an ounce. With ${BRAND}, the price is the same for a typed letter of up to about 3 pages, or a PDF of up to ${LIMITS.pdfPages} pages.`],
       ["Does certified mail cost more than regular mail?", "Yes, $5.55 more per letter. A one-ounce First-Class letter costs $0.82 with a stamp; sent certified, it costs $6.37. A return receipt adds $2.91 or $4.65 on top."],
@@ -1377,11 +1379,11 @@ Sincerely,
       ["When do USPS prices change?", "USPS changes its prices from time to time and publishes the current list as Notice 123. The fees on this page are from the list effective October 4, 2026. Check the current list before you mail."],
     ],
     sources: [
-      ["USPS Notice 123: price list (effective October 4, 2026): First-Class Mail letters and flats, Priority Mail Flat Rate Envelope, Extra Services and Fees", "https://pe.usps.com/text/dmm300/Notice123.htm"],
+      ["USPS Notice 123: price list (effective October 4, 2026): First-Class Mail letters and flats, Priority Mail Flat Rate Envelope, Extra Services and Fees (including Certificate of Mailing)", "https://pe.usps.com/text/dmm300/Notice123.htm"],
       ["USPS Domestic Mail Manual 101: letter-size weight limit (1.1)", "https://pe.usps.com/text/dmm300/101.htm"],
       ["USPS Domestic Mail Manual 503: paying fees (1.3), where to mail (1.5.1), eligibility (Exhibit 1.4.1), Certified Mail (3.1.1), Return Receipt (6.1.1), USPS Tracking and laws that name Certified Mail (7.1.1), Adult Signature (8.1)", "https://pe.usps.com/text/dmm300/503.htm"],
     ],
-    sourceNote: "USPS fees checked December 13, 2026, against the price list effective October 4, 2026. USPS changes its prices from time to time; check its current list before you mail.",
+    sourceNote: "USPS fees checked December 25, 2026, against the price list effective October 4, 2026. USPS changes its prices from time to time; check its current list before you mail.",
   },
   {
     // Slate #8 (sendpaper-content seo/2026-11-24-certified-mail-slate.md, 3b). Ledger: sources/certified-mail-to-po-box.md;
@@ -1622,6 +1624,143 @@ Sincerely,
       ["USPS: insurance and extra services (Restricted Delivery, Adult Signature Restricted Delivery)", "https://www.usps.com/ship/insurance-extra-services.htm"],
     ],
     sourceNote: "USPS rules checked December 22, 2026. USPS changes its rules from time to time; check its current pages before you mail.",
+  },
+  {
+    // Certified slate #11 (sendpaper-content seo/2026-11-24-certified-mail-slate.md, 3b). Ledger:
+    // sources/certificate-of-mailing.md; QA qa/certificate-of-mailing.md. Owns the certificate of mailing (PS 3817)
+    // topic. No USPS dollar fee here (the fees live on /certified-mail-cost, which got a FAQ with the $2.45);
+    // Certified Mail details are a line + link to the hub and how-to (rule 14).
+    slug: "certificate-of-mailing",
+    navLabel: "Certificate of mailing",
+    kicker: "Proof of mailing",
+    title: "Certificate of mailing: USPS proof you mailed it, not that it arrived",
+    metaTitle: "Certificate of Mailing (PS Form 3817): What It Is, How to Get One",
+    description: "A USPS certificate of mailing (PS Form 3817) proves the day you mailed a letter, not delivery. What the form shows, how to get one, and when to send certified.",
+    lede: "A postmarked slip from the post office counter. It proves the day you mailed it, and nothing after that.",
+    checked: "December 25, 2026",
+    published: "2026-12-25",
+    modified: "2026-12-25",
+    card: { cat: "proof", date: "2026-12-25", art: "postmark", label: "Proof of Mailing", blurb: "What a certificate of mailing proves, how to get one at the counter, and when certified mail is the better choice." },
+    answer: [
+      "**A certificate of mailing proves the day you handed a letter to USPS. It doesn't prove the letter arrived.** It's a small form, PS Form 3817, that a post office clerk postmarks and hands back to you ([DMM 503, 5.1.1](https://pe.usps.com/text/dmm300/503.htm)).",
+      "You get it at a post office counter when you mail the letter, for a small fee on top of postage. There's no tracking and no delivery record. If you need to show the letter was delivered, send it by [certified mail](/what-is-certified-mail) instead.",
+    ],
+    sections: [
+      {
+        id: "first",
+        h: "First, what a certificate of mailing proves",
+        ps: [
+          "**An ordinary stamped letter leaves you with no record.** Its postmark goes on the envelope, and the recipient has the envelope. Nothing you keep shows when you sent it, or that you sent it at all.",
+          "A certificate of mailing gives you that record. You fill in the sender's and recipient's names and addresses on PS Form 3817. You hand it to the clerk with the letter, and the clerk postmarks the form with the date and hands it back. That postmarked form is your receipt ([DMM 503, 5.1.1](https://pe.usps.com/text/dmm300/503.htm)).",
+          "USPS sums it up as \"show that you sent the item when you say you did\" ([USPS](https://www.usps.com/ship/insurance-extra-services.htm)). It shows that a letter addressed to that person was mailed on that date. It doesn't show what was inside, and it doesn't follow the letter after that.",
+          "**USPS doesn't keep a copy.** If you lose the form, there's nothing to look up ([DMM 503, 5.1.1](https://pe.usps.com/text/dmm300/503.htm)). Keep it with your copy of the letter.",
+        ],
+      },
+      {
+        id: "form",
+        h: "PS Form 3817, part by part",
+        ps: [
+          "The form is one small page. You can pick one up at the counter, or print a blank one from USPS: [PS Form 3817 (PDF)](https://about.usps.com/forms/ps3817.pdf). Fill it in with a typewriter, a computer or a ballpoint pen in ink ([DMM 503, 5.1.3](https://pe.usps.com/text/dmm300/503.htm)). The same form works for international mail.",
+        ],
+        figure: {
+          svg: PS3817_SVG,
+          alt: "Drawing of PS Form 3817, Certificate of Mailing. On the left: the title, a line saying the certificate provides evidence that mail has been presented to USPS for mailing, four lines under From for the sender's name and address (1), and four lines under To for the recipient's name and address (2). On the right: a box where you put stamps or meter postage to pay the fee (3), and a Postmark Here area where the clerk postmarks the form with the date (4).",
+          caption: "PS Form 3817, simplified (illustration, not a usable form). Numbers match the list below.",
+        },
+        numbered: true,
+        after: [
+          "**From:** your name and address, the same as the return address on your envelope.",
+          "**To:** the recipient's name and address, exactly as they appear on the envelope. You can also add a reference, such as an invoice or order number ([DMM 503, 5.1.3](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**The fee box.** You pay the certificate's fee by putting stamps or meter postage here. The fee is per letter and comes on top of the letter's postage ([DMM 503, 5.1.2](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Postmark Here.** The clerk postmarks the form with the date you mailed the letter. That postmark is what makes it proof, so don't leave the counter without it.",
+        ],
+      },
+      {
+        id: "how",
+        h: "How to get a certificate of mailing",
+        ps: ["**You have to get it when you mail the letter, at the post office.** USPS says it's \"only available at your Post Office\" and \"only at the time of mailing\" ([USPS](https://www.usps.com/ship/insurance-extra-services.htm)). On a rural route, your carrier can take the letter and the fee and bring the postmarked form back on the next trip ([DMM 503, 5.1.5](https://pe.usps.com/text/dmm300/503.htm)). At the counter:"],
+        numbered: true,
+        after: [
+          "**Address and stamp your letter as usual.** A certificate of mailing works with First-Class Mail and Priority Mail, among others ([DMM 503, Exhibit 1.4.1](https://pe.usps.com/text/dmm300/503.htm)). An ordinary letter with a stamp is fine.",
+          "**Fill in one PS Form 3817 per letter.** Put your address under From and the recipient's under To. You can get up to two certificates at a time this way ([DMM 503, 5.1.1](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**Hand the letter and the form to the clerk, and pay the fee.** Don't drop the letter in a mailbox: the certificate is only issued when you present the letter.",
+          "**Get the form back, postmarked.** Check that the date is on it before you leave.",
+          "**Keep it somewhere safe.** It's your only copy. If you need another one later, bring the original back to a post office with a second form marked \"Duplicate\" and pay the copy fee ([DMM 503, 5.1.4](https://pe.usps.com/text/dmm300/503.htm)).",
+        ],
+      },
+      {
+        id: "many",
+        h: "Mailing three or more letters at once",
+        ps: [
+          "For three or more pieces at one time, USPS uses a firm sheet, **PS Form 3665**, instead of separate 3817s. You list every piece on the sheet, the clerk postmarks it ([DMM 503, 5.1.1–5.1.3](https://pe.usps.com/text/dmm300/503.htm)), and you pay a smaller fee per piece listed ([Notice 123](https://pe.usps.com/text/dmm300/Notice123.htm)). Under 50 pieces and 50 pounds, take it to a post office counter. Bigger or electronic batches go to a Business Mail Entry Unit ([DMM 503, 5.1.6](https://pe.usps.com/text/dmm300/503.htm)).",
+          "**A Certificate of Bulk Mailing (PS Form 3606-D) is different.** It only shows how many pieces of the same weight you mailed. It doesn't show that any piece went to a particular address ([DMM 503, 5.2.1](https://pe.usps.com/text/dmm300/503.htm)). If you need proof for each recipient, use 3817 or 3665.",
+          "The fees for PS Form 3817 and PS Form 3665 are on our [certified mail cost](/certified-mail-cost) page.",
+        ],
+      },
+      {
+        id: "vs",
+        h: "Certificate of mailing vs. certified mail",
+        ps: ["These two get mixed up all the time. Both give you a postmarked receipt. Only one follows the letter to the door:"],
+        table: {
+          head: ["", "Certificate of mailing", "Certified Mail"],
+          rows: [
+            ["What it proves", "The date you handed USPS a letter addressed to that person", "The date you mailed it, and when it was delivered or delivery was attempted"],
+            ["Tracking number", "No", "Yes"],
+            ["Delivery record and signature", "No", "Yes. USPS records the delivery, and you can add a return receipt to see who signed"],
+            ["Your receipt", "PS Form 3817, postmarked by the clerk", "The PS Form 3800 receipt, postmarked by the clerk, or an online record"],
+            ["Where to get it", "At the post office, when you mail it", "A post office, an online label service, or a print-and-mail service"],
+            ["USPS fee", "Less than half the Certified Mail fee", "The higher of the two"],
+            ["Common uses", "When a contract or agency asks only for proof of mailing, a routine reply, your own record of the day you mailed something", "Disputes, cancellations, notices to a landlord or company, replies to the IRS"],
+          ],
+        },
+        after: [
+          "Current USPS fees for both are on our [certified mail cost](/certified-mail-cost) page.", "**In one line:** a certificate of mailing proves you sent it; certified mail proves you sent it and whether it arrived. If the other side could say \"we never got it\", send it certified.",
+          "These are common choices, not rules: if a lease, contract, court or agency tells you how to send something, do that. Browse [ready-made certified letters by situation](/use-cases).",
+        ],
+      },
+      {
+        id: "enough",
+        h: "When a certificate of mailing isn't enough",
+        ps: [
+          "**When you'll need to show the letter arrived.** A certificate of mailing has no delivery record at all ([DMM 503, 5.1.1](https://pe.usps.com/text/dmm300/503.htm)). Certified Mail gives you one. Here's [what certified mail proves, with examples](/what-is-certified-mail).",
+          "**With the IRS.** Say the IRS says it never got a tax document you mailed. Unless you have direct proof it arrived, the regulation gives you a presumption of delivery in three cases. One is registered mail. Another is certified mail with a postmarked sender's receipt. The third is a private delivery service the IRS has designated. \"No other evidence of a postmark or of mailing\" raises that presumption ([26 CFR 301.7502-1(e)(2)](https://www.law.cornell.edu/cfr/text/26/301.7502-1)). So a certificate of mailing doesn't. The rule covers documents, not payments.",
+          "**When a deadline is close.** A certificate of mailing does show the date you mailed it, which helps if only the mailing date matters. If you also need a record of whether it arrived, here's [what to do when a deadline is tight](/how-to-send-certified-mail#online).",
+        ],
+      },
+      {
+        id: "sendpaper",
+        h: `Can you get a certificate of mailing with ${BRAND}?`,
+        ps: [
+          `**No. ${BRAND} doesn't offer certificates of mailing.** USPS issues them at the Post Office, when you hand over the letter. We print your letter and mail it by First-Class Mail for ${LETTER}.`,
+          `If you need proof, send it by Certified Mail for ${CERT}, or ${RR} with a return receipt. Your order page shows the USPS tracking number. USPS Tracking shows the letter's scans, usually including when USPS accepted it and when it was delivered or delivery was attempted. You don't get a USPS mailing receipt from us, so if you need a receipt postmarked by a clerk, for example for the IRS, mail it at a post office counter.`,
+        ],
+      },
+    ],
+    cta: {
+      title: "Need a record of delivery? Send it certified, no trip to the post office",
+      primary: ["Send a certified letter", "/send/certified"],
+      secondary: ["Ask your AI agent to send it", docsUrl("/quickstart")],
+    },
+    faqs: [
+      ["What is a certificate of mailing?", "A USPS receipt that proves you mailed a letter on a certain date. You fill in PS Form 3817 with the sender's and recipient's addresses, and a post office clerk postmarks it when you mail the letter. It doesn't track the letter or prove delivery."],
+      ["Does a certificate of mailing prove delivery?", "No. It only proves USPS received the letter from you on that date. USPS keeps no delivery record for it. For a delivery record, use [certified mail](/what-is-certified-mail)."],
+      ["Can I get a certificate of mailing online?", "No. USPS says it's only available at your Post Office, at the time of mailing. You can print a blank PS Form 3817 from USPS's website, but a postal employee still has to postmark it when you mail the letter."],
+      ["Can I get a certificate of mailing after I mail the letter?", "No. USPS only issues it at the time of mailing, so decide before you drop the letter off. Once you have one, you can get a duplicate later by bringing the original back to a post office."],
+      ["How much is a certificate of mailing?", "A small USPS fee per letter, on top of postage, less than half the Certified Mail fee. The current fee is on our [certified mail cost](/certified-mail-cost) page."],
+      ["Is a certificate of mailing the same as certified mail?", "No. Both give you a postmarked receipt, but only Certified Mail has a tracking number and a record of delivery. A certificate of mailing proves you sent it; certified mail also shows whether it arrived."],
+      ["Do I need a certificate of mailing with certified mail?", "No. Certified Mail already comes with a mailing receipt: the PS Form 3800 receipt the clerk postmarks ([DMM 503, 3.1.1](https://pe.usps.com/text/dmm300/503.htm))."],
+      ["What if I lose my certificate of mailing?", "USPS doesn't keep a copy, so it can't be replaced from USPS's records. A duplicate needs the original. Keep the form with your copy of the letter."],
+      ["Does a certificate of mailing work for the IRS?", "It shows when you mailed a document. But under the IRS regulation it isn't evidence that the document arrived. Short of direct proof of delivery, that presumption comes only with registered mail, certified mail with a postmarked sender's receipt, or a designated private delivery service ([26 CFR 301.7502-1(e)(2)](https://www.law.cornell.edu/cfr/text/26/301.7502-1)). This isn't tax advice: follow the instructions on your notice or form."],
+      [`Can ${BRAND} send a letter with a certificate of mailing?`, `No. USPS issues certificates at the Post Office, when you hand over the letter. ${BRAND} can send your letter by Certified Mail instead, with USPS tracking.`],
+    ],
+    sources: [
+      ["USPS Domestic Mail Manual 503: eligibility (Exhibit 1.4.1), Certified Mail (3.1.1), Certificates of Mailing (5.1), Certificate of Bulk Mailing (5.2)", "https://pe.usps.com/text/dmm300/503.htm"],
+      ["USPS: insurance and extra services (Certificate of Mailing)", "https://www.usps.com/ship/insurance-extra-services.htm"],
+      ["USPS: PS Form 3817, Certificate of Mailing (PDF)", "https://about.usps.com/forms/ps3817.pdf"],
+      ["USPS Notice 123: price list (effective October 4, 2026), Certificate of Mailing fees", "https://pe.usps.com/text/dmm300/Notice123.htm"],
+      ["26 CFR 301.7502-1: timely mailing treated as timely filing (IRS), paragraph (e)(2)", "https://www.law.cornell.edu/cfr/text/26/301.7502-1"],
+    ],
+    sourceNote: "USPS rules checked December 25, 2026. USPS changes its rules from time to time; check its current pages before you mail. This page isn't legal or tax advice.",
   },
 ];
 

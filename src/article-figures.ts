@@ -134,3 +134,38 @@ ${callout(1, 246, 178)}${callout(3, 266, 120)}${callout(4, 268, 28)}${callout(5,
 ${callout(3, 246, 30)}
 </g>
 </svg>`;
+
+// PS Form 3817, Certificate of Mailing (April 2007 layout, checked against about.usps.com/forms/ps3817.pdf on
+// 2026-12-25): From and To lines on the left; on the right, a box for the fee stamps and the Postmark Here box.
+// The form has no barcode or number; the address lines are grey placeholder bars, so nothing here is fillable.
+const addrLines = (y: number) =>
+  [0, 1, 2, 3].map((i) => `<line x1="70" y1="${y + i * 26}" x2="470" y2="${y + i * 26}" stroke="${INK}" stroke-width="1"/>`).join("");
+const placeholder = (y: number, widths: number[]) =>
+  widths.map((w, i) => `<rect x="78" y="${y + i * 26 - 11}" width="${w}" height="7" rx="3.5" fill="#d5ddd8"/>`).join("");
+
+export const PS3817_SVG = `<svg viewBox="0 0 680 360" xmlns="http://www.w3.org/2000/svg" ${FONT} role="img" aria-labelledby="ps3817-t">
+<title id="ps3817-t">Labeled drawing of PS Form 3817, the USPS Certificate of Mailing</title>
+<rect x="1" y="1" width="678" height="358" rx="6" fill="#fff" stroke="#c9d3cd"/>
+<text x="24" y="38" font-size="12" font-weight="700" letter-spacing="0.5" fill="${INK}">U.S. POSTAL SERVICE</text>
+<text x="490" y="34" text-anchor="end" font-size="21" font-weight="800" fill="${INK}">Certificate Of</text>
+<text x="490" y="57" text-anchor="end" font-size="21" font-weight="800" fill="${INK}">Mailing</text>
+<line x1="24" y1="64" x2="490" y2="64" stroke="${INK}" stroke-width="1.6"/>
+<text x="24" y="80" font-size="9.5" fill="${INK}">This Certificate of Mailing provides evidence that mail has been presented to USPS for mailing.</text>
+<text x="24" y="93" font-size="9.5" fill="${INK}">This form may be used for domestic and international mail.</text>
+<text x="24" y="112" font-size="10" font-weight="700" fill="${INK}">From:</text>
+${addrLines(130)}${placeholder(130, [150, 190, 130, 110])}
+<rect x="110" y="196" width="310" height="20" rx="3" fill="#b3261e"/><text x="265" y="210" text-anchor="middle" font-size="10" font-weight="800" letter-spacing="0.6" fill="#fff">ILLUSTRATION · NOT A USPS FORM</text>
+<line x1="24" y1="222" x2="500" y2="222" stroke="${INK}" stroke-width="2"/>
+<text x="24" y="240" font-size="10" font-weight="700" fill="${INK}">To:</text>
+${addrLines(256)}${placeholder(256, [140, 200, 150, 120])}
+<line x1="24" y1="336" x2="500" y2="336" stroke="${INK}" stroke-width="2"/>
+<text x="24" y="351" font-size="9" fill="${MUTED}">PS Form 3817, April 2007 (illustration)</text>
+<rect x="516" y="18" width="146" height="190" fill="none" stroke="#a9bfb2" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="589" y="40" text-anchor="middle" font-size="9.5" fill="${MUTED}">To pay fee, affix stamps</text>
+<text x="589" y="53" text-anchor="middle" font-size="9.5" fill="${MUTED}">or meter postage here.</text>
+<rect x="548" y="74" width="40" height="48" fill="#e8efe9" stroke="${MUTED}" stroke-width="0.8" stroke-dasharray="2 2"/>
+<rect x="594" y="74" width="40" height="48" fill="#e8efe9" stroke="${MUTED}" stroke-width="0.8" stroke-dasharray="2 2"/>
+<text x="589" y="238" text-anchor="middle" font-size="11" fill="${MUTED}">Postmark Here</text>
+<circle cx="589" cy="292" r="44" fill="none" stroke="#a9bfb2" stroke-width="1.2" stroke-dasharray="5 4"/>
+${callout(1, 46, 150)}${callout(2, 46, 276)}${callout(3, 648, 100)}${callout(4, 648, 292)}
+</svg>`;
