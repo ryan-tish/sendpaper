@@ -100,6 +100,9 @@ docs.get("/terms", (_req, res) => {
       <p><b>Delivery.</b> We hand mail to USPS, usually within one business day of payment. We do not control USPS delivery times and cannot guarantee delivery. If a piece is returned as undeliverable because of an address error on our side, we will reprint it for free.</p>
       <p><b>Cancellations and refunds.</b> Unpaid orders are never mailed. Paid orders can be cancelled for a full refund until they are printed; email ${esc(SUPPORT_EMAIL)} with your order id.</p>
       <p><b>Agents.</b> Orders placed by AI agents on your behalf are your orders once you pay for them.</p>
+      <p><b>No warranties.</b> EXCEPT FOR THE PROMISES WE MAKE IN THESE TERMS, THE SERVICE IS PROVIDED "AS IS" AND "AS AVAILABLE". TO THE FULLEST EXTENT THE LAW ALLOWS, WE DISCLAIM ALL OTHER WARRANTIES, EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.</p>
+      <p><b>Limit of liability.</b> TO THE FULLEST EXTENT THE LAW ALLOWS, ${esc(BRAND.toUpperCase())} IS NOT LIABLE FOR INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE DAMAGES, OR FOR LOST PROFITS, DATA OR GOODWILL. THIS INCLUDES LOSSES FROM MAIL THAT IS LATE, LOST OR NOT DELIVERED, SUCH AS A MISSED DEADLINE. OUR TOTAL LIABILITY FOR ANY CLAIM ABOUT AN ORDER IS LIMITED TO THE AMOUNT YOU PAID FOR THAT ORDER.</p>
+      <p>Some states do not allow some of these limits, so parts of them may not apply to you. Nothing in these terms limits rights or liability that the law does not allow us to limit.</p>
       <p>Questions: ${esc(SUPPORT_EMAIL)}.</p>`,
       POLICY_DESCRIPTIONS.terms,
     ),
