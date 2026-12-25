@@ -147,6 +147,47 @@ const EDIT_JS = `<script>(function () {
 const kindOf = (o: OrderRow): "letter" | "postcard" => (isLetter(o.product) ? "letter" : "postcard");
 const formPath = (o: OrderRow) => `/send/${isLetter(o.product) ? (EXTRA_SERVICE[o.product] ? "certified" : "letter") : "postcard"}`;
 
+// Order tracker on a paid order's page (Ryan, 2026-12-25): Received → Printed → Mailed → Delivered, top to bottom with
+// arrows between; done steps green with a check, the current one a filled green dot, later ones grey; cancelled or
+// refunded shows one red step. "Delivered" is only known from USPS tracking (`delivered_at`, certified letters).
+export const TRACK_CSS = `.track { list-style: none; margin: 18px 0 22px; padding: 0; max-width: 520px; }
+.track li { display: grid; grid-template-columns: 30px 1fr; column-gap: 14px; }
+.track .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--rule); color: var(--soft); background: var(--paper); font-size: 15px; font-weight: 700; }
+.track .done .dot { background: var(--ok); border-color: var(--ok); color: var(--btn-fg); }
+.track .now .dot { border-color: var(--ok); box-shadow: 0 0 0 4px var(--ok-bg); }
+.track .now .dot::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--ok); }
+.track .bad .dot { background: var(--bad); border-color: var(--bad); color: #fff; }
+.track .arrow { grid-column: 1; justify-self: center; display: flex; flex-direction: column; align-items: center; padding: 3px 0; color: var(--rule); }
+.track .arrow::before { content: ""; width: 2px; height: 16px; background: currentColor; }
+.track .arrow::after { content: ""; border: 6px solid transparent; border-top: 7px solid currentColor; border-bottom: 0; }
+.track .arrow.on { color: var(--ok); }
+.track b { display: block; line-height: 30px; }
+.track .todo b { color: var(--soft); font-weight: 500; }
+.track .bad b { color: var(--bad); }
+.track small { grid-column: 2; display: block; color: var(--soft); font-size: .9rem; margin-top: -4px; }`;
+export function orderTracker(o: OrderRow): string {
+  if (o.status === "cancelled" || o.status === "refunded")
+    return `<ol class="track" aria-label="Order status"><li class="bad"><span class="dot" aria-hidden="true">✕</span><b>${o.status === "refunded" ? "Refunded" : "Cancelled"}</b><small>Nothing was mailed.</small></li></ol>`;
+  const delivered = Boolean(o.delivered_at);
+  // Steps finished: paid = Received; printing = Received (Printed is underway); mailed = up to Mailed; delivered = all.
+  const done = delivered ? 4 : ({ paid: 1, printing: 1, mailed: 3 } as Record<string, number>)[o.status] ?? 0;
+  const tracked = Boolean(EXTRA_SERVICE[o.product]) || o.express;
+  const steps: [string, string][] = [
+    ["Received", "Paid. A person checks every piece before it prints."],
+    ["Printed", o.status === "printing" ? "Being printed now." : done >= 2 ? "Printed and put in its envelope." : "Usually within 1 business day."],
+    ["Mailed", o.express ? "By USPS Priority Mail. Usually delivered 2–3 days after mailing." : "By USPS First-Class. Usually delivered in 1–5 business days."],
+    ["Delivered", delivered ? `Delivered ${deliveredDate(o.delivered_at!)}, per USPS tracking.` : tracked ? (done === 3 ? "On its way. Shown here once USPS tracking confirms delivery." : "Shown here once USPS tracking confirms it.") : done === 3 ? "On its way. USPS doesn't track regular mail, so we can't confirm delivery." : "USPS doesn't track regular mail, so we can't confirm delivery."],
+  ];
+  return `<ol class="track" aria-label="Order status">${steps
+    .map(([name, note], i) => {
+      const n = i + 1;
+      const cls = n <= done ? "done" : n === done + 1 ? "now" : "todo";
+      const arrow = n < steps.length ? `<span class="arrow${n <= done ? " on" : ""}" aria-hidden="true"></span>` : "";
+      return `<li class="${cls}"${cls === "now" ? ' aria-current="step"' : ""}><span class="dot" aria-hidden="true">${cls === "done" ? "✓" : ""}</span><b>${name}</b><small>${esc(note)}</small>${arrow}</li>`;
+    })
+    .join("")}</ol>`;
+}
+
 web.get("/o/:id", async (req, res) => {
   const id = String(req.params.id);
   if (req.query.session_id) await confirmFromRedirect(id, String(req.query.session_id)).catch(console.error);
@@ -159,14 +200,13 @@ web.get("/o/:id", async (req, res) => {
   res.send(
     page(
       `Order ${o.id} — ${BRAND}`,
-      `<style>${STEPPER_CSS}</style><style>.receipt { display: grid; gap: 10px; max-width: 420px; padding: 22px 24px; } .receipt .rl { display: flex; justify-content: space-between; gap: 16px; font-size: .95rem; } .receipt .rl span:last-child { font-variant-numeric: tabular-nums; } .receipt .off { color: var(--green); } .receipt .rt { border-top: 1px solid var(--rule); padding-top: 10px; font-weight: 600; font-size: 1.05rem; }</style>
+      `<style>${STEPPER_CSS}${TRACK_CSS}</style><style>.receipt { display: grid; gap: 10px; max-width: 420px; padding: 22px 24px; } .receipt .rl { display: flex; justify-content: space-between; gap: 16px; font-size: .95rem; } .receipt .rl span:last-child { font-variant-numeric: tabular-nums; } .receipt .off { color: var(--green); } .receipt .rt { border-top: 1px solid var(--rule); padding-top: 10px; font-weight: 600; font-size: 1.05rem; }</style>
       <section${paid ? "" : ' class="flow"'}>${o.status === "awaiting_payment" ? `<div class="toprow">${o.batch_id ? "" : `<a class="back-link editOrder" href="${esc(editHref(o))}">← Back to edit</a>`}${stepNav(kindOf(o), 3)}</div>` : `<span class="eyebrow">Order ${esc(o.id)}</span>`}
         <h1>${esc(p.product_name)} to ${esc(o.to_address.name)}</h1>
-        ${paid && o.status !== "paid" ? `<div><span class="pill ok">${esc(o.status.replace("_", " "))}</span></div>
-        <p>${esc(p.status_detail)}</p>` : ""}
+        ${paid ? orderTracker(o) : ""}
         ${o.free_offer ? `<p><span class="pill ok">Free</span> Your first postcard is on us.</p>` : ""}
-        ${o.express ? `<p><span class="pill ok">Express · USPS Priority Mail</span> Usually delivered 2–3 days after mailing, with tracking.</p>` : ""}
-        ${EXTRA_SERVICE[o.product] ? `<p><span class="pill ok">USPS Certified Mail${EXTRA_SERVICE[o.product] === "certified_return_receipt" ? " · return receipt" : ""}</span> ${o.delivered_at ? `<b>Delivered ${esc(deliveredDate(o.delivered_at))}.</b> ` : ""}${o.tracking_number ? `Tracking: <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${esc(o.tracking_number)}" target="_blank" rel="noopener">${esc(o.tracking_number)}</a>` : "You'll get a USPS tracking number here once it's accepted for mailing."}${o.return_to_sendpaper ? ` <span class="soft">The signed return receipt goes to ${BRAND}. We'll email you a copy of it once the letter is signed for.</span>` : ""}${EXTRA_SERVICE[o.product] === "certified_return_receipt" && o.tracking_number && !o.return_to_sendpaper ? ` <span class="soft">Return receipt: once the letter is delivered, open USPS Tracking with this number, choose Return Receipt (Electronic) and enter your email; USPS emails you the signed receipt as a PDF. Can't get it? Email us with your order number.</span>` : ""}</p>` : ""}
+        ${o.express && !paid ? `<p><span class="pill ok">Express · USPS Priority Mail</span> Usually delivered 2–3 days after mailing, with tracking.</p>` : ""}
+        ${EXTRA_SERVICE[o.product] ? `<p><span class="pill ok">USPS Certified Mail${EXTRA_SERVICE[o.product] === "certified_return_receipt" ? " · return receipt" : ""}</span> ${o.tracking_number ? `Tracking: <a href="https://tools.usps.com/go/TrackConfirmAction?tLabels=${esc(o.tracking_number)}" target="_blank" rel="noopener">${esc(o.tracking_number)}</a>` : "You'll get a USPS tracking number here once it's accepted for mailing."}${o.return_to_sendpaper ? ` <span class="soft">The signed return receipt goes to ${BRAND}. We'll email you a copy of it once the letter is signed for.</span>` : ""}${EXTRA_SERVICE[o.product] === "certified_return_receipt" && o.tracking_number && !o.return_to_sendpaper ? ` <span class="soft">Return receipt: once the letter is delivered, open USPS Tracking with this number, choose Return Receipt (Electronic) and enter your email; USPS emails you the signed receipt as a PDF. Can't get it? Email us with your order number.</span>` : ""}</p>` : ""}
         <div class="card receipt"><span class="eyebrow">${paid ? "Receipt" : `Order summary · ${esc(o.id)}`}</span>
           ${priceLines(o).map((l) => `<div class="rl${l.kind === "discount" ? " off" : ""}"><span>${esc(l.label)}</span><span>${l.cents < 0 ? "−" : ""}$${(Math.abs(l.cents) / 100).toFixed(2)}</span></div>`).join("")}
           <div class="rl rt"><span>Total${paid ? " paid" : ""}</span><span>${esc(p.price.display)}</span></div>
@@ -180,8 +220,8 @@ web.get("/o/:id", async (req, res) => {
           <div class="card"><span class="eyebrow">To</span><div>${addressBlock(o.to_address)}</div></div>
           <div class="card"><span class="eyebrow">From</span><div>${addressBlock(o.from_address)}</div>${o.return_to_sendpaper ? `<p class="soft" style="margin:.6em 0 0;font-size:.9rem">On the envelope, the return address is ${BRAND}'s US address, with your name on it.</p>` : ""}</div>
         </div>
-        <h2>Print preview</h2>
-        <iframe src="/o/${esc(o.id)}/preview${paid ? "" : "?fit=1"}" title="Print preview" style="width:100%;height:${Math.round((isLetter(o.product) ? 1150 : postcardSpec(o.product).h >= 6 ? 1250 : 900) * (paid ? 1 : Math.min(1, 680 / ((isLetter(o.product) ? 8.5 : postcardSpec(o.product).w + 0.25) * 96 + 40))))}px;border:1px solid var(--rule);border-radius:10px;background:#e9e7e2"></iframe>
+        ${paid ? "" : `<h2>Print preview</h2>
+        <iframe src="/o/${esc(o.id)}/preview${paid ? "" : "?fit=1"}" title="Print preview" style="width:100%;height:${Math.round((isLetter(o.product) ? 1150 : postcardSpec(o.product).h >= 6 ? 1250 : 900) * (paid ? 1 : Math.min(1, 680 / ((isLetter(o.product) ? 8.5 : postcardSpec(o.product).w + 0.25) * 96 + 40))))}px;border:1px solid var(--rule);border-radius:10px;background:#e9e7e2"></iframe>`}
         <p class="soft">Something wrong? ${o.status === "awaiting_payment" ? (o.batch_id ? `<a href="/send">Start a new order</a>. Unpaid orders are never mailed.` : `<a class="editOrder" href="${esc(editHref(o))}">Go back and edit</a>. Unpaid orders are never mailed.`) : `Email ${esc(SUPPORT_EMAIL)} with your order id before it's printed.`}</p>
         ${o.batch_id && o.status === "awaiting_payment" ? "" : EDIT_JS}${adFrame}
       </section>`,

@@ -123,7 +123,6 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
           `A person at ${esc(BRAND)} checks every piece before it's printed, usually within <b>one business day</b>. We'll email you again when it's in the mail.`,
         ],
         { href, label: many ? "View your orders" : "View your order" },
-        `Or <a href="${many && o.batch_id ? href : `${orderUrl(o.id)}/preview`}" style="${LINK}">see exactly what will print</a>.`,
       ),
     };
   }
