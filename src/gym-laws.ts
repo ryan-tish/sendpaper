@@ -25,7 +25,7 @@ export const GYM_STATE_ROWS: string[][] = [
   "Arkansas",
   "Ark. Code Ann. 4-94-101 et seq.",
   "3 business days",
-  "Written notice to the seller (delivery method not specified)",
+  "Written notice to the seller by mail (type of mail not specified)",
   "Not stated"
  ],
  [
@@ -397,7 +397,7 @@ export const GYM_SOURCES: [string, string][] = [
  ],
  [
   "Florida: Fla. Stat. §501.017",
-  "http://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0500-0599/0501/Sections/0501.017.html"
+  "https://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0500-0599/0501/Sections/0501.017.html"
  ],
  [
   "Georgia: O.C.G.A. §10-1-393.2 (via codes.findlaw.com)",

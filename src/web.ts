@@ -507,12 +507,12 @@ Nothing is printed until it's paid. Unpaid orders can be cancelled with cancel_o
 
 ## Products (prices include printing, envelope and postage)
 ${Object.values(PRODUCTS).map((p) => `- ${p.name} (${p.size}): ${usd(p.cents)}`).join("\n")}
-- Express (USPS Priority, usually 2–3 days): +${usd(EXPRESS_CENTS)}, not with Certified Mail
+- Express (USPS Priority, usually 2–3 days): +${usd(EXPRESS_CENTS)}, not with Certified Mail, and not with a return address outside the US
 - Letters can be typed, or a PDF of up to ${LIMITS.pdfPages} pages (pass a public https link as content.pdf_url)
 - Several recipients: pass recipients (2–${MAX_RECIPIENTS} addresses) instead of to; each gets their own order, paid in one checkout
 
 ## Rules
-- Recipients: US addresses only (including territories and APO/FPO/DPO). The return address may be in any country: give \`from.country\` as a two-letter code (e.g. GB); \`state\` and \`zip\` then mean region and postcode and are optional.
+- Recipients: US addresses only (including territories and APO/FPO/DPO). The return address may be in any country: give \`from.country\` as a two-letter code (e.g. GB); \`state\` and \`zip\` then mean region and postcode and are optional. Certified Mail and express need a US return address; from abroad, send a regular First-Class letter or postcard.
 - We print what the user or agent writes and don't give legal or tax advice.
 - Threatening, harassing, fraudulent or obscene mail is refused and refunded. Bulk marketing only by agreement through Enterprise. Policy: ${BASE_URL}/content-policy
 
@@ -549,8 +549,8 @@ ${Object.values(PRODUCTS).map((p) => `- ${p.name} (${p.size}): ${usd(p.cents)}, 
 
 ## Options
 - Letters: write the text (content.body, optional photo via content.image_url) OR mail the user's own PDF (content.pdf_url, a public https link, up to ${LIMITS.pdfPages} pages; any page size is fitted to 8.5×11 and an address page is added in front; content.color: true prints in color for ${usd(COLOR_LETTER_CENTS)} more).
-- Certified Mail for letters: certified "certified" or "certified_return_receipt" (recipient's signature; after delivery the sender requests the signed receipt PDF at USPS Tracking with the tracking number, choosing Return Receipt (Electronic)). Certified Mail can't be sent with a return address outside the US: from abroad send a regular letter, or use "certified_return_receipt" with return_to_sendpaper: true (extra charge, when get_pricing lists it) so Sendpaper's US address is the return address and we email a copy of the receipt. Use it when the user needs proof: tax notice replies, lease notices, disputes, demand letters.
-- Express (postcards and letters): express: true, USPS Priority Mail, usually 2–3 days with tracking, ${usd(EXPRESS_CENTS)} more. Not combinable with certified.
+- Certified Mail for letters: certified "certified" or "certified_return_receipt" (recipient's signature; after delivery the sender requests the signed receipt PDF at USPS Tracking with the tracking number, choosing Return Receipt (Electronic); if that doesn't work, they email support with the order number). Certified Mail can't be sent with a return address outside the US: from abroad send a regular letter, or use "certified_return_receipt" with return_to_sendpaper: true (extra charge, when get_pricing lists it) so Sendpaper's US address is the return address and we email a copy of the receipt. Use it when the user needs proof: tax notice replies, lease notices, disputes, demand letters.
+- Express (postcards and letters): express: true, USPS Priority Mail, usually 2–3 days with tracking, ${usd(EXPRESS_CENTS)} more. Not combinable with certified, and not available with a return address outside the US.
 - Several recipients: pass recipients (2–25 addresses) instead of to on create_postcard / create_letter (or POST /v1/postcards, /v1/letters). Each person gets their own order and tracking; the response has batch.checkout_url and batch.price, and pay_order with any order in the group pays for all of it.
 - Postcard fronts: layout headline (front_headline + front_theme: ${Object.keys(THEMES).join(", ")}), photo (front_image_url), photo_caption (front_image_url + caption) or collage (front_images: 2–4 https URLs). headline_font: serif, sans or script; message_font: handwriting, serif or sans.
 - ${BRAND} prints and mails what the user or agent writes; it doesn't give legal or tax advice.
@@ -568,7 +568,7 @@ ${COMPARES.map((c) => `- [${c.title}](${BASE_URL}/compare/${c.slug})`).join("\n"
 - Example: ${QUICK_EXAMPLE}
 
 ## First-order discount
-- ${OFFER_ACTIVE ? `${OFFER_LINE}: the first order from each return address (any product) gets ${FIRST_ORDER_DISCOUNT_PCT}% off.` : "No first-order discount right now."} It's taken off price automatically when the order is created; the order's discount field shows it. Pay the order's price as usual (pay_order or checkout_url).
+- ${OFFER_ACTIVE ? `${OFFER_LINE}: the first order from each return address (any product) gets ${FIRST_ORDER_DISCOUNT_PCT}% off. It's taken off price automatically when the order is created; the order's discount field shows it. Pay the order's price as usual (pay_order or checkout_url).` : "No first-order discount right now. Pay the order's price as usual (pay_order or checkout_url)."}
 
 ## Payment
 - Agents can pay with a Stripe shared payment token (spt_…) the user approved, scoped to the order amount in USD: call pay_order, or POST /v1/orders/{id}/pay with {"shared_payment_token": "spt_…"}.${env.stripeNetworkId ? `\n- Sendpaper's Stripe network ID: ${env.stripeNetworkId}` : ""}
@@ -576,7 +576,7 @@ ${COMPARES.map((c) => `- [${c.title}](${BASE_URL}/compare/${c.slug})`).join("\n"
 - Guide: ${DOCS_URL || BASE_URL + "/docs"}/guides/agent-payments
 
 ## Rules
-- Recipients in the US only; a return address is required and may be in any country (\`from.country\`, e.g. GB).
+- Recipients in the US only; a return address is required and may be in any country (\`from.country\`, e.g. GB), except for Certified Mail and express, which need a US return address.
 - Confirm addresses and wording with the user before creating an order; show them the preview and checkout links.
 - [Content policy](${BASE_URL}/content-policy): no threats, harassment, fraud or obscenity; bulk marketing only by agreement through Enterprise
 

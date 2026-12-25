@@ -741,7 +741,7 @@
           "express": {
             "type": "boolean",
             "default": false,
-            "description": "USPS Priority Mail (2-3 days, tracked) for an extra charge."
+            "description": "USPS Priority Mail (usually 2-3 days, tracked) for an extra charge. Not with a return address outside the US."
           },
           "recipients": {
             "type": "array",
@@ -829,12 +829,12 @@
               "certified_return_receipt"
             ],
             "default": "none",
-            "description": "USPS Certified Mail. `certified` ($9.99): tracking number and proof of mailing and delivery. `certified_return_receipt` ($10.99): adds the recipient's signature. `none` ($1.99): regular First-Class."
+            "description": "USPS Certified Mail. `certified` ($9.99): a USPS tracking number and a record of delivery. Needs a return address in the US. `certified_return_receipt` ($10.99): adds the recipient's signature. `none` ($1.99): regular First-Class."
           },
           "express": {
             "type": "boolean",
             "default": false,
-            "description": "USPS Priority Mail (2-3 days, tracked); not with certified."
+            "description": "USPS Priority Mail (usually 2-3 days, tracked); not with certified, or with a return address outside the US."
           },
           "return_to_sendpaper": {
             "type": "boolean",

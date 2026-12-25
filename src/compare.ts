@@ -52,7 +52,7 @@ const REVIEW_ROW: (them: string) => Row = (them) => ["Checked before printing", 
 const AGENT_US = "Built-in MCP server for Claude, Codex, Muse and any MCP client. No key needed";
 const START_US = "No account for anything: web, API, agent or up to 25 recipients";
 const PAY_US = "Per order: card checkout, or your agent pays with Stripe Link once you approve";
-const REACH_US = "US addresses only, including territories and military; you can send from anywhere";
+const REACH_US = "US addresses only, including territories and military; you can send from anywhere (Certified Mail and Express need a US return address)";
 
 export const COMPARES: Compare[] = [
   {
@@ -107,7 +107,7 @@ export const COMPARES: Compare[] = [
     faqs: [
       [`Is ${BRAND} built on Lob?`, `No. ${BRAND}'s printing and mailing partner is PostGrid. We don't use Lob.`],
       ["Is Lob cheaper?", `Per piece, yes. On its free Developer plan, Lob lists a 1-page First-Class letter at $1.066 and a 4×6 postcard at $0.909, with postage included (checked December 13, 2026), against our ${usd(PRODUCTS.letter.cents)} and ${usd(PRODUCTS.postcard_4x6.cents)}. Lob is built for businesses: you set up an account and connect it to your systems first. ${BRAND} charges per order with no account.`],
-      ["Can an AI agent send mail through Lob?", "Yes, through third-party MCP connectors such as Zapier's or Pipedream's, using your own Lob account and API key. We found no first-party Lob MCP server on [Lob's GitHub](https://github.com/lob) or in its documentation as of October 8, 2026."],
+      ["Can an AI agent send mail through Lob?", "Yes, through third-party MCP connectors such as Zapier's or Pipedream's, using your own Lob account and API key. We found no first-party Lob MCP server on Lob's GitHub or in its documentation as of October 8, 2026."],
       ["Can I use both?", `Yes. You can use Lob for high-volume business mail and ${BRAND} for occasional letters sent from an AI agent. ${BRAND} keeps no templates or contact lists, so there's nothing to migrate either way.`],
     ],
     sources: [
@@ -138,7 +138,7 @@ export const COMPARES: Compare[] = [
     checked: "October 12, 2026",
     pricesChecked: "December 13, 2026",
     published: "2026-10-11",
-    modified: "2026-12-13",
+    modified: "2026-12-25",
     card: { date: "2026-10-11", label: "Sendpaper vs. Mailform", blurb: "When Mailform's wider range fits better, and when an agent-first service does." },
     bestFor: ["More document types, plus overnight and international delivery", "Lower prices, AI agents, and a person checking every piece"],
     about: "Mailform is a web mailroom for offices: you upload a PDF or Word file and it prints and mails it, in the US or abroad, including bulk mailings and overnight delivery. It mails through Lob.",
@@ -170,7 +170,7 @@ export const COMPARES: Compare[] = [
       { id: "trust", h: "Review and trust", rows: [
         REVIEW_ROW("Mostly automated; we found no content review before printing"),
         ["Printing partner", "Lob", "PostGrid", ""],
-        ["Trustpilot rating", "1.6 out of 5 from 22 reviews (October 2026)", "No reviews yet", ""],
+        ["Trustpilot rating", "2.3 out of 5 from 23 reviews (December 2026)", "No reviews yet", ""],
       ] },
     ],
     rivalFits: [
@@ -179,14 +179,14 @@ export const COMPARES: Compare[] = [
       "**Your team mails from a spreadsheet**, with shared accounts.",
     ],
     usFits: [
-      "**You want it cheaper**: every piece we both mail costs less with us.",
+      "**You want it cheaper**: First-Class letters, postcards and certified letters all cost less with us.",
       "**You're sending to a group or through an API**: no account needed for those either.",
       `**Your AI agent is sending it**: Claude, Codex or any MCP client connects with no key. ${CONNECT}.`,
       "**You want a person to check it** before it prints, like a [certified letter](/send/certified) to a landlord.",
     ],
     faqs: [
       [`Is ${BRAND} built on Mailform?`, `No. ${BRAND}'s printing and mailing partner is PostGrid. We don't use Mailform.`],
-      ["Is Mailform cheaper?", `No, not for the pieces we both mail. At Mailform's listed prices (checked December 13, 2026), a letter ($2.99), a 4×6 postcard ($1.75), a certified letter ($11.98) and a certified letter with a return receipt each cost less with ${BRAND}, and the gap grows with every extra page because Mailform charges for each one. Mailform mails things we don't, like long documents, FedEx overnight and international mail.`],
+      ["Is Mailform cheaper?", `Not for First-Class letters, postcards or certified mail. At Mailform's listed prices (checked December 13, 2026), a letter ($2.99), a 4×6 postcard ($1.75), a certified letter ($11.98) and a certified letter with a return receipt each cost less with ${BRAND}, and the gap grows with every extra page because Mailform charges for each one. Its Priority Mail letter costs less than our Express letter. Mailform mails things we don't, like long documents, FedEx overnight and international mail.`],
       ["Can an AI agent send mail through Mailform?", "Not through an MCP server. We found no Mailform MCP server, ChatGPT app or Claude connector on its site, its GitHub, the official MCP Registry, Smithery or Glama as of October 11, 2026. Mailform does publish a [Microsoft connector](https://learn.microsoft.com/en-us/connectors/mailform/) for Power Automate and Copilot Studio, which needs an account with prepaid credit, and a developer could build their own integration with [Mailform's API](https://www.mailform.io/docs/api/), which needs an account and an API key."],
       ["Do I need an account for Mailform?", "Not for a single letter or postcard from its website. You do for bulk mail, prepaid credits and the API."],
     ],
@@ -202,7 +202,7 @@ export const COMPARES: Compare[] = [
       ["Mailform help: long documents", "https://help.mailform.io/en/articles/528640"],
       ["Mailform help: how orders are fulfilled (mostly automated)", "https://help.mailform.io/en/articles/529856"],
       ["Microsoft: Mailform connector (Power Automate, Copilot Studio)", "https://learn.microsoft.com/en-us/connectors/mailform/"],
-      ["Trustpilot: Mailform reviews (1.6 from 22, checked October 12, 2026)", "https://www.trustpilot.com/review/mailform.io"],
+      ["Trustpilot: Mailform reviews (2.3 from 23, checked December 25, 2026)", "https://www.trustpilot.com/review/mailform.io"],
       ["Mailform: terms of service (content rules)", "https://www.mailform.io/terms"],
       ["Mailform: privacy policy", "https://www.mailform.io/privacy"],
       ["Official MCP registry (no Mailform server found)", "https://registry.modelcontextprotocol.io/"],
@@ -294,14 +294,14 @@ export const COMPARES: Compare[] = [
     checked: "November 9, 2026",
     pricesChecked: "November 9, 2026",
     published: "2026-11-09",
-    modified: "2026-12-13",
+    modified: "2026-12-25",
     card: { date: "2026-11-09", label: "Sendpaper vs. Stamps.com", blurb: "Sending a certified letter: when printing it yourself fits better, and when we should mail it for you." },
     bestFor: ["Frequent certified mail, printed at your own desk", "One certified letter printed and mailed for you, with no account, and AI agents"],
     about: "Stamps.com sells postage you print yourself, for letters and packages, with USPS and other carriers. For certified mail, you print the Certified Mail label at your desk and mail the letter yourself.",
     prices: [
-      { item: "Certified letter", them: "A monthly plan (Professional or higher), plus $6.37 in USPS postage and Certified Mail fee for a 1 oz letter. You print and mail it", us: "letter_certified", win: "" },
+      { item: "Certified letter", them: "A monthly plan (Professional or higher), plus $6.33 in USPS postage (metered) and Certified Mail fee for a 1 oz letter. You print and mail it", us: "letter_certified", win: "" },
     ],
-    priceNote: "For one or two certified letters a month, the plan makes Stamps.com cost more; at about four a month or more, it usually costs less per letter. USPS fees are from USPS's price list effective October 4, 2026.",
+    priceNote: "For a few certified letters a month, the plan makes Stamps.com cost more; at about eight or nine a month or more, it usually costs less per letter. USPS fees are from USPS's price list effective October 4, 2026.",
     groups: [
       { id: "send", h: "What you can send", rows: [
         ["Certified options", "Green-card or electronic return receipt, Restricted Delivery, Registered Mail", "Certified letters, with an optional return receipt", "them"],
@@ -321,7 +321,7 @@ export const COMPARES: Compare[] = [
       ] },
     ],
     rivalFits: [
-      "**You send certified mail often**, about once a week or more, and have a printer and envelopes.",
+      "**You send certified mail often**, about twice a week or more, and have a printer and envelopes.",
       "**You need more options**: green cards, Restricted Delivery, Registered Mail or packages.",
     ],
     usFits: [
@@ -331,7 +331,7 @@ export const COMPARES: Compare[] = [
     ],
     faqs: [
       [`Is ${BRAND} built on Stamps.com?`, `No. ${BRAND}'s printing and mailing partner is PostGrid. We don't use Stamps.com.`],
-      ["Is Stamps.com cheaper for certified mail?", `If you send certified mail about once a week or more, usually yes. You pay USPS postage and fees for each letter plus a monthly plan (see [Stamps.com's pricing](https://www.stamps.com/pricing/)), and you supply the printer, paper and envelopes and do the mailing. ${BRAND} charges one price per letter that includes printing, the envelope and USPS fees, with no plan.`],
+      ["Is Stamps.com cheaper for certified mail?", `If you send certified mail about twice a week or more, usually yes. You pay USPS postage and fees for each letter plus a monthly plan (see [Stamps.com's pricing](https://www.stamps.com/pricing/)), and you supply the printer, paper and envelopes and do the mailing. ${BRAND} charges one price per letter that includes printing, the envelope and USPS fees, with no plan.`],
       ["Do I need a printer for Stamps.com?", "Its Certified Mail steps say yes: you print the Certified Mail label with any standard printer, print your letter, and drop it in a mailbox or schedule a free USPS pickup."],
       ["Can an AI agent send certified mail through Stamps.com?", "Not through an official MCP server: we found none in Stamps.com's developer pages or the official MCP Registry as of November 9, 2026. Third-party tools such as [Jentic](https://jentic.com/apis/stamps.com/stamps) let an agent call Stamps.com's API with your own API key, and the labels it creates still have to be printed and put on the envelope."],
       [`Do I get a mailing receipt from ${BRAND}?`, "You get a USPS tracking number on your order page once it's assigned, and the optional return receipt shows who signed. You don't get a USPS mailing receipt from us, because our print partner hands the letter to USPS. If you need one, hand the letter to a post office clerk for a postmarked receipt, or use a postage service like Stamps.com, which keeps mailing receipts in your account."],

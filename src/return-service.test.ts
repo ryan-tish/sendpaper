@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { env, envelopeFrom, RETURN_SERVICE_CENTS } from "./config.ts";
-import { CreateLetterSchema, orderPrice, priceLines } from "./orders.ts";
+import { CreateLetterSchema, CreatePostcardSchema, orderPrice, priceLines } from "./orders.ts";
 
 // Certified + return receipt from abroad (Ryan, 2026-12-20): blocked unless Sendpaper is the return address (+$9.99).
 const us = { name: "Sam Rivera", line1: "12 Oak St", city: "Austin", state: "TX", zip: "78701" };
@@ -55,4 +55,18 @@ test("the envelope carries our address with the customer's name", () => {
     const e = envelopeFrom({ from_address: it, return_to_sendpaper: true });
     assert.deepEqual(e, { name: "Giulia Rossi", company: "c/o Sendpaper", line1: "100 Example Ave", line2: "Ste 5", city: "Austin", state: "TX", zip: "78701" });
   });
+});
+
+// 2026-12-25 (Ryan): no Express with a return address outside the US, for letters and postcards.
+test("express with a return address abroad is refused; First-Class abroad and express from the US are fine", () => {
+  const r = CreateLetterSchema.safeParse({ to: us, from: it, content, express: true });
+  assert.deepEqual(issue(r)!.path, ["express"]);
+  assert.match(issue(r)!.message, /outside the US/);
+  assert.equal(CreateLetterSchema.safeParse({ to: us, from: us, content, express: true }).success, true);
+  const card = { front_headline: "Hi", message: "Hello" };
+  const p = CreatePostcardSchema.safeParse({ to: us, from: it, content: card, express: true });
+  assert.equal(p.success, false);
+  assert.deepEqual(p.success ? null : p.error.issues[0]!.path, ["express"]);
+  assert.equal(CreatePostcardSchema.safeParse({ to: us, from: it, content: card }).success, true);
+  assert.equal(CreatePostcardSchema.safeParse({ to: us, from: us, content: card, express: true }).success, true);
 });

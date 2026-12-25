@@ -198,9 +198,13 @@ export const COMPETITOR_DOMAINS = [
   "lob.com", "mailform.io", "letterstream.com", "stamps.com", "touchnote.com", "touchnote-support.freshdesk.com",
   "mypostcard.com", "click2mail.com", "simplecertifiedmail.com", "pirateship.com", "certifiedmaillabels.com", "sendcertifiedmail.com",
 ];
+// Competitor-owned pages on shared sites (2026-12-25 audit: these slipped past the domain list).
+export const COMPETITOR_URL_PREFIXES = ["github.com/lob", "apps.apple.com/us/app/mypostcard", "learn.microsoft.com/en-us/connectors/mailform"];
 export function isCompetitorUrl(u: string) {
   try {
-    const host = new URL(u).hostname.toLowerCase();
+    const url = new URL(u), host = url.hostname.toLowerCase();
+    const hostPath = (host.replace(/^www\./, "") + url.pathname).toLowerCase();
+    if (COMPETITOR_URL_PREFIXES.some((p) => hostPath === p || hostPath.startsWith(p + "/") || hostPath.startsWith(p + "-"))) return true;
     return COMPETITOR_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
   } catch {
     return false;

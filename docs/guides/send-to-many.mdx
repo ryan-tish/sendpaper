@@ -35,7 +35,7 @@ Pass `recipients` instead of `to` on `POST /postcards` or `POST /letters` ([API 
     "count": 3,
     "url": "https://sendmypaper.com/b/batch_…",
     "checkout_url": "https://sendmypaper.com/b/batch_…/pay",
-    "price": { "amount_cents": 1197, "currency": "usd", "display": "$11.97" },
+    "price": { "amount_cents": 537, "currency": "usd", "display": "$5.37" },
     "discount": null
   },
   "orders": [ { "id": "ord_…", "status": "awaiting_payment", "…": "…" } ]
@@ -43,5 +43,3 @@ Pass `recipients` instead of `to` on `POST /postcards` or `POST /letters` ([API 
 ```
 
 Retrying with the same `Idempotency-Key` returns the same batch, so a network retry never sends twice.
-
-<Note>The first-order discount, when a promotion is running, applies to every piece in your first group from a return address.</Note>

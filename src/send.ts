@@ -427,7 +427,9 @@ export function sendPage(initial: string, fixed: SendKind) {
     const rsChosen = () => wantsRR() && Boolean($("rsUs") && $("rsUs").checked);
     // 2026-12-21: no Certified Mail at all with a return address abroad (PostGrid refuses it), unless ${BRAND} is the return address.
     const wantsCertified = () => val("product") === "letter" && (val("mailing") === "certified" || val("mailing") === "certified_return_receipt");
-    const rrAbroadProblem = () => wantsCertified() && $("from_country") && $("from_country").value !== "US" && !rsChosen()
+    const rrAbroadProblem = () => isExpress() && $("from_country") && $("from_country").value !== "US"
+      ? "Express can't be sent with a return address outside the US. Choose First-Class instead."
+      : wantsCertified() && $("from_country") && $("from_country").value !== "US" && !rsChosen()
       ? (wantsRR() && RETURN_ON ? "Certified Mail can't be sent with a return address outside the US. Tick the box to use ${BRAND} as the return address, or send it as a regular letter instead." : "Certified Mail can't be sent with a return address outside the US. Send it as a regular letter instead.")
       : "";
     const EXTRA_SERVICE_IDS = ${JSON.stringify(Object.keys(EXTRA_SERVICE))};

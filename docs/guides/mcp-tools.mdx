@@ -38,8 +38,8 @@ Same `to` or `recipients`, `from` and `idempotency_key`, plus:
 <ParamField path="content.color" type="boolean">PDF letters: print in color for $1.00 more.</ParamField>
 <ParamField path="content.font" type="string" default="serif">`serif` or `sans`.</ParamField>
 <ParamField path="content.image_url" type="string">Optional https URL of a JPG or PNG printed under the date. A letter with a photo prints in color and costs $1.00 more.</ParamField>
-<ParamField path="certified" type="string" default="none">`none` ($1.99), `certified` ($9.99, USPS tracking and proof of delivery) or `certified_return_receipt` ($10.99, adds the recipient's signature).</ParamField>
-<ParamField path="express" type="boolean" default="false">USPS Priority Mail (2–3 days, tracked) for an extra charge. Can't be combined with `certified`.</ParamField>
+<ParamField path="certified" type="string" default="none">`none` ($1.99), `certified` ($9.99, USPS tracking and a record of delivery) or `certified_return_receipt` ($10.99, adds the recipient's signature).</ParamField>
+<ParamField path="express" type="boolean" default="false">USPS Priority Mail (usually 2–3 days, tracked) for an extra charge. Can't be combined with `certified`, or with a return address outside the US.</ParamField>
 
 ## pay_order
 

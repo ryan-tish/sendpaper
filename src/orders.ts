@@ -167,13 +167,17 @@ const common = {
 };
 
 // Express: USPS Priority Mail (2–3 days, tracked) instead of First-Class. Not combinable with Certified Mail.
-const express = z.boolean().default(false).describe("Send by express (USPS Priority Mail, usually 2–3 days, with tracking) for an extra charge; see get_pricing. Not available with certified.");
+const express = z.boolean().default(false).describe("Send by express (USPS Priority Mail, usually 2–3 days, with tracking) for an extra charge; see get_pricing. Not available with certified, or with a return address (from) outside the US.");
 
 export const CreatePostcardSchema = z.object({
   size: z.enum(POSTCARD_SIZE_NAMES).default("4x6").describe("Postcard size: 4x6, 6x9 or 6x11 (see get_pricing for prices)"),
   ...common,
   express,
   content: PostcardContentSchema.describe("Front (an image URL or a headline) and the message on the back"),
+}).superRefine((p, ctx) => {
+  // Ryan, 2026-12-25: no Express with a return address outside the US (same PostGrid limit as Certified, unconfirmed
+  // for Priority, so we don't take the order).
+  if (p.express && isAbroad(p.from)) ctx.addIssue({ code: "custom", path: ["express"], message: "Express (USPS Priority Mail) can't be sent with a return address outside the US. Send it First-Class (express: false)." });
 });
 export const CreateLetterSchema = z.object({
   ...common,
@@ -182,7 +186,7 @@ export const CreateLetterSchema = z.object({
     .enum(["none", "certified", "certified_return_receipt"])
     .default("none")
     .describe(
-      "USPS Certified Mail. \"certified\": tracking number and proof of mailing and delivery. \"certified_return_receipt\": adds the recipient's signature as proof of delivery, which landlords, courts and agencies often require. \"none\": regular First-Class. Prices: get_pricing.",
+      "USPS Certified Mail. \"certified\": a USPS tracking number and a record of delivery. \"certified_return_receipt\": adds a return receipt with the recipient's signature. \"none\": regular First-Class. Certified needs a return address (from) in the US. Prices: get_pricing.",
     ),
   express,
   return_to_sendpaper: z
@@ -201,6 +205,7 @@ export const CreateLetterSchema = z.object({
     // Ryan, 2026-12-21 (was return receipt only, 2026-12-20): no Certified Mail with a return address outside the US.
     // PostGrid refused a paid certified letter from abroad ("usps_first_class_certified" needs the return address in
     // the recipient's country). Only Sendpaper as the return address (a US one) gets around it.
+    if (l.express && isAbroad(l.from)) ctx.addIssue({ code: "custom", path: ["express"], message: "Express (USPS Priority Mail) can't be sent with a return address outside the US. Send it First-Class (express: false)." });
     if (l.certified !== "none" && isAbroad(l.from) && !l.return_to_sendpaper)
       ctx.addIssue({
         code: "custom",

@@ -93,8 +93,8 @@ export const PRODUCTS: Record<ProductId, { name: string; cents: number; blurb: s
   postcard_6x11: { name: "Postcard 6×11", cents: 249, size: "6 × 11 in", blurb: "Our biggest card: a big photo and a longer note." },
   letter: { name: "Letter", cents: 199, size: "8.5 × 11 in", blurb: "Up to 3 printed pages, folded into a #10 envelope." },
   // Certified Mail (Ryan, 2026-10-04): same letter, sent via USPS Certified Mail through PostGrid's extraService.
-  letter_certified: { name: "Certified letter", cents: 999, size: "8.5 × 11 in", blurb: "USPS Certified Mail: tracking number and proof of mailing and delivery." },
-  letter_certified_rr: { name: "Certified letter + return receipt", cents: 1099, size: "8.5 × 11 in", blurb: "USPS Certified Mail with a return receipt: the recipient's signature as proof of delivery." },
+  letter_certified: { name: "Certified letter", cents: 999, size: "8.5 × 11 in", blurb: "USPS Certified Mail: a tracking number and a USPS record of delivery." },
+  letter_certified_rr: { name: "Certified letter + return receipt", cents: 1099, size: "8.5 × 11 in", blurb: "USPS Certified Mail with a return receipt: who signed for it, and when." },
 };
 
 // Postcard sizes in one place: the API/MCP size name, our product, PostGrid's size name and the trim size in inches
