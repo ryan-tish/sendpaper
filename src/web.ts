@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import express, { Router } from "express";
 import { readFileSync } from "node:fs";
-import { BASE_URL, BRAND, FIRST_ORDER_DISCOUNT_PCT, OFFER_ACTIVE, OFFER_LINE, COLOR_LETTER_CENTS, DOCS_URL, EXPRESS_CENTS, LIMITS, PRODUCTS, SUPPORT_EMAIL, env, EXTRA_SERVICE, isLetter, postcardSpec, POSTCARD_SIZES, TRUSTPILOT_REVIEW_URL } from "./config.ts";
+import { AGREE_HTML, BASE_URL, BRAND, FIRST_ORDER_DISCOUNT_PCT, OFFER_ACTIVE, OFFER_LINE, COLOR_LETTER_CENTS, DOCS_URL, EXPRESS_CENTS, LIMITS, PRODUCTS, SUPPORT_EMAIL, env, EXTRA_SERVICE, isLetter, postcardSpec, POSTCARD_SIZES, TRUSTPILOT_REVIEW_URL } from "./config.ts";
 import { pool } from "./db.ts";
 import { landing } from "./landing.ts";
 import { SEND_KINDS, type SendKind, kindFromQuery, sendChooser, sendPage, STEPPER_CSS, stepNav } from "./send.ts";
@@ -173,7 +173,7 @@ web.get("/o/:id", async (req, res) => {
           ${o.status === "awaiting_payment" && o.batch_id
             ? `<a class="btn" href="/b/${esc(o.batch_id)}" style="justify-content:center">Pay for the whole group</a><span class="soft" style="font-size:.85rem;text-align:center">This piece is part of a group sent to several people, paid together in one checkout.</span>`
             : o.status === "awaiting_payment"
-            ? `<a class="btn" href="/o/${esc(o.id)}/pay" style="justify-content:center">Pay ${esc(p.price.display)}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe.</span>`
+            ? `<a class="btn" href="/o/${esc(o.id)}/pay" style="justify-content:center">Pay ${esc(p.price.display)}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe. ${AGREE_HTML}</span>`
             : ""}</div>
         ${PAID_STATES.has(o.status) ? trustpilotCard() : ""}
         <div class="grid">
@@ -276,7 +276,7 @@ function payPage(o: { kind: "letter" | "postcard"; title: string; eyebrow: strin
             ${o.lines.map((l) => `<div class="rl${l.off ? " off" : ""}"><span>${esc(l.label)}</span><span>${money(l.cents)}</span></div>`).join("")}
             <div class="rl rt"><span>Total</span><span>${money(o.total)}</span></div>
           </div>
-          <p class="soft note">Printing and postage included. A person checks every piece before it prints, and nothing is printed until you pay. Payment is handled securely by Stripe.</p>
+          <p class="soft note">Printing and postage included. A person checks every piece before it prints, and nothing is printed until you pay. Payment is handled securely by Stripe. ${AGREE_HTML}</p>
         </aside>
         <div>
           <div id="checkout" class="co" aria-live="polite"><div class="wait">Loading secure checkout…</div></div>
@@ -356,7 +356,7 @@ function batchPage(id: string, orders: OrderRow[], adFrame = "") {
       <div class="card receipt"><span class="eyebrow">${unpaid.length ? "Order summary" : "Receipt"}</span>
         ${lines.map((l) => `<div class="rl${l.kind === "discount" ? " off" : ""}"><span>${esc(l.label)}${l.qty > 1 ? ` × ${l.qty}` : ""}</span><span>${money(l.cents * l.qty)}</span></div>`).join("")}
         <div class="rl rt"><span>Total${unpaid.length ? "" : " paid"}</span><span>${money(total)}</span></div>
-        ${unpaid.length ? `<a class="btn" href="/b/${esc(id)}/pay" style="justify-content:center">Pay ${money(due)} for ${unpaid.length === n ? `all ${n}` : `${unpaid.length} of ${n}`}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe.</span>` : ""}
+        ${unpaid.length ? `<a class="btn" href="/b/${esc(id)}/pay" style="justify-content:center">Pay ${money(due)} for ${unpaid.length === n ? `all ${n}` : `${unpaid.length} of ${n}`}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe. ${AGREE_HTML}</span>` : ""}
       </div>
       ${unpaid.length === 0 && orders.some((o) => PAID_STATES.has(o.status)) ? `<div style="margin-top:20px">${trustpilotCard()}</div>` : ""}
       <h2 style="margin-top:28px">Recipients</h2>

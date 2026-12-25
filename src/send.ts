@@ -1,4 +1,4 @@
-import { BRAND, COUNTRIES, COLOR_LETTER_CENTS, EXPRESS_CENTS, RETURN_SERVICE_CENTS, returnServiceOn, LIMITS, POSTCARD_SIZES, PRODUCTS, type ProductId, EXTRA_SERVICE, isLetter, letterProduct, US_STATES } from "./config.ts";
+import { AGREE_HTML, BRAND, COUNTRIES, COLOR_LETTER_CENTS, EXPRESS_CENTS, RETURN_SERVICE_CENTS, returnServiceOn, LIMITS, POSTCARD_SIZES, PRODUCTS, type ProductId, EXTRA_SERVICE, isLetter, letterProduct, US_STATES } from "./config.ts";
 import { MAX_RECIPIENTS } from "./orders.ts";
 import { docsUrl, page } from "./layout.ts";
 import { esc, THEMES } from "./render.ts";
@@ -387,7 +387,7 @@ export function sendPage(initial: string, fixed: SendKind) {
           ${fixed === "certified" ? `<div id="rsBox" hidden>${returnServiceOn() ? `<label class="consent" style="margin:0"><input id="rsUs" type="checkbox"><span><b>Use ${BRAND} as the return address (+${usd(RETURN_SERVICE_CENTS)})</b>. The signed return receipt comes to us, and we email you a copy.</span></label>` : ""}<p class="fine" id="rsNote" hidden></p></div>` : ""}
           <label class="field"><span class="sr">Your email</span><input id="email" type="email" required autocomplete="email" placeholder="Your email, for the receipt and updates"></label>
           <p class="fine">We'll also send occasional reminders before holidays and tax deadlines. Unsubscribe anytime.</p>
-          <p class="fine">By paying you agree to our <a href="/content-policy" target="_blank">content policy</a>. A person checks every piece before it prints.</p>
+          <p class="fine">${AGREE_HTML} A person checks every piece before it prints.</p>
         </div>
       </form>
 

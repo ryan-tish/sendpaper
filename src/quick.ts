@@ -8,7 +8,7 @@
 //         &from_name=…&from_line1=…&from_city=…&from_state=CO&from_zip=80202
 import { randomBytes } from "node:crypto";
 import express, { Router } from "express";
-import { BASE_URL, BRAND, PRODUCTS, type ProductId, letterProduct, type Certified, isLetter, postcardProduct } from "./config.ts";
+import { AGREE_HTML, BASE_URL, BRAND, PRODUCTS, type ProductId, letterProduct, type Certified, isLetter, postcardProduct } from "./config.ts";
 import { page } from "./layout.ts";
 import { CreateLetterSchema, CreatePostcardSchema, createOrder, IdempotencyConflict, orderPrice } from "./orders.ts";
 import { AddressCheckError } from "./addresscheck.ts";
@@ -159,7 +159,7 @@ quick.get("/quick", (req, res) => {
           <div style="display:grid;gap:4px"><b>From</b><div class="soft">${addressBlock(r.data.from)}</div></div>
           <div class="total"><span>Total, postage included</span><b>${total}</b></div>
           <button class="btn" id="pay" type="submit">Pay ${total}</button>
-          <p class="fine">Checkout by Stripe (cards, Link, Apple Pay). By paying you confirm this mail follows our <a href="/content-policy">content policy</a>; a person reviews every piece before printing.</p>
+          <p class="fine">Checkout by Stripe (cards, Link, Apple Pay). ${AGREE_HTML} A person reviews every piece before printing.</p>
           <a class="fine" href="${esc(editLink)}">Edit in the full form</a>
         </form>
       </div>

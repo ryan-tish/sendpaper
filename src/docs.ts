@@ -67,6 +67,9 @@ export const POLICY_DESCRIPTIONS = {
   terms: `${BRAND}'s terms: you pay before anything is printed, mail goes to USPS usually within a business day, and paid orders can be cancelled until printed.`,
   privacy: `What ${BRAND} collects for your order, who gets it (Stripe, PostGrid, Resend, USPS, Trustpilot), how we count visits and measure ads, and how long we keep it.`,
 };
+// Bump when the Terms or the privacy policy change.
+const LEGAL_UPDATED = "December 25, 2026";
+const updated = `<p class="soft">Last updated ${LEGAL_UPDATED}</p>`;
 const policy = (title: string, body: string, description: string) => page(`${title} — ${BRAND}`, `<section style="max-width:720px">${body}</section>`, { description });
 
 docs.get("/content-policy", (_req, res) => {
@@ -90,8 +93,10 @@ docs.get("/terms", (_req, res) => {
     policy(
       "Terms",
       `<h1>Terms of service</h1>
+      ${updated}
       <p>${esc(BRAND)} prints and mails the content you provide to the address you provide, within the United States, via USPS First-Class Mail. You pay before anything is printed.</p>
-      <p><b>Your content.</b> You are responsible for what you send and confirm you have the right to send it. We may refuse any order under our <a href="/content-policy">content policy</a> and will refund it in full.</p>
+      <p><b>Your content.</b> You are responsible for the content and addresses you submit, and for having permission to use them. We may refuse any order under our <a href="/content-policy">content policy</a> and will refund it in full.</p>
+      <p><b>Your order page.</b> Your order page opens for anyone who has its link. It shows the names, addresses and contents of your mail, so share it only with people you trust. If a link was shared by mistake, email ${esc(SUPPORT_EMAIL)}.</p>
       <p><b>Delivery.</b> We hand mail to USPS, usually within one business day of payment. We do not control USPS delivery times and cannot guarantee delivery. If a piece is returned as undeliverable because of an address error on our side, we will reprint it for free.</p>
       <p><b>Cancellations and refunds.</b> Unpaid orders are never mailed. Paid orders can be cancelled for a full refund until they are printed; email ${esc(SUPPORT_EMAIL)} with your order id.</p>
       <p><b>Agents.</b> Orders placed by AI agents on your behalf are your orders once you pay for them.</p>
@@ -106,7 +111,9 @@ docs.get("/privacy", (_req, res) => {
     policy(
       "Privacy",
       `<h1>Privacy policy</h1>
+      ${updated}
       <p>We collect what we need to mail your order: sender and recipient names and addresses, the content of the mail, any photo you upload, and your email address. Payments are handled by Stripe; we never see your card number.</p>
+      <p>There are no accounts, so your order page opens for anyone who has its link. It shows the names, addresses and contents of your mail, so share it only with people you trust. If a link was shared by mistake, email ${esc(SUPPORT_EMAIL)}.</p>
       <p>We use this information only to print, mail and support your order, and to prevent abuse. A person at ${esc(BRAND)} reviews each piece before it is printed.</p>
       <p>Who receives it: Stripe (payments), PostGrid, our print-and-mail partner (only what is needed to print and address the piece; when you create an order, the street addresses alone, without names, are also checked with PostGrid so USPS can deliver it; when an address fails that check we keep only its country, state or region and the reason given, never the street or name, to improve the form), Resend, which delivers our emails (your email address and, for order emails, the order status, never the content of your mail), the US Postal Service (the printed piece itself), and Trustpilot (once your mail has been sent, your name, email address and order number, so Trustpilot can invite you to review us; never the content of your mail or anyone's address). When you order through an AI agent such as ChatGPT, Codex or Claude, that agent's provider handles your conversation under its own privacy policy; we receive only the order details the agent sends us. We do not sell personal information, and we never give names, addresses, messages or email addresses to advertisers.</p>
       <p>Analytics: we use PostHog to count page views and order steps (for example "order created" or "paid") so we can improve the service. Its data is sent through our own domain (sendmypaper.com/ingest) and passed on to PostHog. It uses your browser's local storage, not cookies, and it doesn't include addresses, messages or payment details. To find confusing parts of the site, PostHog also records how pages are used (page layout, clicks and scrolling). Anything you type is hidden from these recordings, all text on the order forms is hidden, and order and payment pages are never recorded. Orders placed by AI agents are counted by which agent placed them. We also count page views on our own server: instead of cookies or stored IP addresses, a visitor is an anonymous code that changes every day, so we can count unique visitors without following anyone. If you arrive through a tagged link (for example from one of our posts on X), your browser's local storage keeps the name of that campaign for 30 days, and an order you place records it, so we can tell which channels bring customers. Apart from the ad cookies below, the only cookie we set is on our own operator's browser, to leave our visits out of the counts.</p>

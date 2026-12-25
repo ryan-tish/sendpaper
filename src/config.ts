@@ -7,6 +7,8 @@ export const DOCS_URL = (process.env.DOCS_URL ?? "").replace(/\/$/, "");
 // Public "write a review" page on Trustpilot (shown after checkout). Reviews from this link are NOT marked Verified;
 // those come only from Trustpilot's own invitations (env.trustpilotBcc).
 export const TRUSTPILOT_REVIEW_URL = "https://www.trustpilot.com/evaluate/sendmypaper.com";
+// Shown next to every way to pay (order form, order page, group page, pay page, order links; 2026-12-25).
+export const AGREE_HTML = `By paying you agree to our <a href="/terms" target="_blank">Terms</a> and <a href="/content-policy" target="_blank">content policy</a>.`;
 export const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL ?? "support@sendmypaper.com";
 // Sendpaper's own social profiles: linked in every page footer and listed as the Organization's sameAs (homepage
 // JSON-LD). Semrush (2026-11-09) flags a site with no X or LinkedIn link. X and LinkedIn from Ryan 2026-11-09.
