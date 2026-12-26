@@ -222,7 +222,7 @@ function templateGroups() {
   const groups = [...new Set(TEMPLATES.map((t) => t.group))];
   return groups
     .map((g) => `<div class="grp"><h3>${esc(g)}</h3><div class="dgrid">${TEMPLATES.filter((t) => t.group === g)
-      .map((t) => `<button type="button" data-design="${t.id}" aria-pressed="false"><img src="/templates/${t.id}-s.jpg" alt="" width="720" height="480" loading="lazy">${esc(t.name)}</button>`)
+      .map((t) => `<button type="button" data-design="${t.id}" aria-pressed="false" aria-label="${esc(t.name)}" title="${esc(t.name)}"><img src="/templates/${t.id}-s.jpg" alt="" width="720" height="480" loading="lazy"></button>`)
       .join("")}</div></div>`)
     .join("");
 }
