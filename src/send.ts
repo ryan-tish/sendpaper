@@ -18,9 +18,13 @@ export const STEPPER_CSS = `.toprow { display: flex; align-items: center; gap: 1
 @media (max-width: 640px) { .stepper > span:not(.on) .lbl { display: none; } .stepper i { width: 12px; } }
 section.flow { max-width: 680px; width: 100%; margin-inline: auto; padding-block: 28px 0; gap: 24px; }
 section.flow h1 { font-size: clamp(1.75rem, 3.6vw, 2.2rem); letter-spacing: -0.025em; }`;
-export function stepNav(kind: "letter" | "postcard", current: 1 | 2 | 3 | 4) {
-  const names = [kind === "postcard" ? "Postcard" : "Letter", "Addresses", "Preview", "Pay"];
-  return `<nav class="stepper" aria-label="Steps">${names.map((n, i) => `${i ? '<i aria-hidden="true"></i>' : ""}<span id="st${i + 1}"${i + 1 === current ? ' class="on" aria-current="step"' : ""}><span class="n">${i + 1}</span><span class="lbl">${n}</span></span>`).join("")}</nav>`;
+// Postcards have a step before the others (Ryan, 2026-12-26: "make the design its own step"): Design, the picture on
+// the front. `current` keeps its meaning for every caller (1 = the letter or message … 4 = pay); 0 is the design step.
+// Ids stay st1…st4 for those, st0 for Design, so the numbers shown shift by one on postcards.
+export function stepNav(kind: "letter" | "postcard", current: 0 | 1 | 2 | 3 | 4) {
+  const first = kind === "postcard" ? 0 : 1;
+  const names = ["Design", kind === "postcard" ? "Message" : "Letter", "Addresses", "Preview", "Pay"].slice(first);
+  return `<nav class="stepper" aria-label="Steps">${names.map((n, i) => `${i ? '<i aria-hidden="true"></i>' : ""}<span id="st${i + first}"${i + first === current ? ' class="on" aria-current="step"' : ""}><span class="n">${i + 1}</span><span class="lbl">${n}</span></span>`).join("")}</nav>`;
 }
 
 const CSS = `
@@ -94,6 +98,7 @@ h2.sub { font-size: 1rem; letter-spacing: -0.01em; margin: 0; }
 .seg-wrap { flex-wrap: wrap; }
 /* Postcards start with "Pick a design" (2026-12-26): upload your own first, then the ready-made cards by occasion. */
 .dpick { display: grid; gap: 28px; }
+.dpick .hint { margin-top: -14px; color: var(--soft); font-size: .98rem; line-height: 1.5; }
 .dpick .grp { display: grid; gap: 16px; padding-top: 24px; border-top: 1px solid var(--rule); }
 .dpick h3 { font-size: 1.2rem; font-weight: 600; letter-spacing: -0.015em; color: var(--ink); }
 .dpick .own { display: flex; align-items: center; gap: 14px; text-align: left; padding: 16px 18px; border: 1.5px dashed var(--green); border-radius: 12px; background: var(--green-soft); color: var(--ink); cursor: pointer; font: inherit; }
@@ -365,7 +370,7 @@ export function sendPage(initial: string, fixed: SendKind) {
     <div class="send" id="sendWrap">
       <form id="f" class="form" novalidate>
         <div class="toprow"><a class="back-link" id="backLink" href="/send">← Send something else</a><button type="button" class="back-link linkbtn" id="backToContent" hidden>← Back to your ${fixed === "postcard" ? "postcard" : "letter"}</button>
-          ${stepNav(fixed === "postcard" ? "postcard" : "letter", 1)}</div>
+          ${stepNav(fixed === "postcard" ? "postcard" : "letter", fixed === "postcard" ? 0 : 1)}</div>
         <h1 id="h1">${fixed === "postcard" ? "Pick a design" : info.h1}</h1>
         <input type="radio" name="kind" value="${fixed}" checked hidden>
         <input type="radio" name="product" value="letter" tabindex="-1" aria-hidden="true" class="sr"${isLetter(asked) ? " checked" : ""}>
@@ -373,6 +378,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         <div class="step" id="pc"${fixed === "postcard" ? "" : " hidden"}><h2 class="sr">Design your postcard</h2>
           <input type="hidden" id="design" value="">
           <div class="dpick" id="designPick">
+            <p class="hint">This is the picture on the front of your postcard. You'll write your message for the back next.</p>
             <button type="button" class="own" data-design="own"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span><b>Upload your own</b><small>Your photo, a collage, or your own words on a color</small></span></button>
             ${templateGroups()}
           </div>
@@ -635,6 +641,8 @@ export function sendPage(initial: string, fixed: SendKind) {
     function chooseDesign(id) {
       const was = TPL[$("design").value];
       $("design").value = id; pickForce = false; side = "front";
+      // The design step is its own history entry, so the browser's Back returns to the cards.
+      if (!(history.state && history.state.msg)) { history.replaceState({ pick: true }, ""); history.pushState({ screen: 1, msg: true }, "", "#message"); }
       $("flip").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.side === "front")));
       if (TPL[id]) {
         if (val("product") === "postcard_6x11") document.querySelector('input[name="product"][value="postcard_4x6"]').checked = true;
@@ -684,6 +692,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         // While the picker is open it is the whole step: its name is the page title, and the price bar waits.
         $("h1").textContent = screen === 2 ? "Addresses" : open ? "Pick a design" : H1;
         $("bar").hidden = screen === 1 && open;
+        [["st0", screen === 1 && open], ["st1", screen === 1 && !open]].forEach(([id, on]) => { $(id).classList.toggle("on", on); if (on) $(id).setAttribute("aria-current", "step"); else $(id).removeAttribute("aria-current"); });
       }
       $("pc").hidden = letter || shown < 2 || screen !== 1; $("lt").hidden = !letter || shown < 2 || screen !== 1;
       $("drop").hidden = !photo; $("textFront").hidden = front !== "text"; $("recrop").hidden = !photo || !photoFile;
@@ -1358,7 +1367,10 @@ export function sendPage(initial: string, fixed: SendKind) {
     }
     $("next").addEventListener("click", toAddresses);
     $("backToContent").addEventListener("click", toContent);
-    window.addEventListener("popstate", () => showScreen(location.hash === "#addresses" && !stepProblem(2) ? 2 : 1, false));
+    window.addEventListener("popstate", () => {
+      showScreen(location.hash === "#addresses" && !stepProblem(2) ? 2 : 1, false);
+      if (history.state && history.state.pick) { pickForce = true; render(); }
+    });
     if (location.hash === "#addresses" && !stepProblem(2)) showScreen(2, false);
     else { showScreen(1, false); if (location.hash === "#addresses") history.replaceState(null, "", location.pathname + location.search); }
     render();
