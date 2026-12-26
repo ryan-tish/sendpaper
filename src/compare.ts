@@ -54,7 +54,7 @@ const START_US = "No account for anything: web, API, agent or up to 200 recipien
 const PAY_US = "Per order: card checkout, or your agent pays with Stripe Link once you approve";
 const REACH_US = "US addresses only, including territories and military; you can send from anywhere (Certified Mail and Express need a US return address)";
 
-export const COMPARES: Compare[] = [
+const ALL_COMPARES: Compare[] = [
   {
     slug: "lob",
     rival: "Lob",
@@ -506,6 +506,11 @@ export const COMPARES: Compare[] = [
   },
 ];
 
+// Taken down for now (Ryan, 2026-12-26: "take down the Lob comparison article for now", since we may partner with Lob
+// for Registered Mail and international mail). The content stays here; its URL redirects to the comparisons list
+// (web.ts) and it is left out of every list, link, the sitemap and llms.txt. Remove the slug to republish.
+export const UNPUBLISHED_COMPARES = new Set(["lob"]);
+export const COMPARES = ALL_COMPARES.filter((c) => !UNPUBLISHED_COMPARES.has(c.slug));
 export const COMPARE_PATHS = COMPARES.map((c) => `/compare/${c.slug}`);
 
 // Price helpers (single source for the price table, the calculator and the tests).

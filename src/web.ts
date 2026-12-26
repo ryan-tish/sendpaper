@@ -8,7 +8,7 @@ import { SEND_KINDS, type SendKind, kindFromQuery, sendChooser, sendPage, STEPPE
 import { useCasesPage } from "./usecases.ts";
 import { GUIDES, guidePage, guidesIndexPage, RETIRED_PATHS } from "./guides.ts";
 import { ARTICLES, articleList, articlePage } from "./articles.ts";
-import { COMPARES, compareList, comparePage } from "./compare.ts";
+import { COMPARES, compareList, comparePage, UNPUBLISHED_COMPARES } from "./compare.ts";
 import { QUICK_EXAMPLE, QUICK_PARAMS } from "./quick.ts";
 import { page, setFooterLinks } from "./layout.ts";
 import { WEBMCP_JS } from "./webmcp.ts";
@@ -81,6 +81,8 @@ web.get("/use-cases", (_req, res) => {
 web.get("/guides", (_req, res) => res.send(guidesIndexPage([...articleList(), ...compareList()])));
 for (const a of ARTICLES) web.get(`/${a.slug}`, (_req, res) => res.send(articlePage(a.slug)));
 for (const c of COMPARES) web.get(`/compare/${c.slug}`, (_req, res) => res.send(comparePage(c.slug)));
+// Unpublished comparisons (compare.ts) send visitors to the comparisons list; temporary, so the page can come back.
+for (const slug of UNPUBLISHED_COMPARES) web.get(`/compare/${slug}`, (_req, res) => res.redirect(302, "/guides#compare"));
 for (const g of GUIDES) web.get(`/${g.slug}`, (_req, res) => res.send(guidePage(g.slug)));
 // Retired guides (2026-10-08) redirect permanently, so old links and search results land somewhere useful.
 // A retired slug that a live article has taken back (/certified-mail-online, 2026-12-06) serves the article, not the 301.
