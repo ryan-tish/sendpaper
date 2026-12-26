@@ -117,7 +117,9 @@ async function createSession(input: OrderRow[], ref: CheckoutRef, embedded: bool
               : { currency: "usd", unit_amount: l.cents, product_data: inline }
             : { currency: "usd", unit_amount: l.cents, product_data: { name: l.label } },
         }))
-      : orders.map((x) => ({
+      : orders.length > 100 // Stripe Checkout takes at most 100 line items: a big uploaded list is one line for the whole group.
+        ? [{ quantity: 1, price_data: { currency: "usd", unit_amount: total, product_data: { name: `${orders.length} × ${PRODUCTS[o.product].name}`, description: inline.description } } }]
+        : orders.map((x) => ({
           quantity: 1,
           price_data: { currency: "usd", unit_amount: x.price_cents, product_data: { name: `${PRODUCTS[x.product].name} to ${x.to_address.name}`, description: inline.description } },
         })),

@@ -12,6 +12,8 @@ import { senderKey, type OrderRow } from "./orders.ts";
 // created and still not paid, sent by startUnpaidReminders below. Never repeated.
 // "payment_failed" (Ryan, 2026-11-07, after Stripe flagged a payment): sent by hand from the admin order page when Stripe did
 // NOT take the money. Deliberately no names, addresses or product: only the order number (Ryan: "just the order").
+// Groups bigger than this get one "mailed" email and no per-letter tracking emails (an uploaded list of up to 200).
+const BIG_GROUP = 25;
 type Kind = "paid" | "mailed" | "tracking" | "delivered" | "refunded" | "unpaid" | "payment_failed";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -107,6 +109,7 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
       : o.express ? "USPS Priority Mail (express), usually 2–3 days" : "USPS First-Class, usually 1–5 business days after mailing";
     const place = (x: OrderRow) => [x.to_address.city, x.to_address.state].filter(Boolean).map((s) => esc(String(s))).join(", ");
     const pieces = group.slice(0, 25).map((x) => `<a href="${orderUrl(x.id)}" style="${LINK}">${esc(x.to_address.name)}</a>&nbsp; ${place(x)}`);
+    if (group.length > 25) pieces.push(`and ${group.length - 25} more, all listed on <a href="${href}" style="${LINK}">your orders page</a>`);
     return {
       subject: many ? `We've got your ${group.length} ${noun(o)}s` : `We've got your ${noun(o)} to ${o.to_address.name}`,
       html: layout(
@@ -124,6 +127,18 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
         ],
         { href, label: many ? "View your orders" : "View your order" },
       ),
+    };
+  }
+  // A big uploaded list (more than 25 people): one "mailed" email for the whole group, not one per letter (2026-12-26).
+  if (kind === "mailed" && group.length > BIG_GROUP) {
+    const href = `${BASE_URL}/b/${o.batch_id}`;
+    return {
+      subject: `Your ${group.length} ${noun(o)}s are going in the mail`,
+      html: layout("Your mail is on its way.", [
+        `Hello, ${esc(o.from_address.name)}.`,
+        `Your <b>${group.length} ${noun(o)}s</b> have been checked and are being printed and mailed now.`,
+        `Each one's status${certified || o.express ? " and USPS tracking number" : ""} is on your orders page. We won't send an email for every ${noun(o)}.`,
+      ], { href, label: "View your orders" }),
     };
   }
   if (kind === "mailed") {
@@ -242,7 +257,12 @@ export async function emailCustomer(kind: Kind, o: OrderRow) {
   try {
     if (!o.customer_email || o.is_test) return;
     // One "paid" (and one "unpaid") email per checkout: a group shares one checkout, so only the first one sends.
-    const perGroup = (kind === "paid" || kind === "unpaid") && o.batch_id;
+    // In a big group (more than BIG_GROUP orders) "mailed" is per group too, and "tracking" isn't sent: it's on the page.
+    const groupSize = o.batch_id && (kind === "mailed" || kind === "tracking")
+      ? Number((await pool.query<{ n: string }>(`SELECT count(*) AS n FROM orders WHERE batch_id = $1`, [o.batch_id])).rows[0]?.n ?? 0)
+      : 0;
+    if (kind === "tracking" && groupSize > BIG_GROUP) return;
+    const perGroup = ((kind === "paid" || kind === "unpaid") || (kind === "mailed" && groupSize > BIG_GROUP)) && o.batch_id;
     const key = perGroup ? `${kind}:${o.batch_id}` : `${kind}:${o.id}`;
     const claim = await pool.query(
       `INSERT INTO customer_emails (key, order_id, kind, to_email) VALUES ($1, $2, $3, $4) ON CONFLICT (key) DO NOTHING RETURNING key`,

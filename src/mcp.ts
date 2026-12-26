@@ -13,7 +13,7 @@ import {
   CreateLetterSchema,
   CreatePostcardSchema,
   IdempotencyConflict,
-  MAX_RECIPIENTS,
+  MAX_TYPED_RECIPIENTS,
   RecipientsSchema,
   batchSummary,
   createGroupOrders,
@@ -30,7 +30,7 @@ Flow: confirm the recipient address, return address and wording with the user, t
 The response contains a preview_url and a checkout_url. Nothing is printed until the order is paid. Two ways to pay:
 1. If you can obtain a Stripe shared payment token (spt_…) for the user, for example through Stripe Link / link-cli, request one for the order's exact amount in USD${env.stripeNetworkId ? ` scoped to network id ${env.stripeNetworkId}` : ""}, then call pay_order. Only do this after the user has approved this purchase and its price.
 2. Otherwise, show the user the preview_url and checkout_url and let them pay there.
-To send the same postcard or letter to several people (holiday cards, announcements, the same notice to several parties), pass recipients (2-${MAX_RECIPIENTS} addresses) instead of to: each person gets their own order and tracking, and one checkout_url (or one pay_order call) pays for all of them.
+To send the same postcard or letter to several people (holiday cards, announcements, the same notice to several parties), pass recipients (2-${MAX_TYPED_RECIPIENTS} addresses) instead of to: each person gets their own order and tracking, and one checkout_url (or one pay_order call) pays for all of them.
 Letters can go by USPS Certified Mail (create_letter certified option) when the user needs a USPS record of delivery (the return address must be in the US); the order then gets a USPS tracking number. Letters can also be the user's own PDF (content.pdf_url). Express (USPS Priority, usually 2-3 days) is available for postcards and letters, not with certified or with a return address outside the US. ${BRAND} prints and mails what the user writes and gives no legal or tax advice.
 Every order is reviewed by a person before printing; threatening, harassing, fraudulent or obscene mail is refused and refunded.`;
 
@@ -100,8 +100,8 @@ const PricingOutput = z.object({
 });
 
 // `to` becomes optional in the tool input so `recipients` can replace it; one of the two is required.
-const Recipients = z.array(AddressSchema).min(2).max(MAX_RECIPIENTS)
-  .describe(`Send the same piece to several people: 2-${MAX_RECIPIENTS} US addresses, used INSTEAD of to. Each gets their own order and tracking; one payment covers all.`);
+const Recipients = z.array(AddressSchema).min(2).max(MAX_TYPED_RECIPIENTS)
+  .describe(`Send the same piece to several people: 2-${MAX_TYPED_RECIPIENTS} US addresses, used INSTEAD of to. Each gets their own order and tracking; one payment covers all.`);
 const toOrRecipients = { to: AddressSchema.optional().describe("Recipient's US mailing address (or use recipients for several people)"), recipients: Recipients.optional() };
 
 // Group result: the first order's fields (so the published output schema still holds) plus the whole group.

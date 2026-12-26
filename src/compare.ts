@@ -50,7 +50,7 @@ type Compare = {
 const CONNECT = `[How to connect Claude](https://docs.sendmypaper.com/agents/claude)`;
 const REVIEW_ROW: (them: string) => Row = (them) => ["Checked before printing", them, "A person checks every piece before it prints", "us"];
 const AGENT_US = "Built-in MCP server for Claude, Codex, Muse and any MCP client. No key needed";
-const START_US = "No account for anything: web, API, agent or up to 25 recipients";
+const START_US = "No account for anything: web, API, agent or up to 200 recipients";
 const PAY_US = "Per order: card checkout, or your agent pays with Stripe Link once you approve";
 const REACH_US = "US addresses only, including territories and military; you can send from anywhere (Certified Mail and Express need a US return address)";
 
@@ -90,7 +90,7 @@ export const COMPARES: Compare[] = [
       ] },
       { id: "reach", h: "Delivery and reach", rows: [
         ["Where it mails", "US and international", REACH_US, "them"],
-        ["Volume", "Built for large volumes", "Up to 25 recipients per order; bulk through Enterprise", "them"],
+        ["Volume", "Built for large volumes", "Up to 200 recipients per order (upload a list); bulk through Enterprise", "them"],
       ] },
       { id: "trust", h: "Review", rows: [REVIEW_ROW("You proof your own mail; Lob doesn't review content")] },
     ],
@@ -246,7 +246,7 @@ export const COMPARES: Compare[] = [
       { id: "reach", h: "Delivery and reach", rows: [
         ["Where it mails", "US, plus Registered Mail abroad", REACH_US, "them"],
         ["Speed", "First-Class and Certified, optional next-day or same-day mailout; FedEx 2Day for approved businesses", "First-Class, or Express by USPS Priority (not with Certified)", "them"],
-        ["Volume", "1 to 1,000,000-piece mailings; bulk discounts case by case", "Up to 25 recipients per order; bulk through Enterprise", "them"],
+        ["Volume", "1 to 1,000,000-piece mailings; bulk discounts case by case", "Up to 200 recipients per order (upload a list); bulk through Enterprise", "them"],
       ] },
       { id: "trust", h: "Review", rows: [REVIEW_ROW("You approve proofs, then production is automated; we found no routine check before printing")] },
     ],
@@ -378,7 +378,7 @@ export const COMPARES: Compare[] = [
       { id: "reach", h: "Delivery and reach", rows: [
         ["Where it mails", "Any country with a working postal system", REACH_US, "them"],
         ["Speed", "Posted by the next working day; 5–10 days in the US (Touchnote's estimate); no express", "First-Class (1–5 business days), or Express by USPS Priority, usually 2–3 days", "us"],
-        ["Many recipients", "One design, a message for each person; CSV upload on the website", "Up to 25 recipients in one checkout; bulk through Enterprise", ""],
+        ["Many recipients", "One design, a message for each person; CSV upload on the website", "Up to 200 recipients in one checkout, by CSV upload on the website; bulk through Enterprise", ""],
       ] },
       { id: "trust", h: "Review", rows: [REVIEW_ROW("You see a preview and it prints 30 minutes after checkout; we found no step where a person checks each card")] },
     ],
@@ -455,7 +455,7 @@ export const COMPARES: Compare[] = [
       { id: "reach", h: "Delivery and reach", rows: [
         ["Where it mails", "Any country, postage included; US cards are printed in the US", REACH_US, "them"],
         ["Speed", "Printed within 24 hours; 3–5 business days in the US (MyPostcard's estimate); no express or tracking found", "First-Class (1–5 business days), or Express by USPS Priority, usually 2–3 days", "us"],
-        ["Many recipients", "Pick several saved contacts; imports your phone's contacts", "Up to 25 recipients in one checkout; bulk through Enterprise", ""],
+        ["Many recipients", "Pick several saved contacts; imports your phone's contacts", "Up to 200 recipients in one checkout, by CSV upload on the website; bulk through Enterprise", ""],
       ] },
       { id: "trust", h: "Review", rows: [REVIEW_ROW("You check a preview; its quality check comes after printing. We found no step where a person checks each card first")] },
     ],

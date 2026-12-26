@@ -376,13 +376,17 @@ export function groupLines(orders: OrderRow[]): GroupLine[] {
 }
 
 // A group of orders paid together (one design to many people). Recipients are capped so one checkout stays reviewable.
-export const MAX_RECIPIENTS = 25;
+// 25 → 200 (Ryan, 2026-12-26: "upload a list of addresses"): the website's CSV upload and the REST API take up to 200.
+// Typed address blocks on the form and the MCP tools stay at 25 (MAX_TYPED_RECIPIENTS), so the agent tool text that
+// OpenAI approved is unchanged.
+export const MAX_RECIPIENTS = 200;
+export const MAX_TYPED_RECIPIENTS = 25;
 export async function getBatch(batchId: string): Promise<OrderRow[]> {
   const { rows } = await pool.query<OrderRow>("SELECT * FROM orders WHERE batch_id = $1 ORDER BY created_at, id", [batchId]);
   return rows;
 }
 
-// `recipients` (2–25 addresses) instead of `to`: one order per recipient, grouped by a batch id, ONE checkout (/b/<batch>/pay).
+// `recipients` (2–200 addresses) instead of `to`: one order per recipient, grouped by a batch id, ONE checkout (/b/<batch>/pay).
 export const RecipientsSchema = z.object({
   recipients: z.array(AddressSchema).min(2, "Give at least 2 recipients, or use `to` for one.").max(MAX_RECIPIENTS, `Up to ${MAX_RECIPIENTS} recipients per order.`),
 });

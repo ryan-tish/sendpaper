@@ -145,7 +145,12 @@ export async function verifyAddress(a: Addr): Promise<Result> {
 // `sentAnyway` (the person chose "Send anyway" after the warning) it still checks, records and returns the failures
 // instead of throwing, so the order can carry what USPS said (cache hit: the warning was the same check).
 export async function assertDeliverable(items: { field: string; address: Addr }[], opts: { ctx?: CheckContext; sentAnyway?: boolean } = {}) {
-  const results = await Promise.all(items.map(async (i) => ({ ...i, r: await verifyAddress(i.address) })));
+  // At most 8 checks at a time: an uploaded list can hold 200 addresses, and PostGrid shouldn't get 200 at once.
+  const results: (typeof items[number] & { r: Result })[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(8, items.length) }, async () => {
+    while (next < items.length) { const n = next++; results[n] = { ...items[n], r: await verifyAddress(items[n].address) }; }
+  }));
   const report: AddressFailure[] = results
     .filter((x) => x.r.status === "failed" || x.r.checkerError)
     .map((x) => ({

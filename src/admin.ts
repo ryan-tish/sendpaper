@@ -4,7 +4,7 @@ import { COUNTRIES, EXTRA_SERVICE, PRODUCTS, RETURN_SERVICE_CENTS, env, envelope
 import { pool } from "./db.ts";
 import { listSubscribers, subscriberCounts, subscribersCsv } from "./subscribers.ts";
 import { page } from "./layout.ts";
-import { AddressSchema, getOrder, listOrders, SenderAddressSchema, resetCancelledPrint, setAddresses, setService, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
+import { AddressSchema, getBatch, getOrder, listOrders, SenderAddressSchema, resetCancelledPrint, setAddresses, setService, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
 import { stripe } from "./payments.ts";
 import { postgridMode, printProofUrl, sendToPrint, syncPrint } from "./fulfill.ts";
 import { AddressCheckError, assertDeliverable, describeField, explainPrintRefusal } from "./addresscheck.ts";
@@ -281,6 +281,8 @@ admin.get("/orders/:id", async (req, res) => {
   if (o.print_id) o = (await syncPrint(o.id).catch(() => o)) ?? o;
   const mode = postgridMode();
   const proof = o.print_id ? await printProofUrl(o) : null;
+  // A group from an uploaded list can hold up to 200 orders with one design: approve them together (2026-12-26).
+  const groupPaid = o.batch_id ? (await getBatch(o.batch_id)).filter((x) => x.status === "paid" && !x.print_id).length : 0;
   const emails = await emailsFor(o);
   const printPanel = `<div class="card" style="gap:10px">
     <b>Print with PostGrid <span class="pill${mode === "live" ? "" : " ok"}">${mode === "live" ? "LIVE · mails for real" : mode === "test" ? "test mode · never mailed" : "not configured"}</span></b>
@@ -292,7 +294,9 @@ admin.get("/orders/:id", async (req, res) => {
          <p class="soft">Puts the order back to Paid with no print job, so you can edit the addresses and Approve it again. No email to the customer.</p>` : ""}`
       : o.status === "paid" && mode !== "off"
         ? `<p class="soft">Check the print sheet first. This sends the order to PostGrid${mode === "live" ? " and it will be printed and mailed" : " in test mode (a PDF proof, nothing mailed)"}.</p>
-           <form method="post" action="/admin/orders/${o.id}/print-send"><button class="btn">Approve &amp; send to print</button></form>`
+           <form method="post" action="/admin/orders/${o.id}/print-send"><button class="btn">Approve &amp; send to print</button></form>
+           ${groupPaid > 1 ? `<form method="post" action="/admin/batches/${esc(o.batch_id!)}/print-send" onsubmit="return confirm('Send all ${groupPaid} paid orders in this group to print?')"><button class="btn alt">Approve all ${groupPaid} paid orders in this group</button></form>
+           <p class="soft">Same design to every address (group <code>${esc(o.batch_id!)}</code>). Check this print sheet, then send the whole group at once.</p>` : ""}`
         : `<p class="soft">${o.status === "paid" ? "Set POSTGRID_API_KEY to enable." : `Available once the order is paid (now ${esc(o.status)}).`}</p>`}
   </div>`;
   // What happened before payment (2026-12-14): USPS warnings this visitor hit, "Send anyway", and Stripe Checkout.
@@ -510,6 +514,25 @@ admin.post("/orders/:id/print-send", async (req, res) => {
         : `<p class="err">${esc(raw)}</p>`;
     res.status(409).send(page("Not sent", `<section><h1>Not sent to print</h1>${body}<p><a href="/admin/orders/${o.id}${addr ? "?edit=1#edit" : ""}">${addr ? "Fix the address" : "Back to order"}</a></p></section>`, { noindex: true }));
   }
+});
+
+// Approve every paid, not-yet-sent order in a group (one design, many addresses). One at a time, so a refused address
+// only stops that order; the page lists what went and what didn't, each with a link to fix it.
+admin.post("/batches/:id/print-send", async (req, res) => {
+  const orders = (await getBatch(String(req.params.id))).filter((x) => x.status === "paid" && !x.print_id);
+  if (!orders.length) return res.redirect(303, "/admin");
+  const failed: { o: OrderRow; why: string }[] = [];
+  let sent = 0;
+  for (const o of orders) {
+    try { await sendToPrint(o, {}); sent++; } catch (e) {
+      const raw = e instanceof Error ? e.message : String(e);
+      console.error("print send (group)", o.id, raw);
+      failed.push({ o, why: explainPrintRefusal(raw, o.to_address, o.from_address)?.message ?? raw });
+    }
+  }
+  res.send(page("Group sent", `<section><h1>Sent ${sent} of ${orders.length} to print</h1>
+    ${failed.length ? `<p class="err">${failed.length} not sent. Fix each one and approve it on its own page:</p><ul>${failed.map((f) => `<li><a href="/admin/orders/${f.o.id}">${esc(f.o.to_address.name)}</a>: ${esc(f.why)}</li>`).join("")}</ul>` : "<p>All of them went to PostGrid.</p>"}
+    <p><a href="/admin/orders/${orders[0].id}">Back to the first order</a> · <a href="/admin">Admin home</a></p></section>`, { noindex: true }));
 });
 
 admin.post("/orders/:id/print-reset", async (req, res) => {

@@ -1,5 +1,5 @@
 import { AGREE_HTML, BRAND, COUNTRIES, COLOR_LETTER_CENTS, EXPRESS_CENTS, RETURN_SERVICE_CENTS, returnServiceOn, LIMITS, POSTCARD_SIZES, PRODUCTS, type ProductId, EXTRA_SERVICE, isLetter, letterProduct, US_STATES } from "./config.ts";
-import { MAX_RECIPIENTS } from "./orders.ts";
+import { MAX_RECIPIENTS, MAX_TYPED_RECIPIENTS } from "./orders.ts";
 import { docsUrl, page } from "./layout.ts";
 import { esc, THEMES } from "./render.ts";
 
@@ -65,6 +65,8 @@ h2.sub { font-size: 1rem; letter-spacing: -0.01em; margin: 0; }
 .list .opt-price { margin-left: auto; padding-left: 12px; font: 600 .95rem var(--f-ui); color: var(--ink); white-space: nowrap; }
 .step { display: grid; gap: 14px; }
 .step > .note { font-size: .84rem; color: var(--faint); line-height: 1.5; }
+.listsum { display: grid; gap: 6px; } .listsum .recip-h { border-top: 0; padding-top: 0; margin: 0; }
+.listpeek { margin: 0; padding-left: 18px; font-size: .92rem; } .listpeek li { overflow-wrap: anywhere; }
 .recip-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; padding-top: 14px; border-top: 1px solid var(--rule); }
 .recip-h b { font-size: .92rem; }
 .step-h { display: flex; align-items: baseline; gap: 10px; }
@@ -178,6 +180,8 @@ const STATE_NAMES: Record<string, string> = Object.fromEntries(Object.entries({
   wyoming: "WY", "puerto rico": "PR", guam: "GU", "us virgin islands": "VI", "virgin islands": "VI", "american samoa": "AS",
   "northern mariana islands": "MP",
 }).filter(([, c]) => US_STATES.includes(c)));
+// The CSV template offered next to "Upload a list" (2026-12-26).
+const LIST_TEMPLATE = "name,company,address,address2,city,state,zip\nJane Doe,,123 Main St,Apt 4B,Springfield,IL,62701\nAcme Property LLC,Acme Property LLC,500 Market St,Suite 200,San Francisco,CA,94105\n";
 const addressFields = (p: string, label: string) => `<fieldset class="addr" style="border:0;padding:0;background:none" aria-label="${label}">
   <label class="w6"><span class="sr">Full name</span><input id="${p}_name" placeholder="Full name" required maxlength="60" autocomplete="${p === "from" ? "name" : "off"}"></label>
   <label class="w4"><span class="sr">Street address</span><input id="${p}_line1" placeholder="Street address" required maxlength="64" ${p === "from" ? 'autocomplete="address-line1"' : ""}></label>
@@ -382,7 +386,10 @@ export function sendPage(initial: string, fixed: SendKind) {
 
         <div class="step" data-step="3"><h2 class="sub">To</h2>
           <div id="recips" style="display:grid;gap:18px"><div class="recip" data-p="to">${addressFields("to", "Recipient address")}</div></div>
-          <button type="button" class="linkbtn" id="addRecip" style="justify-self:start">+ Send it to more people</button></div>
+          <button type="button" class="linkbtn" id="addRecip" style="justify-self:start">+ Send it to more people</button>
+          <p class="fine" id="listPickRow" style="margin:0">Sending to a lot of people? <label for="listFile" class="linkbtn" style="cursor:pointer">Upload a list (CSV)</label> of up to ${MAX_RECIPIENTS} addresses · <a href="data:text/csv;charset=utf-8,${encodeURIComponent(LIST_TEMPLATE)}" download="sendpaper-address-list.csv">template</a></p>
+          <input id="listFile" type="file" accept=".csv,text/csv,.txt,text/plain" hidden>
+          <div id="listSum" class="listsum" hidden></div></div>
         <div class="step" data-step="4"><h2 class="sub">From</h2><p class="addr-note">Outside the US? Choose your country at the bottom first.</p>${addressFields("from", "Return address")}
           ${fixed === "certified" ? `<div id="rsBox" hidden>${returnServiceOn() ? `<label class="consent" style="margin:0"><input id="rsUs" type="checkbox"><span><b>Use ${BRAND} as the return address (+${usd(RETURN_SERVICE_CENTS)})</b>. The signed return receipt comes to us, and we email you a copy.</span></label>` : ""}<p class="fine" id="rsNote" hidden></p></div>` : ""}
           <label class="field"><span class="sr">Your email</span><input id="email" type="email" required autocomplete="email" placeholder="Your email, for the receipt and updates"></label>
@@ -564,7 +571,8 @@ export function sendPage(initial: string, fixed: SendKind) {
       }
       if (n === 3) {
         const ps = prefixes(), problems = [];
-        ps.forEach((p) => problems.push(...addressProblems(p, ps.length)));
+        if (listRows) problems.push(...listProblems());
+        else ps.forEach((p) => problems.push(...addressProblems(p, ps.length)));
         if ($("from_name")) problems.push(...addressProblems("from", ps.length));
         const rr = rrAbroadProblem();
         if (rr) problems.push([$("rsUs") && wantsRR() ? "rsUs" : "from_country", rr]);
@@ -613,7 +621,7 @@ export function sendPage(initial: string, fixed: SendKind) {
       if (!letter && SHEET[product]) $("pvCard").style.aspectRatio = (SHEET[product][0] - 0.25) + " / " + (SHEET[product][1] - 0.25);
       $("pvName").textContent = PRODUCTS[product].name;
       const color = letter && (isPdf() ? $("pdfColor").checked : Boolean(letterPhoto));
-      const count = prefixes().length;
+      const count = recipCount();
       // The bar on the Addresses screen: "Letter · First-Class", "Postcard 6×9 × 3 · Express", "Certified letter".
       $("postageLine").textContent = PRODUCTS[product].name + (count > 1 ? " × " + count : "") + (EXTRA_SERVICE_IDS.includes(product) ? "" : " · " + (isExpress() ? "Express" : "First-Class")) + (color ? " · color" : "");
       $("total").textContent = "$" + (count * (PRODUCTS[product].cents + (color ? COLOR_LETTER : 0) + (isExpress() ? EXPRESS : 0) + (rsChosen() ? RETURN : 0)) / 100).toFixed(2);
@@ -630,7 +638,7 @@ export function sendPage(initial: string, fixed: SendKind) {
       $("hc").textContent = $("headline").value.length + "/${LIMITS.postcardHeadline}";
       $("mc").textContent = $("message").value.length + "/${LIMITS.postcardMessage}";
       $("bc").textContent = $("body").value.length + "/${LIMITS.letterBody}";
-      const to = addrText(addr("to")) || "Recipient\\nStreet address\\nCity, ST ZIP";
+      const to = (listRows && listRows[0] ? addrText(listOut(listRows[0])) : addrText(addr("to"))) || "Recipient\\nStreet address\\nCity, ST ZIP";
       if (letter) {
         $("pvLetterTo").textContent = to;
         $("pvLetterBody").textContent = isPdf() ? (pdfUploaded ? "Your PDF: " + pdfUploaded.name + " (" + pdfUploaded.pages + " page" + (pdfUploaded.pages === 1 ? "" : "s") + "), after an address page. You'll see the exact print on the next page." : "Upload a PDF to see it here.") : ($("body").value || "Dear …");
@@ -923,14 +931,16 @@ export function sendPage(initial: string, fixed: SendKind) {
           body = { size: SIZE_OF[product] || "4x6", content, express: isExpress() };
         }
         const ps = prefixes();
-        if (ps.length > 1) body.recipients = ps.map(addr); else body.to = addr("to");
+        if (listRows) { if (listRows.length > 1) body.recipients = listRows.map(listOut); else body.to = listOut(listRows[0]); }
+        else if (ps.length > 1) body.recipients = ps.map(addr); else body.to = addr("to");
         Object.assign(body, { from: addr("from"), customer_email: $("email").value.trim() || undefined });
         const r = await fetch(url, { method: "POST", headers: Object.assign({ "Content-Type": "application/json", "X-Client": "web" }, sendAnyway ? { "X-Send-Anyway": "1" } : {}, window.posthog && posthog.get_distinct_id ? { "X-Analytics-Id": String(posthog.get_distinct_id()) } : {}, spUtm()), body: JSON.stringify(body) });
         const j = await r.json();
         // USPS couldn't confirm an address: say exactly what looks wrong and let them send it as typed (Ryan, 2026-12-06).
         const fl = (j.error && j.error.fields) || [];
         if (!r.ok && fl.length && fl.every((f) => f.check === "usps")) {
-          showErr(fl.map(errLine), "Fix it, or send it anyway if you're sure the address is right.");
+          const lines = fl.map(errLine);
+          showErr(lines.length > 10 ? lines.slice(0, 9).concat("And " + (lines.length - 9) + " more addresses USPS couldn't confirm") : lines, "Fix it, or send it anyway if you're sure the address is right.");
           sendAnyway = true; go.disabled = false; go.textContent = "Send anyway"; return;
         }
         if (!r.ok) { const e = new Error(j.error.message); if (fl.length) e.lines = fl.map(errLine); throw e; }
@@ -940,7 +950,7 @@ export function sendPage(initial: string, fixed: SendKind) {
     });
     // Several recipients (one design to many people): each extra address block copies the first one's fields with a
     // new id prefix (to2_, to3_…); addr(prefix) reads any of them.
-    const MAXR = ${MAX_RECIPIENTS};
+    const MAXR = ${MAX_TYPED_RECIPIENTS};
     const prefixes = () => [...document.querySelectorAll(".recip")].map((r) => r.dataset.p);
     let nextR = 2;
     function renumber() {
@@ -963,6 +973,116 @@ export function sendPage(initial: string, fixed: SendKind) {
       return p;
     }
     $("addRecip").addEventListener("click", () => { addRecipient(true); saveDraft(); });
+    // Upload a list (CSV) of up to MAX_RECIPIENTS addresses (Ryan, 2026-12-26: "upload a list of addresses"). The file is
+    // read here in the browser; its rows replace the typed address blocks and go to the API as recipients. Needs a
+    // header row; common column names are understood (address / street / address 1, zip / zip code / postal code,
+    // first + last name). No backslash escapes: this script lives in a TS template literal.
+    const MAXL = ${MAX_RECIPIENTS}, CR = String.fromCharCode(13), LF = String.fromCharCode(10), TAB = String.fromCharCode(9), QT = String.fromCharCode(34);
+    // var and function declarations on purpose: render() and saveDraft() run during setup, before this block.
+    var listRows = null, listName = "", listErr = "";
+    function recipCount() { return listRows ? listRows.length : prefixes().length; }
+    function parseCsv(text) {
+      if (text.charCodeAt(0) === 65279) text = text.slice(1);
+      const first = text.split(LF)[0];
+      const delim = [",", ";", TAB].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+      const rows = []; let row = [], f = "", q = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) { if (c === QT) { if (text[i + 1] === QT) { f += QT; i++; } else q = false; } else f += c; }
+        else if (c === QT) q = true;
+        else if (c === delim) { row.push(f); f = ""; }
+        else if (c === LF) { row.push(f); rows.push(row); row = []; f = ""; }
+        else if (c !== CR) f += c;
+      }
+      if (f !== "" || row.length) { row.push(f); rows.push(row); }
+      return rows; // blank lines stay, so row numbers match the file
+    }
+    const blank = (r) => !r.some((x) => x.trim());
+    const COLS = {
+      name: ["name", "full name", "recipient", "recipient name", "to", "contact", "contact name"],
+      first: ["first name", "first", "firstname", "given name"], last: ["last name", "last", "lastname", "surname", "family name"],
+      company: ["company", "company name", "organization", "organisation", "business"],
+      line1: ["address", "address1", "address 1", "address line 1", "street", "street address", "line1", "line 1", "mailing address"],
+      line2: ["address2", "address 2", "address line 2", "apt", "apartment", "suite", "unit", "line2", "line 2"],
+      city: ["city", "town"], state: ["state", "st", "province", "region", "state code"],
+      zip: ["zip", "zip code", "zipcode", "postal code", "postcode", "postal", "zip5"],
+    };
+    const norm = (h) => h.toLowerCase().split("").filter((ch) => (ch >= "a" && ch <= "z") || (ch >= "0" && ch <= "9") || ch === " ").join("").trim().split(" ").filter(Boolean).join(" ");
+    function rowsFromCsv(text) {
+      const all = parseCsv(text), top = all.findIndex((r) => !blank(r));
+      const rows = top < 0 ? [] : all.slice(top);
+      if (rows.filter((r) => !blank(r)).length < 2) throw new Error("Your file needs a header row and at least one address. Download the template to see the layout.");
+      const head = rows[0].map(norm), at = {};
+      Object.keys(COLS).forEach((k) => { const i = head.findIndex((h) => COLS[k].includes(h)); if (i >= 0) at[k] = i; });
+      if (at.line1 === undefined || at.zip === undefined || (at.name === undefined && at.first === undefined && at.company === undefined))
+        throw new Error("We couldn't find the name, address and ZIP columns. The first row should be headings like name, address, city, state, zip. Download the template to see the layout.");
+      const out = [];
+      rows.slice(1).forEach((r, i) => {
+        if (blank(r)) return;
+        const g = (k) => (at[k] === undefined ? "" : String(r[at[k]] || "").trim());
+        const a = { _row: top + i + 2 };
+        const name = g("name") || [g("first"), g("last")].filter(Boolean).join(" ");
+        if (name) a.name = name; else if (g("company")) a.name = g("company");
+        if (g("company") && a.name !== g("company")) a.company = g("company");
+        ["line1", "line2", "city"].forEach((k) => { if (g(k)) a[k] = g(k); });
+        // "Texas" or "texas" becomes TX (STATE_NAMES, the same lookup the typed form uses).
+        if (g("state")) a.state = STATE_NAMES[g("state").toLowerCase()] || g("state").toUpperCase();
+        let z = g("zip");
+        // Spreadsheets drop a ZIP's leading zeros (02134 becomes 2134): put them back.
+        if (/^[0-9]{3,4}$/.test(z)) z = ("00" + z).slice(-5);
+        if (z) a.zip = z;
+        out.push(a);
+      });
+      if (out.length > MAXL) throw new Error("Your file has " + out.length + " addresses. Up to " + MAXL + " fit in one order: split it into smaller files.");
+      return out;
+    }
+    function listProblems() {
+      const out = [];
+      (listRows || []).forEach((a) => {
+        const miss = [];
+        if (!a.name) miss.push("a name");
+        if (!a.line1) miss.push("the street address");
+        if (!a.city) miss.push("the city");
+        if (!a.state) miss.push("the state"); else if (!US_CODES.includes(a.state)) miss.push("a two-letter state code, like NY");
+        if (!a.zip) miss.push("the ZIP code"); else if (!/^[0-9]{5}(-[0-9]{4})?$/.test(a.zip)) miss.push("a 5-digit ZIP code");
+        if (miss.length) out.push([null, "Row " + a._row + (a.name ? " (" + a.name + ")" : "") + ": add " + miss.join(", ")]);
+      });
+      return out;
+    }
+    function listOut(a) { return Object.fromEntries(Object.entries(a).filter(([k]) => k !== "_row")); }
+    function showList() {
+      const box = $("listSum"), on = Boolean(listRows);
+      $("recips").hidden = on; $("addRecip").hidden = on || prefixes().length >= MAXR; $("listPickRow").hidden = on;
+      document.querySelectorAll(".recip input, .recip select").forEach((el) => { el.disabled = on; });
+      box.hidden = !on && !listErr; box.textContent = "";
+      if (listErr) { const p = document.createElement("p"); p.className = "err"; p.textContent = listErr; box.appendChild(p); }
+      if (on) {
+        const h = document.createElement("div"); h.className = "recip-h";
+        const b = document.createElement("b"); b.textContent = listRows.length + " address" + (listRows.length === 1 ? "" : "es") + " from " + listName; h.appendChild(b);
+        const rm = document.createElement("button"); rm.type = "button"; rm.className = "linkbtn"; rm.textContent = "Remove list";
+        rm.addEventListener("click", () => { listRows = null; listName = ""; listErr = ""; showList(); });
+        h.appendChild(rm); box.appendChild(h);
+        const ul = document.createElement("ul"); ul.className = "listpeek";
+        listRows.slice(0, 5).forEach((a) => { const li = document.createElement("li"); li.textContent = [a.name, a.line1, [a.city, a.state].filter(Boolean).join(", ") + (a.zip ? " " + a.zip : "")].filter(Boolean).join(" · "); ul.appendChild(li); });
+        if (listRows.length > 5) { const li = document.createElement("li"); li.className = "soft"; li.textContent = "and " + (listRows.length - 5) + " more"; ul.appendChild(li); }
+        box.appendChild(ul);
+        const bad = listProblems();
+        if (bad.length) { const p = document.createElement("p"); p.className = "err"; p.textContent = bad.length + " row" + (bad.length === 1 ? " needs" : "s need") + " fixing in your file, then upload it again: " + bad.slice(0, 3).map(([, m]) => m).join("; ") + (bad.length > 3 ? "; and " + (bad.length - 3) + " more" : "") + "."; box.appendChild(p); }
+        const note = document.createElement("p"); note.className = "fine"; note.textContent = "Everyone gets the same " + (val("product") === "letter" ? "letter" : "postcard") + ", each in their own envelope with its own order page. USPS checks every address before you pay."; box.appendChild(note);
+      }
+      render(); saveDraft();
+    }
+    $("listFile").addEventListener("change", async () => {
+      const file = $("listFile").files[0]; $("listFile").value = "";
+      if (!file) return;
+      listErr = "";
+      try {
+        if (file.size > 1000000) throw new Error("That file is too big. A list of " + MAXL + " addresses is well under 1 MB: save it as CSV, not Excel.");
+        if (/[.]xlsx?$/i.test(file.name)) throw new Error("That's an Excel file. In Excel choose File, Save As, CSV, then upload the CSV.");
+        listRows = rowsFromCsv(await file.text()); listName = file.name;
+      } catch (err) { listRows = null; listErr = err.message; }
+      showList();
+    });
     // API field paths like recipients.2.zip read as "Recipient 3: zip"; a whole address (to, from, recipients.2) comes
     // from the USPS address check and reads "Send to:", "From:" or "Recipient 3:".
     function recipField(f) {
@@ -973,6 +1093,10 @@ export function sendPage(initial: string, fixed: SendKind) {
     // wording in brackets "(Address check: …)" is for agents and support, so people on the form don't see it.
     function errLine(f) {
       const parts = (f.field || "").split("."), ps = prefixes();
+      if (listRows && parts[0] === "recipients" && listRows[Number(parts[1])]) {
+        const r = listRows[Number(parts[1])], m = f.message.split(" (Address check: ")[0];
+        return "Row " + r._row + (r.name ? " (" + r.name + ")" : "") + ": " + (parts[2] && FIELD_WORDS[parts[2]] ? "check the " + FIELD_WORDS[parts[2]] : /^[A-Z]{2}/.test(m) ? m : m.charAt(0).toLowerCase() + m.slice(1));
+      }
       const pre = parts[0] === "recipients" ? ps[Number(parts[1])] : parts[0];
       const key = parts[0] === "recipients" ? parts[2] : parts[1];
       if ((pre === "from" || /^to[0-9]*$/.test(pre || "")) && key && FIELD_WORDS[key]) {
@@ -1043,7 +1167,7 @@ export function sendPage(initial: string, fixed: SendKind) {
           if (el.type === "radio") { if (el.checked) v["radio:" + el.name] = el.value; }
           else if (el.id) v[el.id] = el.type === "checkbox" ? el.checked : el.value;
         });
-        sessionStorage.setItem(DRAFT, JSON.stringify({ search: location.search, recips: prefixes(), v: v }));
+        sessionStorage.setItem(DRAFT, JSON.stringify({ search: location.search, recips: prefixes(), v: v, list: listRows, listName: listName }));
       } catch (e) {}
     }
     (function restoreDraft() {
@@ -1065,6 +1189,7 @@ export function sendPage(initial: string, fixed: SendKind) {
       });
       applyCountry(); applyKind(); reveal(4, false);
       document.querySelectorAll("fieldset.addr").forEach(attnTip);
+      if (Array.isArray(d.list) && d.list.length) { listRows = d.list; listName = d.listName || "your list"; showList(); }
     })();
     // Letter text with B / I / U (Ryan, 2026-11-22). The editable box is what people type in; the hidden #body holds
     // what is sent: plain text plus exactly <b>, <i> and <u> (the server escapes everything else, render.ts

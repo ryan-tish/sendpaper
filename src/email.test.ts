@@ -87,3 +87,15 @@ test("Trustpilot snippet carries name, email and order id only, and can't close 
   assert.equal(snip.match(/<\/script>/g)?.length, 1);
   assert.ok(!snip.includes("PRIVATE LETTER TEXT") && !snip.includes("1 Main St"));
 });
+
+test("a big uploaded list gets one mailed email for the group and a capped paid list", () => {
+  const group = Array.from({ length: 30 }, (_, i) => ({ ...base, id: `ord_big${i}`, batch_id: "batch_big", to_address: { ...base.to_address, name: `Person ${i}` } })) as OrderRow[];
+  const mailed = composeEmail("mailed", group[0], group);
+  assert.match(mailed.subject, /Your 30 letters are going in the mail/);
+  assert.ok(mailed.html.includes("/b/batch_big"));
+  const paid = composeEmail("paid", group[0], group);
+  assert.match(paid.html, /and 5 more/);
+  assert.ok(!paid.html.includes("Person 29"));
+  // A small group still gets the per-letter mailed email.
+  assert.match(composeEmail("mailed", group[0], group.slice(0, 3)).subject, /^(?!Your 3 letters)/);
+});

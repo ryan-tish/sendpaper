@@ -205,7 +205,7 @@ const ALL_GUIDES: Guide[] = [
     ],
     steps: [
       ["Pick the form, then upload", `Need tracking and proof of delivery? Start from the Certified letter form (${CERT}). Otherwise use the Letter form (${LETTER} First-Class, or Express). Choose Upload a PDF and drop in your file: each page is fitted to US Letter (8.5×11), and a file over ${LIMITS.pdfPages} pages is turned back right away with a message saying so.`],
-      ["Add the addresses", "Enter who it's going to and your return address. Sending the same document to several people? Add up to 25 recipients; each is mailed separately and you pay once."],
+      ["Add the addresses", "Enter who it's going to and your return address. Sending the same document to several people? Add up to 25 recipients, or upload a list (CSV) of up to 200; each is mailed separately and you pay once."],
       ["Check the print and pay", "Preview the print and pay opens your order page: an itemized total and the exact print, starting with the address page we add. Nothing is printed until you pay, and a person reviews every piece before it's mailed."],
     ],
     figure: {
