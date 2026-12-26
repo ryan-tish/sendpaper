@@ -124,7 +124,7 @@ export const ARTICLES: Article[] = [
     navLabel: "How to send certified mail",
     kicker: "Certified mail",
     title: "How to send certified mail, step by step",
-    metaTitle: "How to Send Certified Mail: Step by Step (Post Office or Online)",
+    metaTitle: "How to Send Certified Mail: At the Post Office or Online",
     description: "How to send USPS Certified Mail step by step: fill out PS Form 3800, add a return receipt, pay at the counter or send it online, then track delivery.",
     lede: "Seven steps at the post office, or skip the trip and send it online.",
     checked: "November 28, 2026",
