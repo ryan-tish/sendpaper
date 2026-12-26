@@ -1,3 +1,4 @@
+import { TEMPLATE_IDS, TEMPLATES, templateOf } from "./templates.ts";
 import { fileURLToPath } from "node:url";
 import express, { Router } from "express";
 import { readFileSync } from "node:fs";
@@ -122,6 +123,8 @@ function editHref(o: OrderRow) {
   } else {
     const size = Object.entries(POSTCARD_SIZES).find(([, s]) => s.product === o.product)?.[0];
     if (size) q.set("size", size);
+    const tpl = templateOf(c.front_image_url);
+    if (tpl) q.set("design", tpl);
     if (c.front_headline) q.set("headline", c.front_headline);
     if (c.front_theme) q.set("theme", c.front_theme);
     if (c.message) q.set("message", c.message);
@@ -555,6 +558,13 @@ web.get("/review/demo.mp4", (_req, res) => {
   res.set("Cache-Control", "public, max-age=3600").sendFile(fileURLToPath(new URL("../assets/review/demo.mp4", import.meta.url)));
 });
 
+// Ready-made postcard fronts (templates.ts): only the listed ids, full size or the -s thumbnail.
+web.get("/templates/:name", (req, res) => {
+  const m = /^([a-z0-9-]+?)(-s)?\.jpg$/.exec(req.params.name);
+  if (!m || !TEMPLATE_IDS.has(m[1])) return res.status(404).send("Not found");
+  res.set("Cache-Control", "public, max-age=604800").sendFile(fileURLToPath(new URL(`../assets/templates/${m[1]}${m[2] ?? ""}.jpg`, import.meta.url)));
+});
+
 // Guide screenshots (2026-10-08): only files in assets/guides with a plain name, so no path can escape the folder.
 web.get("/guides/img/:name", (req, res) => {
   if (!/^[a-z0-9-]+\.png$/.test(req.params.name)) return res.status(404).send("Not found");
@@ -646,6 +656,7 @@ ${Object.values(PRODUCTS).map((p) => `- ${p.name} (${p.size}): ${usd(p.cents)}, 
 - Express (postcards and letters): express: true, USPS Priority Mail, usually 2–3 days with tracking, ${usd(EXPRESS_CENTS)} more. Not combinable with certified, and not available with a return address outside the US.
 - Several recipients: pass recipients instead of to: 2–25 addresses on create_postcard / create_letter, or 2–200 on POST /v1/postcards and /v1/letters. Each person gets their own order and tracking; the response has batch.checkout_url and batch.price, and pay_order with any order in the group pays for all of it.
 - Postcard fronts: layout headline (front_headline + front_theme: ${Object.keys(THEMES).join(", ")}), photo (front_image_url), photo_caption (front_image_url + caption) or collage (front_images: 2–4 https URLs). headline_font: serif, sans or script; message_font: handwriting, serif or sans.
+- Ready-made postcard fronts (4×6 and 6×9): set front_image_url to ${BASE_URL}/templates/<id>.jpg with layout photo. Ids: ${TEMPLATES.map((t) => t.id).join(", ")}.
 - ${BRAND} prints and mails what the user or agent writes; it doesn't give legal or tax advice.
 
 ## Guides

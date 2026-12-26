@@ -2,6 +2,7 @@ import { AGREE_HTML, BRAND, COUNTRIES, COLOR_LETTER_CENTS, EXPRESS_CENTS, RETURN
 import { MAX_RECIPIENTS, MAX_TYPED_RECIPIENTS } from "./orders.ts";
 import { docsUrl, page } from "./layout.ts";
 import { esc, THEMES } from "./render.ts";
+import { TEMPLATES } from "./templates.ts";
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 
@@ -88,9 +89,28 @@ h2.sub { font-size: 1rem; letter-spacing: -0.01em; margin: 0; }
 .choice small { color: var(--soft); font-size: .8rem; }
 .choice .p { font: 600 1.05rem var(--f-ui); letter-spacing: -0.02em; }
 .seg { display: inline-flex; padding: 3px; background: var(--tint); border: 1px solid var(--rule); border-radius: 9px; gap: 2px; justify-self: start; }
-.seg label { display: block; padding: 6px 14px; border-radius: 7px; cursor: pointer; font-size: .88rem; color: var(--soft); }
+.seg label { position: relative; display: block; padding: 6px 14px; border-radius: 7px; cursor: pointer; font-size: .88rem; color: var(--soft); }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
 .seg-wrap { flex-wrap: wrap; }
+/* Postcards start with "Pick a design" (2026-12-26): upload your own first, then the ready-made cards by occasion. */
+.dpick, .dpick .grp { display: grid; gap: 12px; }
+.dpick { gap: 22px; }
+.dpick h2 { font-size: 1.25rem; letter-spacing: -0.015em; }
+.dpick h3 { font-size: .9rem; font-weight: 500; color: var(--soft); }
+.dpick .own { display: flex; align-items: center; gap: 14px; text-align: left; padding: 16px 18px; border: 1.5px dashed var(--green); border-radius: 12px; background: var(--green-soft); color: var(--ink); cursor: pointer; font: inherit; }
+.dpick .own:hover { border-style: solid; }
+.dpick .own svg { flex: none; color: var(--green); }
+.dpick .own b { display: block; font-weight: 600; } .dpick .own small { color: var(--soft); font-size: .86rem; }
+.dgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 14px; }
+@media (max-width: 560px) { .dgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dgrid button { display: grid; gap: 7px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: 500 .86rem/1.3 var(--f-ui); color: var(--ink); }
+.dgrid img { display: block; width: 100%; height: auto; aspect-ratio: 3/2; border-radius: 6px; border: 1px solid var(--rule); box-shadow: 0 8px 18px -12px rgba(13, 21, 18, .4); transition: transform .15s ease, box-shadow .15s ease; }
+.dgrid button:hover img, .dgrid button:focus-visible img { transform: translateY(-2px); box-shadow: 0 0 0 3px var(--green-soft), 0 12px 22px -12px rgba(13, 21, 18, .5); border-color: var(--green); }
+.dgrid button[aria-pressed="true"] img { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+.dbar { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--card); font-size: .9rem; }
+.dbar img { width: 66px; aspect-ratio: 3/2; border-radius: 4px; display: block; }
+.dbar span { color: var(--soft); } .dbar b { font-weight: 600; color: var(--ink); } .dbar .linkbtn { margin-left: auto; }
+#pcRest { display: grid; gap: 14px; }
 /* Option tiles: name on one line, price on the next (Ryan, 2026-10-05: don't run "4×6 · $2.99" together). */
 .opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .opts label { position: relative; display: grid; gap: 2px; align-content: start; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--card); cursor: pointer; }
@@ -197,6 +217,16 @@ const addressFields = (p: string, label: string) => `<fieldset class="addr" styl
 const COUNTRY_SELECT = `<label class="w6"><span class="sr">Country</span><select id="from_country" autocomplete="country">
   <option value="US" selected>United States</option>${COUNTRIES.map((c) => `<option value="${c.code}">${esc(c.name)}</option>`).join("")}
 </select></label>`;
+
+// The postcard picker's ready-made cards, grouped by occasion in the order templates.ts lists them.
+function templateGroups() {
+  const groups = [...new Set(TEMPLATES.map((t) => t.group))];
+  return groups
+    .map((g) => `<div class="grp"><h3>${esc(g)}</h3><div class="dgrid">${TEMPLATES.filter((t) => t.group === g)
+      .map((t) => `<button type="button" data-design="${t.id}" aria-pressed="false"><img src="/templates/${t.id}-s.jpg" alt="" width="720" height="480" loading="lazy">${esc(t.name)}</button>`)
+      .join("")}</div></div>`)
+    .join("");
+}
 
 export type SendKind = "postcard" | "letter" | "certified";
 export const SEND_KINDS: SendKind[] = ["postcard", "letter", "certified"];
@@ -342,8 +372,16 @@ export function sendPage(initial: string, fixed: SendKind) {
         <input type="radio" name="product" value="letter" tabindex="-1" aria-hidden="true" class="sr"${isLetter(asked) ? " checked" : ""}>
 
         <div class="step" id="pc"${fixed === "postcard" ? "" : " hidden"}><h2 class="sr">Design your postcard</h2>
+          <input type="hidden" id="design" value="">
+          <div class="dpick" id="designPick">
+            <h2>Pick a design</h2>
+            <button type="button" class="own" data-design="own"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span><b>Upload your own</b><small>Your photo, a collage, or your own words on a color</small></span></button>
+            ${templateGroups()}
+          </div>
+          <div class="dbar" id="designBar" hidden><img id="designThumb" alt="" hidden><span>Front: <b id="designName"></b></span><button type="button" class="linkbtn" id="designChange">Change design</button></div>
+          <div id="pcRest">
           <div class="field"><div class="top">Size</div><div class="opts sizes" role="radiogroup" aria-label="Postcard size">${sizes}</div></div>
-          <div class="field"><div class="top">Front</div><div class="seg seg-wrap" role="radiogroup" aria-label="Front style"><label><input type="radio" name="front" value="text" checked>Text</label><label><input type="radio" name="front" value="photo">Photo</label><label><input type="radio" name="front" value="caption">Photo + caption</label><label><input type="radio" name="front" value="collage">Collage</label></div></div>
+          <div class="field" id="frontField"><div class="top">Front</div><div class="seg seg-wrap" role="radiogroup" aria-label="Front style"><label><input type="radio" name="front" value="text" checked>Text</label><label><input type="radio" name="front" value="photo">Photo</label><label><input type="radio" name="front" value="caption">Photo + caption</label><label><input type="radio" name="front" value="collage">Collage</label></div></div>
           <div class="stage">
             <div class="label"><span id="pvName">Postcard 4×6</span><span>Live preview</span></div>
             <div id="pvCard" class="card-pv"><div class="front" id="pvFront"></div></div>
@@ -364,6 +402,7 @@ export function sendPage(initial: string, fixed: SendKind) {
           <div class="field"><div class="top">Message font</div><div class="seg" role="radiogroup" aria-label="Message font"><label><input type="radio" name="mfont" value="handwriting" checked>Handwriting</label><label><input type="radio" name="mfont" value="serif">Serif</label><label><input type="radio" name="mfont" value="sans">Sans</label></div></div>
           <div class="field"><div class="top">Delivery</div>
             <div class="list" role="radiogroup" aria-label="Postcard delivery"><label><input type="radio" name="pdeliv" value="first" checked><b>First-Class</b><span>· 1–5 days</span><em class="opt-price">Included</em></label><label><input type="radio" name="pdeliv" value="express"><b>Express</b><span>· 2–3 days, tracked</span><em class="opt-price">+${usd(EXPRESS_CENTS)}</em></label></div></div>
+          </div>
         </div>
 
         <div class="step" id="lt"${fixed === "postcard" ? " hidden" : ""}><h2 id="ltH" class="sr">Your letter</h2>
@@ -562,7 +601,8 @@ export function sendPage(initial: string, fixed: SendKind) {
           if ($("body").value.length > ${LIMITS.letterBody}) return "Your letter is too long: ${LIMITS.letterBody.toLocaleString("en-US")} characters at most.";
           return plainBody().trim() ? "" : "Write your letter first.";
         }
-        const f = val("front");
+        if (!$("design").value) return "Pick a design first.";
+        const f = isTpl() ? "tpl" : val("front");
         if (f === "text" && !$("headline").value.trim()) return "Add the big text for the front.";
         if ((f === "photo" || f === "caption") && !photoFile) return "Add a photo for the front.";
         if (f === "caption" && !$("caption").value.trim()) return "Add a caption.";
@@ -588,6 +628,29 @@ export function sendPage(initial: string, fixed: SendKind) {
     }
     const effectiveProduct = () => (val("product") === "letter" ? LETTER_PRODUCT[val("mailing")] : val("product"));
     let side = "front", photoUrl = null, photoFile = null, letterPhoto = null, letterPhotoUrl = null;
+    // Ready-made fronts (templates.ts). #design holds "" (nothing picked yet: only the picker shows), "own" (the
+    // photo / text / collage form) or a template id (the picture is the front; no front fields, and no 6×11).
+    const TPL = ${JSON.stringify(Object.fromEntries(TEMPLATES.map((t) => [t.id, { name: t.name, message: t.message }])))};
+    let pickForce = false;
+    const isTpl = () => Boolean(TPL[$("design").value]);
+    const pickOpen = () => !$("design").value || pickForce;
+    function chooseDesign(id) {
+      const was = TPL[$("design").value];
+      $("design").value = id; pickForce = false; side = "front";
+      $("flip").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.side === "front")));
+      if (TPL[id]) {
+        if (val("product") === "postcard_6x11") document.querySelector('input[name="product"][value="postcard_4x6"]').checked = true;
+        // The card's suggested message, unless the person has written their own.
+        const m = $("message").value.trim();
+        if (!m || (was && m === was.message) || Object.keys(TPL).some((k) => TPL[k].message === m)) $("message").value = TPL[id].message;
+      } else if (id === "own" && !$("headline").value.trim() && !photoFile && val("front") === "text") {
+        document.querySelector('input[name="front"][value="photo"]').checked = true;
+      }
+      $("err").textContent = "";
+      render(); saveDraft(); window.scrollTo(0, 0);
+    }
+    $("designPick").addEventListener("click", (e) => { const b = e.target.closest("button[data-design]"); if (b) chooseDesign(b.dataset.design); });
+    $("designChange").addEventListener("click", () => { pickForce = true; render(); window.scrollTo(0, 0); });
 
     function addr(p) {
       const a = Object.fromEntries(["name","line1","line2","city","state","zip"].map(k => [k, $(p + "_" + k).value.trim()]).filter(([, v]) => v));
@@ -611,7 +674,17 @@ export function sendPage(initial: string, fixed: SendKind) {
     }
     $("from_country").addEventListener("change", () => { applyCountry(); render(); });
     function render() {
-      const product = effectiveProduct(), letter = val("product") === "letter", front = val("front"), photo = front === "photo" || front === "caption";
+      const product = effectiveProduct(), letter = val("product") === "letter", tpl = !letter && isTpl(), front = tpl ? "tpl" : val("front"), photo = front === "photo" || front === "caption";
+      if (!letter) {
+        const d = $("design").value, open = pickOpen();
+        $("designPick").hidden = !open; $("pcRest").hidden = open; $("designBar").hidden = open || !d;
+        $("designName").textContent = tpl ? TPL[d].name : "Your own";
+        $("designThumb").hidden = !tpl; if (tpl) $("designThumb").src = "/templates/" + d + "-s.jpg";
+        $("frontField").hidden = tpl;
+        document.querySelector('input[name="product"][value="postcard_6x11"]').closest("label").hidden = tpl;
+        $("designPick").querySelectorAll("button[data-design]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.design === d)));
+        $("next").hidden = screen !== 1 || (open && !d);
+      }
       $("pc").hidden = letter || shown < 2 || screen !== 1; $("lt").hidden = !letter || shown < 2 || screen !== 1;
       $("drop").hidden = !photo; $("textFront").hidden = front !== "text"; $("recrop").hidden = !photo || !photoFile;
       $("captionBox").hidden = front !== "caption"; $("cdrop").hidden = front !== "collage"; $("cclear").hidden = front !== "collage" || !collage.length;
@@ -656,7 +729,8 @@ export function sendPage(initial: string, fixed: SendKind) {
       $("message").style.fontSize = val("mfont") === "handwriting" ? "1.3rem" : "";
       if (side === "front") {
         const hf = HFONT[val("hfont")];
-        if (front === "collage") {
+        if (tpl) card.innerHTML = '<div class="front" style="padding:0"><img alt="" src="/templates/' + $("design").value + '-s.jpg"></div>';
+        else if (front === "collage") {
           const n = Math.max(2, collage.length), areas = n === 2 ? '"a b"' : n === 3 ? '"a b" "a c"' : '"a b" "c d"';
           card.innerHTML = '<div class="front" style="padding:0;display:grid;gap:2px;background:#fff;grid-template-areas:' + areas + ';grid-template-columns:' + (n === 3 ? "1.4fr 1fr" : "1fr 1fr") + ';grid-template-rows:' + (n === 2 ? "1fr" : "1fr 1fr") + '"></div>';
           for (let i = 0; i < n; i++) {
@@ -910,9 +984,12 @@ export function sendPage(initial: string, fixed: SendKind) {
         } else {
           url = "/v1/postcards";
           const content = { message: $("message").value, front_theme: val("theme") };
-          const front = val("front");
+          const front = isTpl() ? "tpl" : val("front");
           content.message_font = val("mfont"); content.headline_font = val("hfont");
-          if (front === "photo" || front === "caption") {
+          if (front === "tpl") {
+            content.front_image_url = "/templates/" + $("design").value + ".jpg";
+            content.layout = "photo";
+          } else if (front === "photo" || front === "caption") {
             if (!photoFile) throw new Error("Add a photo for the front, or switch to Text.");
             content.front_image_url = await upload(photoFile);
             content.layout = front === "caption" ? "photo_caption" : "photo";
@@ -1143,6 +1220,8 @@ export function sendPage(initial: string, fixed: SendKind) {
       else if (SIZE_OF_NAME[q.get("size")]) pick("product", SIZE_OF_NAME[q.get("size")]);
       else if (q.get("type") === "postcard" || q.get("size") === "4x6") pick("product", "postcard_4x6");
       if (q.get("headline")) { pick("front", "text"); set("headline", q.get("headline")); }
+      if (TPL[q.get("design")] || q.get("design") === "own") $("design").value = q.get("design");
+      else if (q.get("headline") || q.get("theme")) $("design").value = "own";
       if (q.get("theme")) pick("theme", q.get("theme"));
       if (q.get("font")) pick("font", q.get("font"));
       set("message", q.get("message")); set("body", q.get("body")); set("email", q.get("email"));
@@ -1258,7 +1337,7 @@ export function sendPage(initial: string, fixed: SendKind) {
     // postcard (postcards keep their live preview at the top), 2 = the addresses, with the price only there, in the bar. Moving to screen 2 adds a history entry (#addresses), so the browser's Back
     // returns to screen 1 instead of leaving the page, and Back from the order page lands on the addresses again.
     function showScreen(n, push) {
-      screen = n;
+      screen = n; pickForce = false;
       $("backLink").hidden = n !== 1; $("backToContent").hidden = n !== 2;
       $("next").hidden = n !== 1; $("go").hidden = n !== 2;
       $("h1").textContent = n === 2 ? "Addresses" : H1;

@@ -1,3 +1,4 @@
+import { templateOf } from "./templates.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { envelopeFrom } from "./config.ts";
@@ -92,7 +93,7 @@ const imageUrl = z
   .string()
   .trim()
   .max(2000)
-  .refine((u) => /^https:\/\//.test(u) || /^\/images\/img_[a-z0-9]+$/.test(u), "Image must be an https:// URL");
+  .refine((u) => /^https:\/\//.test(u) || /^\/images\/img_[a-z0-9]+$/.test(u) || templateOf(u) !== null, "Image must be an https:// URL");
 
 export const PostcardContentSchema = z
   .object({
