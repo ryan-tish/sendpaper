@@ -8,6 +8,8 @@ import { ARTICLE_CSS, INDEX_CSS, type CardArt, type CardCat, type IndexCard } fr
 import { docsUrl, page } from "./layout.ts";
 import { competitorLinks, esc, plain, rich, sourceItem } from "./render.ts";
 import { CERTIFIED_LETTER_SVG, ENVELOPE_SVG, PS3800_SVG, PS3817_SVG } from "./article-figures.ts";
+import { svgSize } from "./figure-images.ts";
+import { GYM_METHOD_MAP_SVG, GYM_WINDOW_MAP_SVG, gymCount } from "./gym-figures.ts";
 import { GYM_SOURCES, GYM_STATE_ROWS } from "./gym-laws.ts";
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
@@ -17,7 +19,8 @@ const LETTER = usd(PRODUCTS.letter.cents), CERT = usd(PRODUCTS.letter_certified.
 // figure: an inline SVG drawing (src/article-figures.ts) shown after the paragraphs; `alt` also becomes a line of
 // text in the page's markdown, since the converter drops SVGs. endFigure: the same, at the end of the section.
 // numbered: render `after` as a numbered list whose numbers match a figure's callouts (2026-11-24).
-type Figure = { svg: string; alt: string; caption: string };
+// file: the drawing is served as /figures/<file>.png (figure-images.ts), so name it for what it shows.
+type Figure = { svg: string; file: string; alt: string; caption: string };
 type Section = { id: string; h: string; ps: string[]; template?: string; table?: { head: string[]; rows: string[][] }; after?: string[]; numbered?: boolean; figure?: Figure; endFigure?: Figure };
 type Article = {
   slug: string; // served at /<slug>, like the guides
@@ -179,6 +182,7 @@ export const ARTICLES: Article[] = [
         ],
         endFigure: {
           svg: CERTIFIED_LETTER_SVG,
+          file: "certified-letter-with-return-receipt-front-and-back",
           alt: "Drawing of the front and back of a certified letter with a return receipt. Front: the return address at top left, the green CERTIFIED MAIL sticker at the top to its right, the words RETURN RECEIPT REQUESTED just below the sticker, postage at top right, and the recipient's address in the middle. Back: a green return receipt card, PS Form 3811, attached to the envelope.",
           caption: "Our drawing of a certified letter with a return receipt. The numbers match the steps: 1 the recipient's address, 3 the return receipt (the words on the front, the green card on the back), 4 the Certified Mail sticker, 5 postage.",
         },
@@ -709,7 +713,7 @@ Sincerely,
     lede: "We read the law in all 50 states and DC, and the terms of 15 big chains, so you don't have to.",
     checked: "November 3, 2026",
     published: "2026-11-03",
-    modified: "2026-12-25",
+    modified: "2026-12-26",
     card: { cat: "proof", date: "2026-11-03", art: "gym", label: "Gym Laws", blurb: "Original research: how each state and 15 big chains let you cancel a gym membership." },
     answer: [
       "**38 states and DC have a law covering gym contracts,** and almost all of them give you a short cooling-off window after you sign, usually 3 business days, to cancel for a refund. **In 13 of those states and DC, the law only guarantees certified or registered mail, or delivering it in person.** In Texas, South Carolina, Tennessee and DC, it has to go by mail.",
@@ -720,6 +724,12 @@ Sincerely,
         id: "findings",
         h: "What we found",
         ps: ["We read each state's statute, mostly on the legislature's own site, and each chain's own help pages and terms, all checked on November 3, 2026. The counts below use only rows we verified:"],
+        figure: {
+          svg: GYM_METHOD_MAP_SVG,
+          file: "gym-cancellation-laws-by-state-map",
+          alt: `Map of the United States as a grid of squares, one per state and DC, colour-coded by how the law lets you cancel a gym contract in the cooling-off window. ${gymCount("method", "certified")} are marked certified or registered mail, or in person; ${gymCount("method", "online")} allow email or online; ${gymCount("method", "written")} allow mail, in person or other written notice; ${gymCount("method", "nowindow")} has a law but no cooling-off window; ${gymCount("method", "nolaw")} have no gym law.`,
+          caption: "How each state's law lets you cancel in the cooling-off window. The lists below name the states in each group.",
+        },
         after: [
           "**Certified or registered mail, or in person (13 states and DC):** Delaware, DC, Indiana, Iowa, Louisiana, Maryland, Massachusetts, Missouri, Oklahoma, Pennsylvania, South Carolina, Tennessee, Texas and Virginia. In these, the law guarantees no other way to cancel in the cooling-off window. **Louisiana and Tennessee name registered mail, not certified;** Texas, South Carolina, Tennessee and DC allow mail only, with no in-person option. West Virginia's rule counts mailed notice, and the contract wording it requires says certified mail.",
           "**Only certified or registered mail (3 states and DC):** Texas and South Carolina (certified mail), Tennessee (registered mail) and DC (certified or registered mail).",
@@ -736,6 +746,12 @@ Sincerely,
         ps: [
           "This table covers the **cooling-off window right after you sign.** After it closes, your contract's terms apply, along with any other rights your state gives (many of these laws also let you cancel if you move far away, often 25 miles, become disabled or die, or if the club closes; the details differ). \"Not stated\" means the law doesn't mention a return receipt.",
         ],
+        figure: {
+          svg: GYM_WINDOW_MAP_SVG,
+          file: "gym-cooling-off-period-by-state-map",
+          alt: `Map of the United States as a grid of squares, one per state and DC, shaded by the length of the gym contract cooling-off window. ${gymCount("window", "3")} states give 3 days, ${gymCount("window", "5")} give 5, and one each gives 7, 10 and 15; ${gymCount("window", "nowindow")} has a law but no window and ${gymCount("window", "nolaw")} have no gym law.`,
+          caption: "The number in each square is the cooling-off window in days (business days in most states). The table has each state's exact wording.",
+        },
         table: { head: ["State", "Law", "Cooling-off window", "How you can cancel in the window", "Return receipt"], rows: GYM_STATE_ROWS },
       },
       {
@@ -767,6 +783,32 @@ Sincerely,
         ],
       },
       {
+        id: "notice",
+        h: "Chains ranked by how much notice they ask for",
+        ps: ["Shortest notice first, among the 9 chains with published terms. A short notice period means less time between deciding to leave and your last payment. The six chains we couldn't fully verify aren't ranked."],
+        numbered: true,
+        after: [
+          "**LA Fitness: 5 business days.** Mailed notice has to be postmarked at least 5 business days before your next billing date.",
+          "**Planet Fitness: 7 days.** At least 7 days before your next billing date.",
+          "**Orangetheory, 24 Hour Fitness, EoS Fitness and 9Round: 30 days.** Orangetheory and 9Round say 30 days unless your agreement says otherwise. 24 Hour Fitness says 30 days except in New York.",
+          "**Snap Fitness: usually 30 days.** Its help page says \"usually\", so check your agreement.",
+          "**Gold's Gym and Crunch Fitness: no published figure.** Gold's leaves it to each gym. Crunch's help pages don't state one.",
+        ],
+      },
+      {
+        id: "by-mail",
+        h: "Can you cancel these chains by mail?",
+        ps: ["Here is what five of the largest chains publish about cancelling by mail. Your own agreement comes first: if it names a way to cancel, use that."],
+        after: [
+          "**Planet Fitness: yes.** Its help page lists a letter to your home club, in person, or the online member portal. It doesn't ask for certified mail. Send the letter to your home club's address, at least 7 days before your next billing date.",
+          "**LA Fitness: yes.** It takes mailed notice at its P.O. box in Irvine, California, and recommends certified or registered mail without requiring it. The postmark has to be at least 5 business days before your next billing date. [Certified mail can go to a P.O. box](/certified-mail-to-po-box).",
+          "**24 Hour Fitness: mail isn't listed.** Monthly memberships cancel online. Term and prepaid memberships cancel in the club or through its contact form.",
+          "**Crunch Fitness: mail isn't listed.** Its help pages list online at some clubs, by phone or in person.",
+          "**Anytime Fitness: it depends on your location.** Each location's agreement sets the method, and nothing is published centrally.",
+          "If your agreement asks for written notice, our guide to [cancelling a membership or contract by mail](/cancellation-letter-by-mail) has a letter you can copy.",
+        ],
+      },
+      {
         id: "cancel",
         h: "What this means if you're cancelling",
         ps: [
@@ -793,6 +835,7 @@ Sincerely,
       ["Which states require certified mail to cancel a gym membership?", "In the cooling-off window, the law in Delaware, DC, Indiana, Iowa, Maryland, Massachusetts, Missouri, Oklahoma, Pennsylvania, South Carolina, Texas and Virginia guarantees certified (or in some, registered) mail or in-person delivery. Louisiana and Tennessee name registered mail instead. In Texas, South Carolina, Tennessee and DC, it has to go by mail."],
       ["Do these rules apply after the first few days?", "Mostly no. The method rules in this table are for the cooling-off window. After it, your contract's terms apply, plus any rights your state gives for moving, disability, death or a club closing."],
       ["Can I cancel a gym membership by email?", "In the cooling-off window, 9 states clearly allow email or online cancellation (New Jersey only online, and only if you joined online). After it, it depends on your contract; all 9 chains with published terms offer an online route."],
+      ["Can I cancel Planet Fitness by mail?", "Yes. Planet Fitness's help page lists a letter mailed to your home club, alongside cancelling in person or in the online member portal. It doesn't ask for certified mail. Send it at least 7 days before your next billing date, and check your own agreement first."],
       ["Is this legal advice?", "No. It's a summary of what the laws and chains' terms say as of November 3, 2026. Laws change, and your contract and situation matter, so check the source for your state."],
     ],
     sources: [
@@ -927,6 +970,7 @@ Sincerely,
         ],
         figure: {
           svg: PS3800_SVG,
+          file: "ps-form-3800-certified-mail-receipt-parts",
           alt: "Drawing of PS Form 3800. On the left, a tall green sticker reading CERTIFIED MAIL with a barcode beside it, and a perforated line where the receipt tears off. On the right, the Certified Mail Receipt: lines for the Certified Mail fee, extra services such as a return receipt, postage and the total, a Postmark Here box, and lines for the recipient's name and address.",
           caption: "Our simplified drawing of PS Form 3800 (the January 2023 version). It's an illustration, not a usable form.",
         },
@@ -941,6 +985,7 @@ Sincerely,
         ],
         endFigure: {
           svg: ENVELOPE_SVG,
+          file: "where-the-certified-mail-sticker-goes-on-an-envelope",
           alt: "Drawing of a letter envelope: the return address at top left, the green CERTIFIED MAIL sticker with its barcode at the top to the right of it, postage in the top-right corner, and the recipient's address in the middle, below the sticker.",
           caption: "Where the sticker goes: at the top, right of your return address and above the recipient's address ([USPS DMM 503, 3.2.1](https://pe.usps.com/text/dmm300/503.htm)).",
         },
@@ -1664,6 +1709,7 @@ Sincerely,
         ],
         figure: {
           svg: PS3817_SVG,
+          file: "ps-form-3817-certificate-of-mailing-parts",
           alt: "Drawing of PS Form 3817, Certificate of Mailing. On the left: the title, a line saying the certificate provides evidence that mail has been presented to USPS for mailing, four lines under From for the sender's name and address (1), and four lines under To for the recipient's name and address (2). On the right: a box where you put stamps or meter postage to pay the fee (3), and a Postmark Here area where the clerk postmarks the form with the date (4).",
           caption: "PS Form 3817, simplified (illustration, not a usable form). Numbers match the list below.",
         },
@@ -1765,6 +1811,10 @@ Sincerely,
 ];
 
 export const ARTICLE_PATHS = ARTICLES.map((a) => `/${a.slug}`);
+// Every drawing by its file name, for /figures/<file>.png (web.ts).
+export const ARTICLE_FIGURES = new Map<string, Figure>(ARTICLES.flatMap((a) => a.sections.flatMap((s) => [s.figure, s.endFigure])).filter((f): f is Figure => !!f).map((f) => [f.file, f]));
+const articleFigures = (a: Article) => a.sections.flatMap((s) => [s.figure, s.endFigure]).filter((f): f is Figure => !!f);
+export const shareImagePath = (slug: string) => `/og/${slug}.png`;
 
 const CSS = `
 .prose .short p { font-size: 1.08rem; margin: 0 0 8px; }
@@ -1783,7 +1833,7 @@ const CSS = `
 .srcbox[open] summary::after { transform: rotate(-135deg); margin-top: 4px; }
 .prose .note { font-size: .88rem; color: var(--faint); }
 .prose pre.tpl { white-space: pre-wrap; overflow-wrap: anywhere; font: .88rem/1.6 var(--f-mono); background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 18px 20px; margin: 8px 0 18px; }
-.prose figure.afig { margin: 18px 0 18px; } .prose figure.afig svg { width: 100%; height: auto; display: block; }
+.prose figure.afig { margin: 18px 0 18px; } .prose figure.afig img { width: 100%; height: auto; display: block; border-radius: 8px; }
 .prose ol.parts { padding-left: 0; margin: 4px 0 16px; list-style: none; counter-reset: part; }
 .prose ol.parts li { counter-increment: part; position: relative; padding-left: 36px; margin-bottom: 10px; }
 .prose ol.parts li::before { content: counter(part); position: absolute; left: 0; top: 1px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 700 .8rem/24px var(--f-ui); text-align: center; }
@@ -1795,7 +1845,7 @@ export function articlePage(slug: string) {
   const url = `${BASE_URL}/${a.slug}`;
   const org = { "@type": "Organization", name: BRAND, url: BASE_URL };
   const ld = [
-    { "@context": "https://schema.org", "@type": "Article", headline: a.metaTitle, description: a.description, datePublished: a.published, dateModified: a.modified, author: org, publisher: org, mainEntityOfPage: url },
+    { "@context": "https://schema.org", "@type": "Article", headline: a.metaTitle, description: a.description, datePublished: a.published, dateModified: a.modified, author: org, publisher: org, mainEntityOfPage: url, image: [`${BASE_URL}${shareImagePath(a.slug)}`, ...articleFigures(a).map((f) => `${BASE_URL}/figures/${f.file}.png`)] },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
       { "@type": "ListItem", position: 1, name: "Guides", item: `${BASE_URL}/guides` },
       { "@type": "ListItem", position: 2, name: a.title, item: url },
@@ -1806,7 +1856,8 @@ export function articlePage(slug: string) {
   const table = (t: NonNullable<Section["table"]>) =>
     `<div class="atbl-wrap"><table class="atbl"><thead><tr>${t.head.map((h) => `<th scope="col">${esc(h)}</th>`).join("")}</tr></thead>
       <tbody>${t.rows.map(([k, ...vs]) => `<tr><th scope="row">${esc(k)}</th>${vs.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-  const fig = (f: Figure) => `<figure class="afig" data-alt="${esc(f.alt)}">${f.svg}<figcaption>${rich(f.caption)}</figcaption></figure>`;
+  // An <img>, not inline SVG, so image search can list the drawing. The PNG is twice the drawing's width, for sharp screens.
+  const fig = (f: Figure) => { const { w, h } = svgSize(f.svg); return `<figure class="afig" data-alt="${esc(f.alt)}"><img src="/figures/${f.file}.png" alt="${esc(f.alt)}" width="${w}" height="${h}" loading="lazy" decoding="async"><figcaption>${rich(f.caption)}</figcaption></figure>`; };
   const toc = [["answer", "Short answer"], ...a.sections.map((s) => [s.id, s.h]), ["questions", "Common questions"]];
   return page(
     a.metaTitle,
@@ -1831,7 +1882,7 @@ export function articlePage(slug: string) {
       </article>
       <nav class="toc" aria-label="On this page"><span>On this page</span>${toc.map(([id, t]) => `<a href="#${id}">${esc(t)}</a>`).join("")}</nav>
     </div>`),
-    { description: a.description },
+    { description: a.description, image: `${BASE_URL}${shareImagePath(a.slug)}` },
   );
 }
 

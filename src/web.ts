@@ -8,7 +8,8 @@ import { landing } from "./landing.ts";
 import { SEND_KINDS, type SendKind, kindFromQuery, sendChooser, sendPage, STEPPER_CSS, stepNav } from "./send.ts";
 import { useCasesPage } from "./usecases.ts";
 import { GUIDES, guidePage, guidesIndexPage, RETIRED_PATHS } from "./guides.ts";
-import { ARTICLES, articleList, articlePage } from "./articles.ts";
+import { ARTICLE_FIGURES, ARTICLES, articleList, articlePage } from "./articles.ts";
+import { cachedPng, shareSvg, svgToPng } from "./figure-images.ts";
 import { COMPARES, compareList, comparePage, UNPUBLISHED_COMPARES } from "./compare.ts";
 import { QUICK_EXAMPLE, QUICK_PARAMS } from "./quick.ts";
 import { page, setFooterLinks } from "./layout.ts";
@@ -563,6 +564,18 @@ web.get("/templates/:name", (req, res) => {
   const m = /^([a-z0-9-]+?)(-s)?\.jpg$/.exec(req.params.name);
   if (!m || !TEMPLATE_IDS.has(m[1])) return res.status(404).send("Not found");
   res.set("Cache-Control", "public, max-age=604800").sendFile(fileURLToPath(new URL(`../assets/templates/${m[1]}${m[2] ?? ""}.jpg`, import.meta.url)));
+});
+
+// Article drawings and share pictures as PNG files (2026-12-26, figure-images.ts). Only names in the two lists are drawn.
+web.get("/figures/:name", (req, res) => {
+  const f = ARTICLE_FIGURES.get(req.params.name.replace(/\.png$/, ""));
+  if (!f || !req.params.name.endsWith(".png")) return res.status(404).send("Not found");
+  res.type("image/png").set("Cache-Control", "public, max-age=86400").send(cachedPng(`fig:${f.file}`, () => svgToPng(f.svg, 1360)));
+});
+web.get("/og/:name", (req, res) => {
+  const a = ARTICLES.find((x) => `${x.slug}.png` === req.params.name);
+  if (!a) return res.status(404).send("Not found");
+  res.type("image/png").set("Cache-Control", "public, max-age=86400").send(cachedPng(`og:${a.slug}`, () => svgToPng(shareSvg({ kicker: a.kicker, title: a.title, art: a.card.art }), 1200)));
 });
 
 // Guide screenshots (2026-10-08): only files in assets/guides with a plain name, so no path can escape the folder.

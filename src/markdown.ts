@@ -33,10 +33,16 @@ td.addRule("meta", {
   filter: (n) => n.nodeName === "DIV" && /\bmeta\b/.test(n.getAttribute("class") ?? ""),
   replacement: (_c, n) => `\n\n${Array.from(n.childNodes).map((c) => (c.textContent ?? "").trim()).filter(Boolean).join(" · ")}\n\n`,
 });
-// Article figures are inline SVG drawings, which are dropped above; keep what they show as a line of text.
+// Article figures: keep what the drawing shows as a line of text, with the picture's address.
 td.addRule("afig", {
   filter: (n) => n.nodeName === "FIGURE" && /\bafig\b/.test(n.getAttribute("class") ?? ""),
-  replacement: (content, n) => `\n\n_Figure: ${(n as unknown as { getAttribute(k: string): string }).getAttribute("data-alt")}_\n\n${content.trim()}\n\n`,
+  replacement: (content, n) => {
+    // The drawing is an <img> now: give its address after what it shows, and keep the caption (with its links).
+    const el = n as unknown as { getAttribute(k: string): string; querySelector(s: string): { getAttribute(k: string): string | null } | null };
+    const src = el.querySelector("img")?.getAttribute("src") ?? "";
+    const caption = content.replace(/!\[[^\]]*\]\([^)]*\)/g, "").trim();
+    return `\n\n_Figure: ${el.getAttribute("data-alt")}_${src ? ` (${src.startsWith("/") ? BASE_URL + src : src})` : ""}\n\n${caption}\n\n`;
+  },
 });
 // Absolute links, so the markdown still works when an agent passes it along.
 td.addRule("abs", {

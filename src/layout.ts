@@ -145,7 +145,7 @@ ${navCol("Company", [{ href: "/enterprise", label: "Enterprise" }, { href: docsU
 </div><div class="fbase"><span>© ${new Date().getFullYear()} ${esc(BRAND)}</span>${SOCIAL.map((s) => `<a href="${esc(s.url)}" rel="me">${esc(s.name)}</a>`).join("")}<span>Support: ${esc(SUPPORT_EMAIL)}</span></div></footer></div>`;
 }
 
-export function page(title: string, body: string, opts: { description?: string; noindex?: boolean } = {}) {
+export function page(title: string, body: string, opts: { description?: string; noindex?: boolean; image?: string } = {}) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
@@ -155,8 +155,12 @@ ${opts.noindex ? '<meta name="robots" content="noindex">' : ""}
 <meta property="og:type" content="website">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(opts.description ?? `${BRAND} prints and mails real postcards and letters, from the web, a REST API, or your AI agent (Codex, Muse Code, Claude).`)}">
-<meta property="og:image" content="https://docs.sendmypaper.com/logo/icon-512.png">
-<meta name="twitter:card" content="summary">
+${opts.image ? `<meta property="og:image" content="${esc(opts.image)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${esc(opts.image)}">` : `<meta property="og:image" content="https://docs.sendmypaper.com/logo/icon-512.png">
+<meta name="twitter:card" content="summary">`}
 <link rel="icon" href="/favicon.svg?v=5" type="image/svg+xml">
 <link rel="alternate" type="text/plain" title="For AI agents" href="/llms.txt">
 <link rel="alternate" type="text/markdown" title="Agent instructions" href="/agents.md">
