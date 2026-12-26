@@ -1,4 +1,4 @@
-import { AGREE_HTML, BRAND, COUNTRIES, COLOR_LETTER_CENTS, EXPRESS_CENTS, RETURN_SERVICE_CENTS, returnServiceOn, LIMITS, POSTCARD_SIZES, PRODUCTS, type ProductId, EXTRA_SERVICE, isLetter, letterProduct, US_STATES } from "./config.ts";
+import { BRAND, COUNTRIES, COLOR_LETTER_CENTS, EXPRESS_CENTS, RETURN_SERVICE_CENTS, returnServiceOn, LIMITS, POSTCARD_SIZES, PRODUCTS, type ProductId, EXTRA_SERVICE, isLetter, letterProduct, US_STATES } from "./config.ts";
 import { MAX_RECIPIENTS, MAX_TYPED_RECIPIENTS } from "./orders.ts";
 import { docsUrl, page } from "./layout.ts";
 import { esc, THEMES } from "./render.ts";
@@ -436,8 +436,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         <div class="step" data-step="4"><h2 class="sub">From</h2><p class="addr-note">Outside the US? Choose your country at the bottom first.</p>${addressFields("from", "Return address")}
           ${fixed === "certified" ? `<div id="rsBox" hidden>${returnServiceOn() ? `<label class="consent" style="margin:0"><input id="rsUs" type="checkbox"><span><b>Use ${BRAND} as the return address (+${usd(RETURN_SERVICE_CENTS)})</b>. The signed return receipt comes to us, and we email you a copy.</span></label>` : ""}<p class="fine" id="rsNote" hidden></p></div>` : ""}
           <label class="field"><span class="sr">Your email</span><input id="email" type="email" required autocomplete="email" placeholder="Your email, for the receipt and updates"></label>
-          <p class="fine">We'll also send occasional reminders before holidays and tax deadlines. Unsubscribe anytime.</p>
-          <p class="fine">${AGREE_HTML} A person checks every piece before it prints.</p>
+          <label class="consent" style="margin:0"><input id="agree" type="checkbox" required><span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/content-policy" target="_blank">content policy</a>. A person checks every piece before it prints.</span></label>
         </div>
       </form>
 
@@ -975,6 +974,8 @@ export function sendPage(initial: string, fixed: SendKind) {
       if (missing) { showScreen(1, false); history.replaceState(null, "", location.pathname + location.search); showErr(missing); return; }
       const problem = stepProblem(2) || stepProblem(3);
       if (problem) { showErr(problem); if (matchMedia("(max-width: 920px)").matches) $("err").scrollIntoView({ block: "center" }); return; }
+      // The agreement is a box people tick themselves (Ryan, 2026-12-26), never pre-ticked by a prefill link.
+      if (!$("agree").checked) { showErr("Tick the box to agree to the Terms and content policy."); $("agree").focus(); return; }
       const go = $("go"); go.disabled = true; go.textContent = "Working…";
       try {
         const product = val("product");
