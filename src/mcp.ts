@@ -31,7 +31,7 @@ The response contains a preview_url and a checkout_url. Nothing is printed until
 1. If you can obtain a Stripe shared payment token (spt_…) for the user, for example through Stripe Link / link-cli, request one for the order's exact amount in USD${env.stripeNetworkId ? ` scoped to network id ${env.stripeNetworkId}` : ""}, then call pay_order. Only do this after the user has approved this purchase and its price.
 2. Otherwise, show the user the preview_url and checkout_url and let them pay there.
 To send the same postcard or letter to several people (holiday cards, announcements, the same notice to several parties), pass recipients (2-${MAX_TYPED_RECIPIENTS} addresses) instead of to: each person gets their own order and tracking, and one checkout_url (or one pay_order call) pays for all of them.
-Letters can go by USPS Certified Mail (create_letter certified option) when the user needs a USPS record of delivery (the return address must be in the US); the order then gets a USPS tracking number. Letters can also be the user's own PDF (content.pdf_url). Express (USPS Priority, usually 2-3 days) is available for postcards and letters, not with certified or with a return address outside the US. ${BRAND} prints and mails what the user writes and gives no legal or tax advice.
+Letters can go by USPS Certified Mail (create_letter certified option) when the user needs a USPS record of delivery (the return address must be in the US); the order then gets a USPS tracking number. Letters can also be the user's own PDF (content.pdf_url). Express (USPS Priority, usually 1-3 days) is available for postcards and letters, not with certified or with a return address outside the US. ${BRAND} prints and mails what the user writes and gives no legal or tax advice.
 Every order is reviewed by a person before printing; threatening, harassing, fraudulent or obscene mail is refused and refunded.`;
 
 const json = (data: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] });
@@ -174,7 +174,7 @@ function build(client: string | undefined) {
         },
         express: {
           amount_cents: EXPRESS_CENTS,
-          description: "Added when express is true: USPS Priority Mail, usually 2–3 days, with tracking. Postcards and letters; not with certified.",
+          description: "Added when express is true: USPS Priority Mail, usually 1–3 days, with tracking. Postcards and letters; not with certified.",
         },
         pdf_letters: {
           max_pages: LIMITS.pdfPages,
@@ -196,7 +196,7 @@ function build(client: string | undefined) {
     {
       title: "Create a postcard",
       description:
-        "Create a postcard order (4x6, 6x9 or 6x11) and get a payment link. Front layouts: a big headline on a color, one photo, a photo with a caption, or a collage of 2-4 photos; the back carries the message (handwriting, serif or sans) and addresses. Set express for USPS Priority Mail (2-3 days, tracked). Mails only after the user pays.",
+        "Create a postcard order (4x6, 6x9 or 6x11) and get a payment link. Front layouts: a big headline on a color, one photo, a photo with a caption, or a collage of 2-4 photos; the back carries the message (handwriting, serif or sans) and addresses. Set express for USPS Priority Mail (1-3 days, tracked). Mails only after the user pays.",
       inputSchema: { ...CreatePostcardSchema.shape, ...toOrRecipients },
       outputSchema: OrderOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },

@@ -26,7 +26,7 @@ description: "The tools Sendpaper exposes to your agent."
 <ParamField path="content.headline_font" type="string" default="serif">Headline or caption font: `serif`, `sans` or `script`.</ParamField>
 <ParamField path="content.message" type="string" required>The message on the back, up to 600 characters.</ParamField>
 <ParamField path="content.message_font" type="string" default="handwriting">`handwriting`, `serif` or `sans`.</ParamField>
-<ParamField path="express" type="boolean" default="false">USPS Priority Mail, usually 2–3 days with tracking, for an extra charge (see `get_pricing`).</ParamField>
+<ParamField path="express" type="boolean" default="false">USPS Priority Mail, usually 1–3 days with tracking, for an extra charge (see `get_pricing`).</ParamField>
 <ParamField path="idempotency_key" type="string">A random unique string, such as a UUID. Retrying the same request with the same key returns the original order; a key already used for a different request is refused.</ParamField>
 
 ## create_letter
@@ -39,7 +39,7 @@ Same `to` or `recipients`, `from` and `idempotency_key`, plus:
 <ParamField path="content.font" type="string" default="serif">`serif` or `sans`.</ParamField>
 <ParamField path="content.image_url" type="string">Optional https URL of a JPG or PNG printed under the date. A letter with a photo prints in color and costs $1.00 more.</ParamField>
 <ParamField path="certified" type="string" default="none">`none` ($1.99), `certified` ($9.99, USPS tracking and a record of delivery) or `certified_return_receipt` ($10.99, adds the recipient's signature).</ParamField>
-<ParamField path="express" type="boolean" default="false">USPS Priority Mail (usually 2–3 days, tracked) for an extra charge. Can't be combined with `certified`, or with a return address outside the US.</ParamField>
+<ParamField path="express" type="boolean" default="false">USPS Priority Mail (usually 1–3 days, tracked) for an extra charge. Can't be combined with `certified`, or with a return address outside the US.</ParamField>
 
 ## pay_order
 

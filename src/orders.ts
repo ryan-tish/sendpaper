@@ -167,8 +167,8 @@ const common = {
     .describe("A random unique string, e.g. a UUID; retrying the same request with the same key returns the original order instead of creating a duplicate. A key already used for a different request is refused"),
 };
 
-// Express: USPS Priority Mail (2–3 days, tracked) instead of First-Class. Not combinable with Certified Mail.
-const express = z.boolean().default(false).describe("Send by express (USPS Priority Mail, usually 2–3 days, with tracking) for an extra charge; see get_pricing. Not available with certified, or with a return address (from) outside the US.");
+// Express: USPS Priority Mail (1–3 days, tracked) instead of First-Class. Not combinable with Certified Mail.
+const express = z.boolean().default(false).describe("Send by express (USPS Priority Mail, usually 1–3 days, with tracking) for an extra charge; see get_pricing. Not available with certified, or with a return address (from) outside the US.");
 
 export const CreatePostcardSchema = z.object({
   size: z.enum(POSTCARD_SIZE_NAMES).default("4x6").describe("Postcard size: 4x6, 6x9 or 6x11 (see get_pricing for prices)"),

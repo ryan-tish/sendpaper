@@ -741,7 +741,7 @@
           "express": {
             "type": "boolean",
             "default": false,
-            "description": "USPS Priority Mail (usually 2-3 days, tracked) for an extra charge. Not with a return address outside the US."
+            "description": "USPS Priority Mail (usually 1-3 days, tracked) for an extra charge. Not with a return address outside the US."
           },
           "recipients": {
             "type": "array",
@@ -834,7 +834,7 @@
           "express": {
             "type": "boolean",
             "default": false,
-            "description": "USPS Priority Mail (usually 2-3 days, tracked); not with certified, or with a return address outside the US."
+            "description": "USPS Priority Mail (usually 1-3 days, tracked); not with certified, or with a return address outside the US."
           },
           "return_to_sendpaper": {
             "type": "boolean",

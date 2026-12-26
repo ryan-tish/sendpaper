@@ -93,17 +93,16 @@ h2.sub { font-size: 1rem; letter-spacing: -0.01em; margin: 0; }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
 .seg-wrap { flex-wrap: wrap; }
 /* Postcards start with "Pick a design" (2026-12-26): upload your own first, then the ready-made cards by occasion. */
-.dpick, .dpick .grp { display: grid; gap: 12px; }
-.dpick { gap: 22px; }
-.dpick h2 { font-size: 1.25rem; letter-spacing: -0.015em; }
-.dpick h3 { font-size: .9rem; font-weight: 500; color: var(--soft); }
+.dpick { display: grid; gap: 28px; }
+.dpick .grp { display: grid; gap: 16px; padding-top: 24px; border-top: 1px solid var(--rule); }
+.dpick h3 { font-size: 1.2rem; font-weight: 600; letter-spacing: -0.015em; color: var(--ink); }
 .dpick .own { display: flex; align-items: center; gap: 14px; text-align: left; padding: 16px 18px; border: 1.5px dashed var(--green); border-radius: 12px; background: var(--green-soft); color: var(--ink); cursor: pointer; font: inherit; }
 .dpick .own:hover { border-style: solid; }
 .dpick .own svg { flex: none; color: var(--green); }
 .dpick .own b { display: block; font-weight: 600; } .dpick .own small { color: var(--soft); font-size: .86rem; }
 .dgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 14px; }
 @media (max-width: 560px) { .dgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.dgrid button { display: grid; gap: 7px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: 500 .86rem/1.3 var(--f-ui); color: var(--ink); }
+.dgrid button { display: grid; gap: 7px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: 400 .82rem/1.3 var(--f-ui); color: var(--soft); }
 .dgrid img { display: block; width: 100%; height: auto; aspect-ratio: 3/2; border-radius: 6px; border: 1px solid var(--rule); box-shadow: 0 8px 18px -12px rgba(13, 21, 18, .4); transition: transform .15s ease, box-shadow .15s ease; }
 .dgrid button:hover img, .dgrid button:focus-visible img { transform: translateY(-2px); box-shadow: 0 0 0 3px var(--green-soft), 0 12px 22px -12px rgba(13, 21, 18, .5); border-color: var(--green); }
 .dgrid button[aria-pressed="true"] img { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
@@ -340,11 +339,11 @@ export function sendPage(initial: string, fixed: SendKind) {
   const mailing = (fixed === "certified" ? (["certified", "certified_return_receipt"] as const) : (["none", "express"] as const))
     .map((m) => {
       const [name, sub, cents] =
-        m === "none" ? ["First-Class", "1–5 days", PRODUCTS.letter.cents]
-        : m === "express" ? ["Express", "2–3 days, tracked", PRODUCTS.letter.cents + EXPRESS_CENTS]
+        m === "none" ? ["First-Class", "", PRODUCTS.letter.cents]
+        : m === "express" ? ["Express", "1–3 days, tracked", PRODUCTS.letter.cents + EXPRESS_CENTS]
         : m === "certified" ? ["Certified", "tracking and proof of delivery", PRODUCTS.letter_certified.cents]
         : ["Certified + return receipt", "the recipient's signature", PRODUCTS.letter_certified_rr.cents];
-      return `<label><input type="radio" name="mailing" value="${m}"${m === startMailing ? " checked" : ""}><b>${name}</b><span>· ${sub}</span><em class="opt-price">${usd(cents)}</em></label>`;
+      return `<label><input type="radio" name="mailing" value="${m}"${m === startMailing ? " checked" : ""}><b>${name}</b><span>${sub ? `· ${sub}` : ""}</span><em class="opt-price">${usd(cents)}</em></label>`;
     })
     .join("");
   const info = KIND_INFO[fixed];
@@ -367,14 +366,13 @@ export function sendPage(initial: string, fixed: SendKind) {
       <form id="f" class="form" novalidate>
         <div class="toprow"><a class="back-link" id="backLink" href="/send">← Send something else</a><button type="button" class="back-link linkbtn" id="backToContent" hidden>← Back to your ${fixed === "postcard" ? "postcard" : "letter"}</button>
           ${stepNav(fixed === "postcard" ? "postcard" : "letter", 1)}</div>
-        <h1 id="h1">${info.h1}</h1>
+        <h1 id="h1">${fixed === "postcard" ? "Pick a design" : info.h1}</h1>
         <input type="radio" name="kind" value="${fixed}" checked hidden>
         <input type="radio" name="product" value="letter" tabindex="-1" aria-hidden="true" class="sr"${isLetter(asked) ? " checked" : ""}>
 
         <div class="step" id="pc"${fixed === "postcard" ? "" : " hidden"}><h2 class="sr">Design your postcard</h2>
           <input type="hidden" id="design" value="">
           <div class="dpick" id="designPick">
-            <h2>Pick a design</h2>
             <button type="button" class="own" data-design="own"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span><b>Upload your own</b><small>Your photo, a collage, or your own words on a color</small></span></button>
             ${templateGroups()}
           </div>
@@ -401,7 +399,7 @@ export function sendPage(initial: string, fixed: SendKind) {
           <div class="field"><div class="top"><label for="message">Message on the back</label><span class="count" id="mc">0/${LIMITS.postcardMessage}</span></div><textarea id="message" maxlength="${LIMITS.postcardMessage}" placeholder="Wish you were here…"></textarea></div>
           <div class="field"><div class="top">Message font</div><div class="seg" role="radiogroup" aria-label="Message font"><label><input type="radio" name="mfont" value="handwriting" checked>Handwriting</label><label><input type="radio" name="mfont" value="serif">Serif</label><label><input type="radio" name="mfont" value="sans">Sans</label></div></div>
           <div class="field"><div class="top">Delivery</div>
-            <div class="list" role="radiogroup" aria-label="Postcard delivery"><label><input type="radio" name="pdeliv" value="first" checked><b>First-Class</b><span>· 1–5 days</span><em class="opt-price">Included</em></label><label><input type="radio" name="pdeliv" value="express"><b>Express</b><span>· 2–3 days, tracked</span><em class="opt-price">+${usd(EXPRESS_CENTS)}</em></label></div></div>
+            <div class="list" role="radiogroup" aria-label="Postcard delivery"><label><input type="radio" name="pdeliv" value="first" checked><b>First-Class</b><span></span><em class="opt-price">Included</em></label><label><input type="radio" name="pdeliv" value="express"><b>Express</b><span>· 1–3 days, tracked</span><em class="opt-price">+${usd(EXPRESS_CENTS)}</em></label></div></div>
           </div>
         </div>
 
@@ -683,7 +681,9 @@ export function sendPage(initial: string, fixed: SendKind) {
         $("frontField").hidden = tpl;
         document.querySelector('input[name="product"][value="postcard_6x11"]').closest("label").hidden = tpl;
         $("designPick").querySelectorAll("button[data-design]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.design === d)));
-        $("next").hidden = screen !== 1 || (open && !d);
+        // While the picker is open it is the whole step: its name is the page title, and the price bar waits.
+        $("h1").textContent = screen === 2 ? "Addresses" : open ? "Pick a design" : H1;
+        $("bar").hidden = screen === 1 && open;
       }
       $("pc").hidden = letter || shown < 2 || screen !== 1; $("lt").hidden = !letter || shown < 2 || screen !== 1;
       $("drop").hidden = !photo; $("textFront").hidden = front !== "text"; $("recrop").hidden = !photo || !photoFile;

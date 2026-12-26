@@ -106,7 +106,7 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
     const href = many && o.batch_id ? `${BASE_URL}/b/${o.batch_id}` : orderUrl(o.id);
     const mailing = certified
       ? `USPS Certified Mail, with a tracking number${o.product.endsWith("_rr") ? " and return receipt" : ""}`
-      : o.express ? "USPS Priority Mail (express), usually 2–3 days" : "USPS First-Class, usually 1–5 business days after mailing";
+      : o.express ? "USPS Priority Mail (express), usually 1–3 days" : "USPS First-Class, usually 1–5 business days after mailing";
     const place = (x: OrderRow) => [x.to_address.city, x.to_address.state].filter(Boolean).map((s) => esc(String(s))).join(", ");
     const pieces = group.slice(0, 25).map((x) => `<a href="${orderUrl(x.id)}" style="${LINK}">${esc(x.to_address.name)}</a>&nbsp; ${place(x)}`);
     if (group.length > 25) pieces.push(`and ${group.length - 25} more, all listed on <a href="${href}" style="${LINK}">your orders page</a>`);
@@ -151,7 +151,7 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
       subject: `Your ${noun(o)} to ${o.to_address.name} is in the mail`,
       html: layout(`Your ${noun(o)} is in the mail.`, [
         `Your ${pieceName(o)} to <b>${to}</b> has been printed and handed over for mailing.`,
-        `${o.express ? "Express mail usually arrives in 2–3 days" : "First-Class mail usually arrives in 1–5 business days"}, though USPS doesn't guarantee delivery times.`,
+        `${o.express ? "Express mail usually arrives in 1–3 days" : "First-Class mail usually arrives in 1–5 business days"}, though USPS doesn't guarantee delivery times.`,
         ...(tracking ? [tracking] : []),
       ], { href: orderUrl(o.id), label: "View your order" }),
     };

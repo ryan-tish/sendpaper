@@ -198,7 +198,7 @@ const ALL_GUIDES: Guide[] = [
     glance: [
       ["Price", `${LETTER} First-Class, the same for 1 to ${LIMITS.pdfPages} pages. Printing, envelope and postage included.`],
       ["Proof of delivery", `Certified Mail ${CERT}, or ${RR} with a return receipt (the recipient's signature).`],
-      ["Faster", `Express (USPS Priority Mail, usually 2 to 3 days, tracked): ${usd(EXPRESS_CENTS)} more. Not combinable with Certified.`],
+      ["Faster", `Express (USPS Priority Mail, usually 1 to 3 days, tracked): ${usd(EXPRESS_CENTS)} more. Not combinable with Certified.`],
       ["Your file", `PDF, up to ${LIMITS.pdfPages} pages and ${LIMITS.pdfBytes / 1024 / 1024} MB. Any page size; each page is fitted to 8.5×11.`],
       ["Printing", `One-sided, black and white. Color is ${usd(COLOR_LETTER_CENTS)} more.`],
       ["Addresses", "We add an address page in front, so your document needs no room for them. US addresses only."],

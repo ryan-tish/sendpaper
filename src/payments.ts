@@ -83,7 +83,7 @@ async function createSession(input: OrderRow[], ref: CheckoutRef, embedded: bool
   const note = certified
     ? `A person reviews ${each} before it's printed. ${many ? "They go" : "It goes"} out by USPS Certified Mail${certified === "certified_return_receipt" ? " with a return receipt" : ""}, and tracking numbers appear on your order page.`
     : o.express
-      ? `A person reviews ${each} before it's printed. ${many ? "They go" : "It goes"} out by express (USPS Priority Mail, usually 2–3 days) with tracking.`
+      ? `A person reviews ${each} before it's printed. ${many ? "They go" : "It goes"} out by express (USPS Priority Mail, usually 1–3 days) with tracking.`
       : `A person reviews ${each} before it's printed. ${many ? "They're" : "It's"} usually mailed within one business day via USPS First-Class.`;
   const discountTotal = orders.reduce((t, x) => t + x.discount_cents, 0);
   const total = orders.reduce((t, x) => t + x.price_cents, 0);

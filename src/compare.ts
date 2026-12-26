@@ -377,7 +377,7 @@ const ALL_COMPARES: Compare[] = [
       ] },
       { id: "reach", h: "Delivery and reach", rows: [
         ["Where it mails", "Any country with a working postal system", REACH_US, "them"],
-        ["Speed", "Posted by the next working day; 5–10 days in the US (Touchnote's estimate); no express", "First-Class (1–5 business days), or Express by USPS Priority, usually 2–3 days", "us"],
+        ["Speed", "Posted by the next working day; 5–10 days in the US (Touchnote's estimate); no express", "First-Class (1–5 business days), or Express by USPS Priority, usually 1–3 days", "us"],
         ["Many recipients", "One design, a message for each person; CSV upload on the website", "Up to 200 recipients in one checkout, by CSV upload on the website; bulk through Enterprise", ""],
       ] },
       { id: "trust", h: "Review", rows: [REVIEW_ROW("You see a preview and it prints 30 minutes after checkout; we found no step where a person checks each card")] },
@@ -389,7 +389,7 @@ const ALL_COMPARES: Compare[] = [
     ],
     usFits: [
       "**You want it cheaper**: our postcard costs less than Touchnote's list price.",
-      "**You want it quick**: no account, app or membership, and Express usually arrives in 2–3 days.",
+      "**You want it quick**: no account, app or membership, and Express usually arrives in 1–3 days.",
       `**Your AI agent is sending it**: Claude, Codex or any MCP client connects with no key. ${CONNECT}.`,
       "**It's a letter**: typed, a PDF or [certified mail](/what-is-certified-mail).",
     ],
@@ -454,7 +454,7 @@ const ALL_COMPARES: Compare[] = [
       ] },
       { id: "reach", h: "Delivery and reach", rows: [
         ["Where it mails", "Any country, postage included; US cards are printed in the US", REACH_US, "them"],
-        ["Speed", "Printed within 24 hours; 3–5 business days in the US (MyPostcard's estimate); no express or tracking found", "First-Class (1–5 business days), or Express by USPS Priority, usually 2–3 days", "us"],
+        ["Speed", "Printed within 24 hours; 3–5 business days in the US (MyPostcard's estimate); no express or tracking found", "First-Class (1–5 business days), or Express by USPS Priority, usually 1–3 days", "us"],
         ["Many recipients", "Pick several saved contacts; imports your phone's contacts", "Up to 200 recipients in one checkout, by CSV upload on the website; bulk through Enterprise", ""],
       ] },
       { id: "trust", h: "Review", rows: [REVIEW_ROW("You check a preview; its quality check comes after printing. We found no step where a person checks each card first")] },
@@ -466,7 +466,7 @@ const ALL_COMPARES: Compare[] = [
     ],
     usFits: [
       "**You want it cheaper**: our postcards cost less than MyPostcard's at list price.",
-      "**You want it quick**: no account or app to set up, and Express usually arrives in 2–3 days.",
+      "**You want it quick**: no account or app to set up, and Express usually arrives in 1–3 days.",
       `**Your AI agent is sending it**: Claude, Codex or any MCP client connects with no key. ${CONNECT}.`,
       "**It's a letter**: typed, a PDF or [certified mail](/what-is-certified-mail), which MyPostcard doesn't send for individuals.",
     ],
