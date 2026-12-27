@@ -3,6 +3,7 @@ import { MAX_RECIPIENTS, MAX_TYPED_RECIPIENTS } from "./orders.ts";
 import { docsUrl, page } from "./layout.ts";
 import { esc, THEMES } from "./render.ts";
 import { TEMPLATES } from "./templates.ts";
+import { FIT_CHARS, FIT_WIDTHS, fitMessage } from "./msgfit.ts";
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 
@@ -172,9 +173,12 @@ dialog.cropper::backdrop { background: rgba(10, 16, 14, .55); }
 .card-pv.big { aspect-ratio: 3/2; }
 .front { width: 100%; height: 100%; display: grid; place-items: center; text-align: center; padding: 8%; font: 700 clamp(1.1rem, 2.6vw, 1.7rem)/1.1 Georgia, serif; }
 .front img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.back { width: 100%; height: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6%; padding: 6%; font-size: .72rem; line-height: 1.4; }
-.back .msg { font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; border-right: 1px solid #ddd; padding-right: 6%; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
-.back .to { align-self: center; font-family: Helvetica, Arial, sans-serif; white-space: pre-line; }
+/* The back at the card's real proportions: the message box and its text size come from msgfit.ts, scaled to the preview. */
+.back { position: relative; width: 100%; height: 100%; font-size: .72rem; line-height: 1.4; }
+.back .msg { position: absolute; overflow: hidden; white-space: pre-wrap; word-break: break-word; text-align: left; }
+.back .rule { position: absolute; left: 50%; top: 7%; bottom: 7%; border-left: 1px solid #ddd; }
+.back .to { position: absolute; left: 56%; right: 5%; top: 46%; font-family: Helvetica, Arial, sans-serif; white-space: pre-line; text-align: left; }
+.count.over { color: var(--bad, #b3261e); font-weight: 600; }
 .letter-pv { width: 100%; max-width: 360px; aspect-ratio: 8.5/11; background: #fff; color: #1b1b1b; border-radius: 4px; box-shadow: 0 18px 40px -22px rgba(13, 21, 18, .45); padding: 9% 10%; font: .62rem/1.5 Georgia, serif; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
 .letter-pv .to { font-family: Helvetica, Arial, sans-serif; color: #444; margin-bottom: 14px; white-space: pre-line; }
 .flip { display: flex; gap: 8px; }
@@ -402,7 +406,7 @@ export function sendPage(initial: string, fixed: SendKind) {
             <div class="field"><div class="top"><label for="headline">Big text</label><span class="count" id="hc">0/${LIMITS.postcardHeadline}</span></div><input id="headline" maxlength="${LIMITS.postcardHeadline}" placeholder="Greetings from Lisbon!"></div>
             <div class="field"><div class="top">Color</div><div class="swatches" role="radiogroup" aria-label="Color">${swatches}</div></div>
           </div>
-          <div class="field"><div class="top"><label for="message">Message on the back</label><span class="count" id="mc">0/${LIMITS.postcardMessage}</span></div><textarea id="message" maxlength="${LIMITS.postcardMessage}" placeholder="Wish you were here…"></textarea></div>
+          <div class="field"><div class="top"><label for="message">Message on the back</label><span class="count" id="mc"></span></div><textarea id="message" maxlength="${LIMITS.postcardMessage}" placeholder="Wish you were here…"></textarea></div>
           <div class="field"><div class="top">Message font</div><div class="seg" role="radiogroup" aria-label="Message font"><label><input type="radio" name="mfont" value="handwriting" checked>Handwriting</label><label><input type="radio" name="mfont" value="serif">Serif</label><label><input type="radio" name="mfont" value="sans">Sans</label></div></div>
           <div class="field"><div class="top">Delivery</div>
             <div class="list" role="radiogroup" aria-label="Postcard delivery"><label><input type="radio" name="pdeliv" value="first" checked><b>First-Class</b><span></span><em class="opt-price">Included</em></label><label><input type="radio" name="pdeliv" value="express"><b>Express</b><span>· 1–3 days, tracked</span><em class="opt-price">+${usd(EXPRESS_CENTS)}</em></label></div></div>
@@ -610,7 +614,8 @@ export function sendPage(initial: string, fixed: SendKind) {
         if ((f === "photo" || f === "caption") && !photoFile) return "Add a photo for the front.";
         if (f === "caption" && !$("caption").value.trim()) return "Add a caption.";
         if (f === "collage" && collage.length < 2) return "Choose at least 2 photos for the collage.";
-        return $("message").value.trim() ? "" : "Write the message for the back.";
+        if (!$("message").value.trim()) return "Write the message for the back.";
+        return msgFit().fits ? "" : "Your message is too long for this card. Shorten it, or pick a bigger size.";
       }
       if (n === 3) {
         const ps = prefixes(), problems = [];
@@ -635,6 +640,13 @@ export function sendPage(initial: string, fixed: SendKind) {
     // photo / text / collage form) or a template id (the picture is the front; no front fields, and no 6×11).
     const TPL = ${JSON.stringify(Object.fromEntries(TEMPLATES.map((t) => [t.id, { name: t.name, message: t.message }])))};
     let pickForce = false;
+    // How big the message prints, and whether it fits (the server's own rule, msgfit.ts).
+    const fitMessage = ${fitMessage.toString()};
+    const FIT_CHARS = ${JSON.stringify(FIT_CHARS)}, FIT_WIDTHS = ${JSON.stringify(FIT_WIDTHS)};
+    function msgFit() {
+      const p = SHEET[val("product")] ? val("product") : "postcard_4x6";
+      return fitMessage($("message").value || "Your message…", val("mfont"), SHEET[p][0] - 0.25, SHEET[p][1] - 0.25, FIT_CHARS, FIT_WIDTHS);
+    }
     const isTpl = () => Boolean(TPL[$("design").value]);
     const pickOpen = () => !$("design").value || pickForce;
     function chooseDesign(id) {
@@ -717,7 +729,9 @@ export function sendPage(initial: string, fixed: SendKind) {
       $("pdfBox").hidden = !isPdf(); $("writeBox").hidden = isPdf();
       $("pvCard").hidden = letter; $("pvLetter").hidden = !letter; $("flip").hidden = letter;
       $("hc").textContent = $("headline").value.length + "/${LIMITS.postcardHeadline}";
-      $("mc").textContent = $("message").value.length + "/${LIMITS.postcardMessage}";
+      const mfit = letter ? { fits: true } : msgFit();
+      $("mc").textContent = mfit.fits ? $("message").value.length + " characters" : "Too long for this size";
+      $("mc").classList.toggle("over", !mfit.fits);
       $("bc").textContent = $("body").value.length + "/${LIMITS.letterBody}";
       const to = (listRows && listRows[0] ? addrText(listOut(listRows[0])) : addrText(addr("to"))) || "Recipient\\nStreet address\\nCity, ST ZIP";
       if (letter) {
@@ -761,9 +775,13 @@ export function sendPage(initial: string, fixed: SendKind) {
           card.firstChild.textContent = $("headline").value || "Your big text";
         }
       } else {
-        card.innerHTML = '<div class="back"><div class="msg"></div><div class="to"></div></div>';
-        card.querySelector(".msg").textContent = $("message").value || "Your message…";
-        card.querySelector(".msg").style.fontFamily = MFONT[val("mfont")];
+        // The message at the size it will print: the fitted size (msgfit.ts), scaled from the real card to this preview.
+        card.innerHTML = '<div class="back"><div class="msg"></div><div class="rule"></div><div class="to"></div></div>';
+        const dims = SHEET[product], cw = dims[0] - 0.25, ch = dims[1] - 0.25, fit = msgFit(), scale = card.clientWidth / (cw * 96), msg = card.querySelector(".msg");
+        msg.textContent = $("message").value || "Your message…";
+        msg.style.cssText = "left:" + (fit.left / cw * 100) + "%;top:" + (fit.top / ch * 100) + "%;width:" + (fit.boxW / cw * 100) + "%;height:" + (fit.boxH / ch * 100) + "%;font-size:" + (fit.px * scale) + "px;line-height:" + fit.lineHeight + ";font-weight:" + (val("mfont") === "handwriting" ? 500 : 400);
+        msg.style.fontFamily = MFONT[val("mfont")];
+        card.querySelector(".to").style.fontSize = (12 * scale) + "px";
         card.querySelector(".to").textContent = to;
       }
     }

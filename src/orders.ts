@@ -1,8 +1,9 @@
 import { templateOf } from "./templates.ts";
+import { fitFor } from "./msgfit.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { envelopeFrom } from "./config.ts";
-import { BASE_URL, COLOR_LETTER_CENTS, EXPRESS_CENTS, EXTRA_SERVICE, RETURN_SERVICE_CENTS, returnServiceOn, firstOrderDiscount, LIMITS, POSTCARD_SIZE_NAMES, PRODUCTS, US_STATES, isLetter, isSenderCountry, type ProductId } from "./config.ts";
+import { BASE_URL, COLOR_LETTER_CENTS, EXPRESS_CENTS, EXTRA_SERVICE, RETURN_SERVICE_CENTS, returnServiceOn, firstOrderDiscount, LIMITS, POSTCARD_SIZE_NAMES, POSTCARD_SIZES, PRODUCTS, US_STATES, isLetter, isSenderCountry, type ProductId } from "./config.ts";
 import { pool } from "./db.ts";
 import { postcardLayout, THEME_NAMES } from "./render.ts";
 import { PREVIEW_IMAGES } from "./preview-image.ts";
@@ -112,7 +113,7 @@ export const PostcardContentSchema = z
       .describe("headline layout: big text for the front, e.g. 'Happy birthday, Sam!'"),
     front_theme: z.enum(THEME_NAMES).default("ink").describe("headline layout: color theme (ink, sky, sunset, forest, rose, sand, night, mint)"),
     headline_font: z.enum(["serif", "sans", "script"]).default("serif").describe("Font for the headline or caption: serif, sans or script (handwritten)"),
-    message: z.string().trim().min(1).max(LIMITS.postcardMessage).describe("The message on the back"),
+    message: z.string().trim().min(1).max(LIMITS.postcardMessage).describe("The message on the back. It prints as large as fits: about 600 characters fit a 4x6 in handwriting, more on bigger cards; a message too long for the card is refused"),
     message_font: z.enum(["handwriting", "serif", "sans"]).default("handwriting").describe("Font for the message on the back"),
   })
   .superRefine((c, ctx) => {
@@ -179,6 +180,10 @@ export const CreatePostcardSchema = z.object({
   // Ryan, 2026-12-25: no Express with a return address outside the US (same PostGrid limit as Certified, unconfirmed
   // for Priority, so we don't take the order).
   if (p.express && isAbroad(p.from)) ctx.addIssue({ code: "custom", path: ["express"], message: "Express (USPS Priority Mail) can't be sent with a return address outside the US. Send it First-Class (express: false)." });
+  // The message is sized to fit the back (msgfit.ts); one that wouldn't fit at the smallest size is refused, not cut off.
+  const card = POSTCARD_SIZES[p.size];
+  if (p.content.message && !fitFor(p.content.message, p.content.message_font, card.w, card.h).fits)
+    ctx.addIssue({ code: "custom", path: ["content", "message"], message: `This message is too long for a ${p.size} postcard. Shorten it, choose a bigger size${p.content.message_font === "serif" ? "" : ", or use message_font serif (it fits the most text)"}.` });
 });
 export const CreateLetterSchema = z.object({
   ...common,

@@ -2,6 +2,7 @@
 // so what the customer approved is exactly what gets printed.
 import { BRAND, countryName, envelopeFrom, isLetter, postcardSpec } from "./config.ts";
 import type { OrderRow, SenderAddress } from "./orders.ts";
+import { fitFor } from "./msgfit.ts";
 
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -118,11 +119,21 @@ export function postcardFront(o: Pick<OrderRow, "product" | "content">) {
   return `<div class="piece" style="width:${w}in;height:${h}in">${frontMarkup(o.content, w, h)}</div>`;
 }
 
+// The message on the back, sized to fit its box (msgfit.ts). `bleed` is 0.125 for the print page and 0 for the
+// preview (drawn at trim size), so both show the same text at the same size in the same place.
+export function messageMarkup(c: Record<string, any>, w: number, h: number, bleed: number) {
+  const fit = fitFor(String(c.message ?? ""), c.message_font, w, h);
+  const hand = (c.message_font ?? "handwriting") === "handwriting";
+  const font = MESSAGE_FONTS[c.message_font ?? "handwriting"] ?? MESSAGE_FONTS.handwriting;
+  return `<div style="position:absolute;left:${fit.left + bleed}in;top:${fit.top + bleed}in;width:${fit.boxW}in;height:${fit.boxH}in;overflow:hidden;font:${hand ? 500 : 400} ${fit.px}px/${fit.lineHeight} ${font};color:#1b1b1b;white-space:pre-wrap;word-break:break-word">${esc(c.message)}</div>`;
+}
+
 export function postcardBack(o: Pick<OrderRow, "product" | "content" | "to_address" | "from_address">) {
   const { w, h } = postcardSpec(o.product);
   return `<div class="piece back" style="width:${w}in;height:${h}in">
-    <div class="msg" style="font-family:${MESSAGE_FONTS[o.content.message_font ?? "handwriting"] ?? MESSAGE_FONTS.handwriting}">${paragraphs(o.content.message ?? "")}</div>
-    <div class="addr">
+    ${messageMarkup(o.content, w, h, 0)}
+    <div class="rule" style="left:${w / 2}in"></div>
+    <div class="addr" style="left:${w / 2 + 0.2}in">
       <div class="stamp">USPS<br>FIRST-CLASS</div>
       <div class="from">${addressBlock(o.from_address)}</div>
       <div class="to">${addressBlock(o.to_address)}</div>
@@ -155,10 +166,8 @@ export function letterPages(o: Pick<OrderRow, "content" | "to_address" | "from_a
 
 export const PRINT_CSS = `
   .piece { background:#fff; color:#1b1b1b; box-shadow:0 1px 3px rgba(0,0,0,.18); overflow:hidden; position:relative; }
-  .back { display:grid; grid-template-columns:1fr 1fr; gap:.25in; padding:.3in; box-sizing:border-box; font:13px/1.45 "Segoe Print","Bradley Hand","Comic Sans MS",cursive; }
-  .back .msg { overflow:hidden; border-right:1px solid #ccc; padding-right:.2in; }
-  .back .msg p { margin:0 0 .6em; }
-  .back .addr { position:relative; font:12px/1.4 Helvetica,Arial,sans-serif; }
+  .back .rule { position:absolute; top:.3in; bottom:.3in; width:0; border-left:1px solid #ccc; }
+  .back .addr { position:absolute; top:.3in; right:.3in; bottom:.3in; font:12px/1.4 Helvetica,Arial,sans-serif; }
   .back .stamp { position:absolute; top:0; right:0; width:.8in; height:.9in; border:1px dashed #999; font:9px/1.2 Helvetica,sans-serif; display:grid; place-items:center; text-align:center; color:#777; }
   .back .from { font-size:9px; color:#444; max-width:55%; }
   .back .to { position:absolute; left:0; right:0; top:46%; font-size:13px; }

@@ -682,7 +682,7 @@
               },
               "message": {
                 "type": "string",
-                "maxLength": 600,
+                "maxLength": 2000,
                 "description": "Message on the back"
               },
               "layout": {

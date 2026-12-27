@@ -12,7 +12,7 @@ import { BASE_URL, BRAND, env, EXTRA_SERVICE, isLetter, postcardSpec } from "./c
 import { pool } from "./db.ts";
 import { emailCustomer } from "./email.ts";
 import { envelopeFrom, getOrder, PRINT_RESET_NOTE, printsInColor, setStatus, type OrderRow, type SenderAddress } from "./orders.ts";
-import { esc, frontMarkup, letterParagraphs, MESSAGE_FONTS } from "./render.ts";
+import { esc, frontMarkup, letterParagraphs, messageMarkup } from "./render.ts";
 
 const API = "https://api.postgrid.com/print-mail/v1";
 export const postgridMode = () => (env.postgridKey.startsWith("live_") ? "live" : env.postgridKey ? "test" : "off");
@@ -37,17 +37,14 @@ const absolute = (url: string) => (url.startsWith("/") ? `${BASE_URL}${url}` : u
 
 export function postcardHtml(o: OrderRow) {
   const spec = postcardSpec(o.product);
-  const big = spec.h >= 6;
   const [w, h] = [spec.w + 0.25, spec.h + 0.25];
   const c = o.content;
   const page = `margin:0;padding:0;width:${w}in;height:${h}in;overflow:hidden;`;
   // Same layout code as the customer's preview, drawn at print size (trim + bleed) with absolute image URLs.
   const frontHTML = `<html><head>${FONTS}</head><body style="${page}">${frontMarkup(c, w, h, absolute)}</body></html>`;
   // Left half only; PostGrid owns the right half (addresses + postage).
-  const msgWidth = w / 2 - 0.55;
-  const handwriting = (c.message_font ?? "handwriting") === "handwriting";
-  const font = MESSAGE_FONTS[c.message_font ?? "handwriting"] ?? MESSAGE_FONTS.handwriting;
-  const backHTML = `<html><head>${FONTS}</head><body style="${page}"><div style="position:absolute;left:0.4in;top:0.4in;width:${msgWidth}in;height:${h - 0.8}in;overflow:hidden;font:${handwriting ? 500 : 400} ${handwriting ? (big ? 22 : 18) : big ? 16 : 13}px/${handwriting ? 1.3 : 1.45} ${font};color:#1b1b1b;white-space:pre-wrap;word-break:break-word">${esc(c.message)}</div></body></html>`;
+  // The text is as large as fits (msgfit.ts), the same size the order page's preview shows.
+  const backHTML = `<html><head>${FONTS}</head><body style="${page}">${messageMarkup(c, spec.w, spec.h, 0.125)}</body></html>`;
   return { frontHTML, backHTML };
 }
 

@@ -139,6 +139,18 @@ function editHref(o: OrderRow) {
   return `/send/${kind}?${q}`;
 }
 
+// "Send another" on a paid order's page: the same kind of mail, starting fresh, with the sender's own return address and
+// email filled in (both are already on this page).
+function againHref(o: OrderRow) {
+  const kind = isLetter(o.product) ? (EXTRA_SERVICE[o.product] ? "certified" : "letter") : "postcard";
+  const q = new URLSearchParams();
+  for (const k of ["name", "line1", "line2", "city", "state", "zip"] as const) if (o.from_address[k]) q.set(`from_${k}`, String(o.from_address[k]));
+  const country = (o.from_address as { country?: string }).country;
+  if (country) q.set("from_country", country);
+  if (o.customer_email) q.set("email", o.customer_email);
+  return `/send/${kind}?${q}`;
+}
+
 // Same tab as the form: Back returns to it (restored from memory or from the saved draft); otherwise the draft, if this
 // tab has one, beats the link. Once an order is paid, this tab's drafts are cleared so the next order starts empty.
 const EDIT_JS = `<script>(function () {
@@ -159,9 +171,15 @@ const formPath = (o: OrderRow) => `/send/${isLetter(o.product) ? (EXTRA_SERVICE[
 // line. Done steps: white circle with a green check; the step underway: lime ring; later steps: faint outline.
 // Cancelled or refunded: the sidebar turns red with one ✕ step. No print preview after payment (PII).
 export const TRACK_CSS = `section.op-sec { padding-block: 32px 0; }
-@media (max-width: 720px) { section.op-sec { padding-block: 20px 0; } .op-side { max-width: none; } }
-.op { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
-.op-side { flex: 1 1 240px; max-width: 280px; box-sizing: border-box; background: #0f7a52; color: #fff; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 720px) { section.op-sec { padding-block: 20px 0; } }
+/* Sidebar beside the order down to 640px (a half-width window keeps both), stacked below that. The green panel runs to
+   the bottom of the window (Ryan, 2026-12-26: it looked cut off). */
+.op { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px; align-items: stretch; min-height: calc(100vh - 125px); }
+@media (max-width: 900px) { .op { grid-template-columns: 200px minmax(0, 1fr); gap: 22px; } }
+@media (max-width: 640px) { .op { grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 20px; } }
+.op-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.op-head .btn { min-height: 44px; }
+.op-side { box-sizing: border-box; background: #0f7a52; color: #fff; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
 :root[data-theme="dark"] .op-side { background: #11402e; }
 .op-side.bad { background: #b3261e; }
 .op-side h2 { margin: 0; font-size: .82rem; font-weight: 600; color: #eef9f3; letter-spacing: 0; }
@@ -182,10 +200,10 @@ export const TRACK_CSS = `section.op-sec { padding-block: 32px 0; }
 .op-trk { border-top: 1px solid rgba(255,255,255,.25); padding-top: 14px; display: flex; flex-direction: column; gap: 2px; }
 .op-trk span { font-size: .8rem; color: #eef9f3; }
 .op-trk a, .op-trk em { font-family: var(--mono, "Geist Mono", monospace); font-size: .82rem; font-style: normal; overflow-wrap: anywhere; }
-.op-main { flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.op-main { min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 .op-main h1 { margin: 4px 0 0; font-size: clamp(1.6rem, 3vw, 1.9rem); line-height: 1.15; }
 .op-id { font-family: var(--mono, "Geist Mono", monospace); font-size: .78rem; color: var(--soft); }
-.op-grid { border: 1px solid var(--rule); border-radius: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.op-grid { border: 1px solid var(--rule); border-radius: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .op-grid > div { padding: 16px 18px; }
 .op-grid h2 { margin: 0 0 6px; font-size: .82rem; font-weight: 600; color: var(--soft); letter-spacing: 0; }
 .op-grid p { margin: 0; }
@@ -231,7 +249,7 @@ function paidOrderSection(o: OrderRow, p: ReturnType<typeof publicOrder>) {
   return `<div class="op">
     <aside class="op-side${closed ? " bad" : ""}"><h2>${closed ? "Order status" : "Where it is"}</h2>${orderTracker(o)}${trk}</aside>
     <div class="op-main">
-      <div><span class="op-id">Order ${esc(o.id)}${paidOn}</span><h1>${esc(p.product_name)} to ${esc(o.to_address.name)}</h1></div>
+      <div class="op-head"><div><span class="op-id">Order ${esc(o.id)}${paidOn}</span><h1>${esc(p.product_name)} to ${esc(o.to_address.name)}</h1></div><a class="btn green" href="${esc(againHref(o))}">Send another</a></div>
       <div class="op-grid">
         <div><h2>To</h2><p>${addressBlock(o.to_address)}</p></div>
         <div><h2>From</h2><p>${addressBlock(o.from_address)}</p>${o.return_to_sendpaper ? `<p class="soft" style="margin-top:.5em;font-size:.88rem">On the envelope, the return address is ${BRAND}'s US address, with your name on it.</p>` : ""}</div>

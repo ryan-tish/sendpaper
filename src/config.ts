@@ -151,7 +151,9 @@ export const letterProduct = (c: Certified | undefined): ProductId =>
   c === "certified" ? "letter_certified" : c === "certified_return_receipt" ? "letter_certified_rr" : "letter";
 
 export const LIMITS = {
-  postcardMessage: 600,
+  // The ceiling for any card; what actually fits depends on the size and font (msgfit.ts): about 680 characters of
+  // handwriting on a 4×6, far more on the bigger cards.
+  postcardMessage: 2000,
   postcardHeadline: 60,
   postcardCaption: 80,
   letterBody: 9000, // roughly 3 single-spaced pages
