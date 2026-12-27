@@ -443,7 +443,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         </div>
         <div class="step" data-step="4"><h2 class="sub">About</h2>
           <label class="field"><span class="sr">Your email</span><input id="email" type="email" required autocomplete="email" placeholder="Your email, for the receipt and updates"></label>
-          <label class="consent" style="margin:0"><input id="agree" type="checkbox" required><span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/content-policy" target="_blank">content policy</a>. A person checks every piece before it prints.</span></label>
+          <label class="consent" style="margin:0"><input id="agree" type="checkbox" required><span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/content-policy" target="_blank">content policy</a>. A person checks every piece before it prints, only for threats, harassment, fraud and other mail the policy doesn't allow. We don't judge or change what you write.</span></label>
         </div>
       </form>
 
