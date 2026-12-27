@@ -76,6 +76,9 @@ export async function checkDeliveries() {
       // Record every delivery, but only email recent ones: turning the check on must not mail people about letters
       // that arrived weeks ago.
       if (Date.now() - at.getTime() > 7 * 86_400_000) continue;
+      // Emails are a separate switch (Ryan, 2026-12-27: turn the check on, but don't email customers yet). Off, the
+      // delivery is still recorded and shown on the order page; a letter recorded while off is never emailed later.
+      if (!env.deliveredEmails) continue;
       const fresh = await getOrder(o.id);
       if (fresh) await emailCustomer("delivered", fresh);
     }

@@ -59,6 +59,8 @@ export const env = {
   // sends the "delivered" email (usps.ts). Unset = no delivery checks.
   uspsClientId: process.env.USPS_CLIENT_ID ?? "",
   uspsClientSecret: process.env.USPS_CLIENT_SECRET ?? "",
+  // "on" = also send the "delivered" email. Anything else: deliveries are only recorded (usps.ts).
+  deliveredEmails: process.env.DELIVERED_EMAILS === "on",
   // Our Stripe business profile network id (profile_…). Agents scope shared payment tokens to it.
   stripeNetworkId: process.env.STRIPE_NETWORK_ID ?? "",
   // PostGrid print & mail. test_sk_… renders proofs but never mails; live_sk_… PRINTS AND MAILS FOR REAL.
