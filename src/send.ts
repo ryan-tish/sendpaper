@@ -138,7 +138,7 @@ h2.sub { font-size: 1rem; letter-spacing: -0.01em; margin: 0; }
 .linkbtn:hover { color: var(--ink); }
 /* One row under the recipient: add a person, or upload a list (Ryan, 2026-12-27: the old sentence took four lines). */
 .more-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; }
-.more-row .tpl { font-size: .8rem; color: var(--soft); margin-left: 6px; }
+.more-row .tpl { font-size: .88rem; color: var(--soft); margin-left: 2px; }
 dialog.cropper { border: 1px solid var(--rule); border-radius: 16px; padding: 24px; background: var(--card); color: var(--ink); width: min(680px, calc(100vw - 32px)); box-sizing: border-box; }
 dialog.cropper::backdrop { background: rgba(10, 16, 14, .55); }
 .crop { display: grid; gap: 16px; }
@@ -435,7 +435,7 @@ export function sendPage(initial: string, fixed: SendKind) {
 
         <div class="step" data-step="3"><h2 class="sub">To</h2>
           <div id="recips" style="display:grid;gap:18px"><div class="recip" data-p="to">${addressFields("to", "Recipient address")}</div></div>
-          <div class="more-row"><button type="button" class="linkbtn" id="addRecip">+ Send it to more people</button><span id="listPickRow"><label for="listFile" class="linkbtn" style="cursor:pointer" title="A CSV file of up to ${MAX_RECIPIENTS} addresses">Upload a list (CSV)</label> <a class="tpl" href="data:text/csv;charset=utf-8,${encodeURIComponent(LIST_TEMPLATE)}" download="sendpaper-address-list.csv">template</a></span></div>
+          <div class="more-row"><button type="button" class="linkbtn" id="addRecip">+ Send it to more people</button><span id="listPickRow"><label for="listFile" class="linkbtn" style="cursor:pointer" title="A CSV file of up to ${MAX_RECIPIENTS} addresses">+ Upload a CSV list</label> <span class="tpl">(<a href="data:text/csv;charset=utf-8,${encodeURIComponent(LIST_TEMPLATE)}" download="sendpaper-address-list.csv">Template</a>)</span></span></div>
           <input id="listFile" type="file" accept=".csv,text/csv,.txt,text/plain" hidden>
           <div id="listSum" class="listsum" hidden></div></div>
         <div class="step" data-step="4"><h2 class="sub">From</h2>${addressFields("from", "Return address")}
@@ -443,7 +443,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         </div>
         <div class="step" data-step="4"><h2 class="sub">About</h2>
           <label class="field"><span class="sr">Your email</span><input id="email" type="email" required autocomplete="email" placeholder="Your email, for the receipt and updates"></label>
-          <label class="consent" style="margin:0"><input id="agree" type="checkbox" required><span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/content-policy" target="_blank">content policy</a>. A person checks every piece before it prints, only for threats, harassment, fraud and other mail the policy doesn't allow. We don't judge or change what you write.</span></label>
+          <label class="consent" style="margin:0"><input id="agree" type="checkbox" required><span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/content-policy" target="_blank">content policy</a>. A person checks every piece before it prints, only for threats, harassment, fraud and other mail the policy doesn't allow.</span></label>
         </div>
       </form>
 
