@@ -440,6 +440,8 @@ export function sendPage(initial: string, fixed: SendKind) {
           <div id="listSum" class="listsum" hidden></div></div>
         <div class="step" data-step="4"><h2 class="sub">From</h2>${addressFields("from", "Return address")}
           ${fixed === "certified" ? `<div id="rsBox" hidden>${returnServiceOn() ? `<label class="consent" style="margin:0"><input id="rsUs" type="checkbox"><span><b>Use ${BRAND} as the return address (+${usd(RETURN_SERVICE_CENTS)})</b>. The signed return receipt comes to us, and we email you a copy.</span></label>` : ""}<p class="fine" id="rsNote" hidden></p></div>` : ""}
+        </div>
+        <div class="step" data-step="4"><h2 class="sub">About</h2>
           <label class="field"><span class="sr">Your email</span><input id="email" type="email" required autocomplete="email" placeholder="Your email, for the receipt and updates"></label>
           <label class="consent" style="margin:0"><input id="agree" type="checkbox" required><span>I agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/content-policy" target="_blank">content policy</a>. A person checks every piece before it prints.</span></label>
         </div>
