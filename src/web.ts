@@ -222,7 +222,10 @@ export function orderTracker(o: OrderRow): string {
   const delivered = Boolean(o.delivered_at);
   // Steps finished: paid = Received; printing = Received (Printed is underway); mailed = up to Mailed; delivered = all.
   const done = delivered ? 4 : ({ paid: 1, printing: 1, mailed: 3 } as Record<string, number>)[o.status] ?? 0;
-  const steps = ["Received", "Printed", "Mailed", delivered ? `Delivered ${deliveredDate(o.delivered_at!)}` : "Delivered"];
+  // Only tracked mail (certified, express) gets a Delivered step: USPS doesn't confirm delivery of a regular postcard
+  // or letter, so their tracker ends at Mailed (Ryan, 2026-12-27).
+  const tracked = Boolean(EXTRA_SERVICE[o.product]) || o.express || delivered;
+  const steps = ["Received", "Printed", "Mailed", ...(tracked ? [delivered ? `Delivered ${deliveredDate(o.delivered_at!)}` : "Delivered"] : [])];
   return `<ol class="track" aria-label="Order status">${steps
     .map((name, i) => {
       const n = i + 1;
