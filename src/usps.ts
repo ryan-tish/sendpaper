@@ -10,6 +10,7 @@ import { EXTRA_SERVICE, env } from "./config.ts";
 import { pool } from "./db.ts";
 import { emailCustomer } from "./email.ts";
 import { getOrder, type OrderRow } from "./orders.ts";
+import { forgetUspsToken, uspsToken } from "./uspsaddress.ts";
 
 const API = "https://apis.usps.com";
 const BATCH = 35;
@@ -29,31 +30,14 @@ export function parseTracking(item: any): Delivery | null {
   return { trackingNumber, delivered, at, summary };
 }
 
-let token: { value: string; until: number } | null = null;
-
-async function accessToken() {
-  if (token && Date.now() < token.until) return token.value;
-  const r = await fetch(`${API}/oauth2/v3/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ client_id: env.uspsClientId, client_secret: env.uspsClientSecret, grant_type: "client_credentials" }),
-  });
-  if (!r.ok) throw new Error(`USPS token ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  const j: any = await r.json();
-  // The docs don't state the lifetime; trust expires_in (seconds) with a margin, else assume 30 minutes.
-  const secs = Number(j.expires_in) > 120 ? Number(j.expires_in) - 60 : 1800;
-  token = { value: String(j.access_token), until: Date.now() + secs * 1000 };
-  return token.value;
-}
-
 export async function track(numbers: string[]): Promise<Delivery[]> {
   if (!numbers.length) return [];
   const r = await fetch(`${API}/tracking/v3r2/tracking`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${await accessToken()}` },
+    headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${await uspsToken()}` },
     body: JSON.stringify(numbers.map((trackingNumber) => ({ trackingNumber }))),
   });
-  if (r.status === 401) token = null;
+  if (r.status === 401) forgetUspsToken();
   // 200 = every number found; 207 = some found, some failed (each item carries its own statusCode).
   if (r.status !== 200 && r.status !== 207) throw new Error(`USPS tracking ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const body: any = await r.json();

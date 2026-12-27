@@ -15,6 +15,7 @@
 // PostGrid is slow, down or refuses the call, the order goes through (fail open) and the print-time error stays the
 // backstop: a checker outage must never stop people ordering.
 import { countryName, env } from "./config.ts";
+import { uspsCodes, uspsMessage, uspsOpinion, type UspsOpinion } from "./uspsaddress.ts";
 
 const API = "https://api.postgrid.com/print-mail/v1";
 const TIMEOUT_MS = 6000;
@@ -22,7 +23,8 @@ const TTL_MS = 60 * 60 * 1000;
 
 type Addr = { line1: string; line2?: string; city: string; state?: string; zip?: string; country?: string };
 export type FieldError = { field: string; message: string; check?: "usps" };
-type Result = { status: "verified" | "corrected" | "failed" | "unchecked"; errors: string; checkerError?: string };
+// `usps`: what USPS itself said about an address PostGrid refused (uspsaddress.ts); only set on a failure.
+type Result = { status: "verified" | "corrected" | "failed" | "unchecked"; errors: string; checkerError?: string; usps?: UspsOpinion | null };
 
 // Every failed check (and every checker error) is reported here, with PostGrid's raw reason, so we can see later
 // what people actually hit (2026-12-14, Ryan: track each address error so we can fix them). telemetry.ts installs the
@@ -98,6 +100,13 @@ export function messageFor(a: Addr, errors: string, field?: string) {
   return said + named + country;
 }
 
+// USPS's sentence when it has one (it names the part that's wrong); otherwise the one built from PostGrid's reason.
+function shownFor(a: Addr, r: Result, field?: string) {
+  const fromUsps = r.usps ? uspsMessage(r.usps, a) : "";
+  if (!fromUsps) return messageFor(a, r.errors, field);
+  return fromUsps + (field === "from" ? " If this address is outside the US, choose your country in the Country box." : "");
+}
+
 const cache = new Map<string, { at: number; r: Result }>();
 const norm = (s?: string) => (s ?? "").trim().toUpperCase().replace(/\s+/g, " ");
 const cacheKey = (a: Addr) => [a.line1, a.line2, a.city, a.state, a.zip, a.country || "US"].map(norm).join("|");
@@ -131,7 +140,9 @@ export async function verifyAddress(a: Addr): Promise<Result> {
       console.error("address check: PostGrid", res.status, c.error?.message ?? "no addressStatus");
       return { status: "unchecked", errors: "", checkerError: `PostGrid ${res.status}: ${c.error?.message ?? "no addressStatus"}` };
     }
-    const r = { status: c.addressStatus as Result["status"], errors: String(c.addressErrors ?? "") };
+    const r: Result = { status: c.addressStatus as Result["status"], errors: String(c.addressErrors ?? "") };
+    // PostGrid refused it: ask USPS which part is wrong (off without USPS keys; never blocks or throws).
+    if (r.status === "failed") r.usps = await uspsOpinion(a);
     if (cache.size > 2000) cache.clear();
     cache.set(k, { at: Date.now(), r });
     return r;
@@ -158,8 +169,8 @@ export async function assertDeliverable(items: { field: string; address: Addr }[
       country: x.address.country || "US",
       region: x.address.state || undefined,
       status: x.r.status === "failed" ? "failed" : "unchecked",
-      errors: x.r.status === "failed" ? x.r.errors || "no detail" : x.r.checkerError ?? "",
-      shown: x.r.status === "failed" ? messageFor(x.address, x.r.errors, x.field) : "",
+      errors: x.r.status === "failed" ? (x.r.errors || "no detail") + (x.r.usps ? ` | ${uspsCodes(x.r.usps)}` : "") : x.r.checkerError ?? "",
+      shown: x.r.status === "failed" ? shownFor(x.address, x.r, x.field) : "",
       sentAnyway: !!opts.sentAnyway,
     }));
   if (report.length) {
