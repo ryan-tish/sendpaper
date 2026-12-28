@@ -448,6 +448,13 @@ export async function createGroupOrders(
 // The website's cart (Ryan, 2026-12-27: "add a letter to a cart", so several different pieces are paid in one
 // checkout). A cart IS a group (batch_id): the first order gets a group id when a second piece is added. Unlike a
 // group made from one request, its orders can differ, so anything that says "one design" must ask sameDesign() first.
+// Several pieces in words: "3 letters", or "2 letters and 1 postcard" for a mixed cart (Ryan, 2026-12-28: no "pieces of
+// mail"). Emails and the one-line Stripe item for a long list use it.
+export function mailCount(orders: Pick<OrderRow, "product">[]) {
+  const letters = orders.filter((o) => isLetter(o.product)).length, cards = orders.length - letters;
+  const say = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  return [letters ? say(letters, "letter") : "", cards ? say(cards, "postcard") : ""].filter(Boolean).join(" and ");
+}
 export const sameDesign = (orders: Pick<OrderRow, "product" | "express" | "content">[]) =>
   orders.every((o) => o.product === orders[0].product && Boolean(o.express) === Boolean(orders[0].express) && JSON.stringify(canonical(o.content)) === JSON.stringify(canonical(orders[0].content)));
 

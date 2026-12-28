@@ -98,7 +98,7 @@ web.get("/send", async (req, res) => {
     const qs = req.originalUrl.split("?")[1];
     return res.redirect(302, `/send/${kind}${qs ? `?${qs}` : ""}`);
   }
-  res.send(sendChooser());
+  res.send(sendChooser(req.query.cart ? await cartLink(String(req.query.cart)) : ""));
 });
 
 web.get("/send/:kind", async (req, res, next) => {

@@ -54,3 +54,10 @@ test("sameDesign: one design to many people is a group; different pieces make a 
   assert.equal(sameDesign([a, { ...a, express: true }]), false);
   assert.equal(sameDesign([a, { ...a, product: "letter_certified" as const }]), false);
 });
+
+test("mailCount names several pieces by kind, never 'pieces of mail'", async () => {
+  const { mailCount } = await import("./orders.ts");
+  assert.equal(mailCount([{ product: "letter" }, { product: "letter_certified" }, { product: "letter" }]), "3 letters");
+  assert.equal(mailCount([{ product: "letter" }, { product: "postcard_4x6" }, { product: "postcard_6x9" }]), "1 letter and 2 postcards");
+  assert.equal(mailCount([{ product: "postcard_4x6" }]), "1 postcard");
+});

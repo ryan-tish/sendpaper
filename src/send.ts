@@ -323,14 +323,16 @@ export function kindFromQuery(q: Record<string, unknown>): SendKind | null {
   return null;
 }
 
-export function sendChooser() {
+export function sendChooser(cartLink = "") {
   return page(
     `Send a postcard or letter — ${BRAND}`,
     `<style>${KIND_CARDS_CSS}
     .pick { display: grid; gap: 28px; padding-block: 48px 24px; }
     .pick-head { display: grid; gap: 10px; max-width: 640px; } .pick h1 { font-size: clamp(2rem, 4vw, 2.8rem); }
+    ${cartLink ? STEPPER_CSS : ""} .pick .cartbar { margin-bottom: -12px; }
     </style>
     <div class="pick">
+      ${cartLink}
       <div class="pick-head"><span class="eyebrow">Send mail now</span><h1>What are you sending?</h1></div>
       ${kindCards("h2")}
       <script>(function () {

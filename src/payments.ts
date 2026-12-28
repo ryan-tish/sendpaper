@@ -1,6 +1,6 @@
 import Stripe from "stripe";
 import { BASE_URL, BRAND, EXTRA_SERVICE, PRODUCTS, env, isLetter } from "./config.ts";
-import { attachSession, confirmDiscount, getBatch, getOrder, groupLines, setStatus, type OrderRow } from "./orders.ts";
+import { attachSession, confirmDiscount, getBatch, getOrder, groupLines, mailCount, setStatus, type OrderRow } from "./orders.ts";
 import { notifyPaid } from "./notify.ts";
 
 export const stripe = env.stripeSecret ? new Stripe(env.stripeSecret) : null;
@@ -136,7 +136,7 @@ async function createSession(input: OrderRow[], ref: CheckoutRef, embedded: bool
             : { currency: "usd", unit_amount: l.cents, product_data: { name: l.label } },
         }))
       : orders.length > 100 // Stripe Checkout takes at most 100 line items: a big uploaded list is one line for the whole group.
-        ? [{ quantity: 1, price_data: { currency: "usd", unit_amount: total, product_data: mixed ? { name: `${orders.length} pieces of mail` } : { name: `${orders.length} × ${PRODUCTS[o.product].name}`, description: inline.description } } }]
+        ? [{ quantity: 1, price_data: { currency: "usd", unit_amount: total, product_data: mixed ? { name: mailCount(orders) } : { name: `${orders.length} × ${PRODUCTS[o.product].name}`, description: inline.description } } }]
         : orders.map((x) => ({
           quantity: 1,
           price_data: { currency: "usd", unit_amount: x.price_cents, product_data: { name: `${PRODUCTS[x.product].name} to ${x.to_address.name}`, ...(mixed ? {} : { description: inline.description }) } },
