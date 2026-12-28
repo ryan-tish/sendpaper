@@ -3,17 +3,18 @@
 // answers a question first and sends readers to the right sending option second. Paragraphs use rich() markup:
 // **bold** for the one key distinction, [text](/path) for our pages, [text](https://…) for a source next to a claim.
 // Claim ledger: the private ryan-tish/sendpaper-content repo, sources/<slug>.md. Never state a fact that isn't in it.
-import { BASE_URL, BRAND, LIMITS, PRODUCTS, RETURN_SERVICE_CENTS, returnServiceOn } from "./config.ts";
+import { BASE_URL, BRAND, EXPRESS_CENTS, LIMITS, PRODUCTS, RETURN_SERVICE_CENTS, returnServiceOn } from "./config.ts";
 import { ARTICLE_CSS, INDEX_CSS, type CardArt, type CardCat, type IndexCard } from "./guides.ts";
 import { docsUrl, page } from "./layout.ts";
 import { competitorLinks, esc, plain, rich, sourceItem } from "./render.ts";
-import { CERTIFIED_LETTER_SVG, ENVELOPE_SVG, PS3800_SVG, PS3817_SVG } from "./article-figures.ts";
+import { CERTIFIED_LETTER_SVG, ENVELOPE_SVG, PS3800_SVG, PS3817_SVG, SUNDAY_RULE_SVG } from "./article-figures.ts";
 import { svgSize } from "./figure-images.ts";
 import { GYM_METHOD_MAP_SVG, GYM_WINDOW_MAP_SVG, gymCount } from "./gym-figures.ts";
 import { GYM_SOURCES, GYM_STATE_ROWS } from "./gym-laws.ts";
 
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const LETTER = usd(PRODUCTS.letter.cents), CERT = usd(PRODUCTS.letter_certified.cents), RR = usd(PRODUCTS.letter_certified_rr.cents);
+const POSTCARD = usd(PRODUCTS.postcard_4x6.cents), EXPRESS = usd(EXPRESS_CENTS);
 
 // template: a plain-text letter shown as a preformatted block under the paragraphs (escaped, no markup).
 // figure: an inline SVG drawing (src/article-figures.ts) shown after the paragraphs; `alt` also becomes a line of
@@ -1807,6 +1808,167 @@ Sincerely,
       ["26 CFR 301.7502-1: timely mailing treated as timely filing (IRS), paragraph (e)(2)", "https://www.law.cornell.edu/cfr/text/26/301.7502-1"],
     ],
     sourceNote: "USPS rules checked December 25, 2026. USPS changes its rules from time to time; check its current pages before you mail. This page isn't legal or tax advice.",
+  },
+  {
+    // Plan after certified mail, #2 (content-ops seo/2026-12-26-content-plan-after-certified.md): "how long does a
+    // letter take to mail" 6,600/mo, "how long does first class mail take" 2,900/mo. Owns the delivery-time question.
+    // Every time is USPS's own figure, never a Sendpaper measurement. Postmark and deadline advice stays on the
+    // how-to (rule 14): one sentence + link. The Sunday-rule drawing uses only USPS's two published examples.
+    slug: "how-long-does-first-class-mail-take",
+    navLabel: "How long First-Class Mail takes",
+    kicker: "Delivery times",
+    title: "How long does a letter take to arrive? 1 to 5 days by First-Class Mail",
+    metaTitle: "How Long Does First-Class Mail Take? 1 to 5 Days, Explained",
+    description: "USPS First-Class Mail takes 1 to 5 days. See what decides how long your letter takes, how Sundays and holidays count, and how to look up your own ZIP Codes.",
+    lede: "USPS's own range for a stamped letter, what moves it from one day to five, and how to check yours.",
+    checked: "December 27, 2026",
+    published: "2026-12-27",
+    modified: "2026-12-27",
+    card: { cat: "documents", date: "2026-12-27", art: "clock", label: "Delivery Times", blurb: "USPS says 1 to 5 days for a letter. What decides the number, how Sundays and holidays count, and how to look up your own." },
+    answer: [
+      "**A letter sent by USPS First-Class Mail takes 1 to 5 days to arrive.** That's USPS's own range for letters and postcards ([USPS](https://www.usps.com/ship/mail-shipping-services.htm)). It's an estimate: USPS says delivery time is not guaranteed ([USPS](https://www.usps.com/service-standards/)).",
+      "Most mail is aimed at the short end. USPS says almost 70 percent of First-Class Mail has a delivery target of three days or less, and none has a target of more than five ([USPS fact sheet](https://about.usps.com/what/strategic-plans/service-standard-changes/assets/service-standard-changes-fact-sheet.pdf)).",
+      "**Those are counted days, not always calendar days.** USPS counts Saturdays and leaves out some Sundays and holidays. For a letter going coast to coast, USPS's lookup tool can show a date 6 or 7 days after you mail it.",
+    ],
+    sections: [
+      {
+        id: "first",
+        h: "First, what First-Class Mail is",
+        ps: [
+          "**First-Class Mail is ordinary mail: a letter with a stamp on it.** It covers postcards, letters in small envelopes up to 3.5 ounces, and large envelopes up to 13 ounces ([USPS](https://www.usps.com/ship/mail-shipping-services.htm)). A birthday card, a bill payment and a letter to your landlord all travel this way.",
+          "**It has no tracking.** USPS says most of its services include tracking, except First-Class Mail. You can get a delivery record by adding a service such as [Certified Mail](/what-is-certified-mail) ([USPS](https://www.usps.com/ship/mail-shipping-services.htm)).",
+          "So when people ask how long the mail takes, they usually mean First-Class Mail. The faster USPS services cost more and are built around packages.",
+        ],
+      },
+      {
+        id: "compare",
+        h: "First-Class Mail vs. the faster USPS services",
+        ps: ["Three USPS services are commonly used for a letter. Here's how long each one takes, by USPS's own figures:"],
+        table: {
+          head: ["", "First-Class Mail", "Priority Mail", "Priority Mail Express"],
+          rows: [
+            ["What it is", "Ordinary stamped mail", "A faster service, sold mainly for packages. A letter can go in a Flat Rate Envelope", "USPS's fastest domestic service"],
+            ["USPS delivery time", "1 to 5 days", "2 to 3 days in most cases", "1 to 3 days"],
+            ["Guaranteed?", "No", "No money-back guarantee", "Money-back guarantee to most US addresses, with exceptions"],
+            ["USPS tracking", "No, unless you add a service such as Certified Mail", "Included", "Included"],
+            ["Common uses", "Personal letters, cards, thank-you notes, routine paperwork", "A document that should arrive within a few days, with tracking", "Something urgent that has to arrive by a set date"],
+            [`With ${BRAND}`, `Letters ${LETTER}, postcards from ${POSTCARD}`, `Called Express: add ${EXPRESS} to a letter or postcard`, "Not offered"],
+          ],
+        },
+        after: [
+          "Sources: USPS's [mail services comparison](https://www.usps.com/ship/mail-shipping-services.htm), [Priority Mail](https://www.usps.com/ship/priority-mail.htm) and [Priority Mail Express](https://www.usps.com/ship/priority-mail-express.htm) pages.",
+          "**Certified Mail doesn't make a letter faster.** It's an add-on that gives you a tracking number and a delivery record. USPS handles a certified letter in transit as ordinary mail ([DMM 503, 3.1.1](https://pe.usps.com/text/dmm300/503.htm)), so it travels on the same 1 to 5 day targets. It has to be signed for, so the delivery itself can take longer if nobody is there. Here's [what certified mail proves](/what-is-certified-mail).",
+          "These are common choices, not rules: if a lease, contract, court or agency tells you how to send something, do that.",
+        ],
+      },
+      {
+        id: "decides",
+        h: "What decides whether it's 2 days or 5",
+        ps: [
+          "**Distance, measured between ZIP Codes.** USPS sets a delivery target, which it calls a service standard, for pairs of 5-digit ZIP Codes. It's the expected number of days after USPS accepts the letter ([USPS FAQ](https://about.usps.com/what/strategic-plans/service-standard-changes/assets/service-standard-changes-faqs.pdf)). USPS describes its targets for a stamped letter this way:",
+        ],
+        after: [
+          "**Same USPS processing region, mailed within 50 miles of the facility that postmarks it: a 2-day target.**",
+          "**Same region, mailed from farther out: a 3-day target.** USPS adds a day for mail that enters its network far from a regional processing facility.",
+          "**Anywhere else in the US: a target of up to 5 days.** No First-Class Mail has a target of more than five.",
+          "**These are targets, not dates.** USPS's range starts at 1 day, but the shortest target it describes for a stamped letter is 2 days. Its lookup tool can show a day more than the target, and the time of day you mail matters. Go by the tool.",
+          "**Town or country doesn't change it.** USPS says the targets \"do not depend on whether an area is urban or rural\". What counts is how far the place you mail from is from a processing facility ([USPS fact sheet](https://about.usps.com/what/strategic-plans/service-standard-changes/assets/service-standard-changes-fact-sheet.pdf)).",
+        ],
+      },
+      {
+        id: "lookup",
+        h: "How to look up your own letter",
+        ps: [
+          "**USPS goes by ZIP Codes and processing regions, not state lines, so you can't tell from a map.** Look it up instead:",
+        ],
+        numbered: true,
+        after: [
+          "**Open USPS's [Service Commitments](https://postcalc.usps.com/ServiceCommitments) tool.** It's free and needs no account.",
+          "**Enter the ZIP Code you're mailing from, the ZIP Code you're mailing to, and the date and time you'll mail it.**",
+          "**Find the First-Class Mail letters line in the results**, or the cards line for a postcard. Each line shows an expected delivery date. If you see two dates, plan on the later one. The tool already allows for Sundays and holidays.",
+        ],
+      },
+      {
+        id: "weekend",
+        h: "Sundays and holidays: when they don't count",
+        ps: [
+          "**Mail a letter on a Saturday and the Sunday isn't counted.** USPS's rule: \"If you send mail on a Saturday or the day before a holiday, the Sunday or holiday is not included in the expected delivery time\" ([USPS](https://www.usps.com/service-standards/)). USPS gives this example for a letter with a 3-day target:",
+        ],
+        figure: {
+          svg: SUNDAY_RULE_SVG,
+          file: "first-class-mail-delivery-time-sunday-rule",
+          alt: "Chart of USPS's example for a letter with a 3-day delivery standard. Top row: mailed Friday, Saturday is day 1, Sunday is day 2, and the letter is expected Monday, day 3. Bottom row: mailed Saturday, Sunday is not counted, Monday is day 1, Tuesday is day 2, and the letter is expected Wednesday, day 3. The same applies to a holiday when you mail the day before it.",
+          caption: "USPS's example of the Sunday rule, drawn as a calendar (our illustration).",
+        },
+        after: [
+          "**Mailed Friday: expected Monday.** Saturday and Sunday both count.",
+          "**Mailed Saturday: expected Wednesday.** Sunday is skipped, so the three days are Monday, Tuesday and Wednesday.",
+          "**Mailed the day before a holiday: the holiday is skipped the same way.** USPS lists the holidays it observes on its [holiday calendar](https://about.usps.com/newsroom/events/).",
+          "**On the holiday itself, regular mail isn't delivered.** On Labor Day 2026, for example, USPS closed its Post Offices and resumed regular mail delivery the next day ([USPS](https://about.usps.com/newsroom/national-releases/2026/0824-usps-to-close-for-labor-day-on-sept-7.htm)).",
+          "**If the last day lands on a Sunday or a holiday, expect it the next delivery day.** From our lookups on December 27, 2026: USPS's tool never gave a Sunday date for a letter. New York to San Francisco, mailed on a Tuesday, came back as the following Monday, six days later.",
+        ],
+      },
+      {
+        id: "clock",
+        h: "When the clock starts",
+        ps: [
+          "**The days are counted from when USPS accepts the letter, not from when you seal the envelope.** A letter dropped in a blue box after the last pickup waits there until the next one.",
+          "The postmark can be later still. USPS says some mail no longer reaches a processing facility on the day it's mailed, so the postmark date \"will not necessarily match\" the day you dropped it off ([USPS](https://about.usps.com/what/strategic-plans/service-standard-changes/)). If a deadline depends on the date, here's [what to do when a deadline is tight](/how-to-send-certified-mail#online).",
+        ],
+      },
+      {
+        id: "track",
+        h: "Can you see where a letter is?",
+        ps: [
+          "**Not with a regular stamped letter.** First-Class Mail has no tracking number, so there's nothing to look up.",
+          "**The person receiving it may get a preview.** If they've signed up for USPS's free [Informed Delivery](https://www.usps.com/manage/informed-delivery.htm) service, USPS emails them grayscale pictures of the address side of letters on their way. It only covers letters that go through USPS's sorting machines, and USPS says a letter may not arrive the same day as its picture.",
+          "**If you need to know it arrived, send it certified.** You get a tracking number, and USPS keeps a record of the delivery. Compare [certified mail with and without a return receipt](/certified-mail-vs-return-receipt), or browse [ready-made letters by situation](/use-cases).",
+        ],
+      },
+      {
+        id: "sendpaper",
+        h: `How long a letter takes with ${BRAND}`,
+        ps: [
+          `**Add the time to print it.** ${BRAND} prints your letter or postcard and mails it for you, so the count starts when we hand it to USPS, not when you pay. A person checks every piece before it prints, and we usually hand mail to USPS within one business day of payment.`,
+          `From there it's USPS's time: 1 to 5 days by First-Class Mail, which is how a ${LETTER} letter travels. Express sends it by USPS Priority Mail instead, which USPS says takes 2 to 3 days in most cases, and it comes with a USPS tracking number. Express can't be combined with Certified Mail.`,
+          "Your order page shows each step. If you give us your email, we write when the order is paid and again when it's mailed. USPS can't confirm the delivery of a regular letter, so for that, send it certified.",
+        ],
+      },
+    ],
+    cta: {
+      title: "Skip the trip to the mailbox: we print and mail your letter",
+      primary: ["Send a letter", "/send/letter"],
+      secondary: ["Send a postcard", "/send/postcard"],
+    },
+    faqs: [
+      ["How long does a letter take to mail?", "1 to 5 days by USPS First-Class Mail, counted from when USPS accepts it. USPS says almost 70 percent of all First-Class Mail has a target of three days or less. USPS counts Saturdays, and the time is an estimate, not a guarantee."],
+      ["How long does a letter take within the same city or state?", "USPS's target is 2 or 3 days when both addresses are in the same USPS processing region: 2 if you mail within 50 miles of the processing facility, 3 from farther out. USPS goes by ZIP Codes and regions, not city or state lines. Its tool can show a day more, so check [Service Commitments](https://postcalc.usps.com/ServiceCommitments)."],
+      ["How long does a letter take to cross the country?", "USPS's target is up to 5 days: it says no First-Class Mail has a target of more than five. On the calendar it can be longer. When we looked up New York to San Francisco in USPS's [Service Commitments](https://postcalc.usps.com/ServiceCommitments) tool on December 27, 2026, the expected date was 6 days after a Tuesday or Friday mailing and 7 days after a Saturday mailing. Look up your own ZIP Codes there."],
+      ["Does mail get delivered on Saturday?", "Yes. USPS says customers get delivery \"6 and sometimes 7 days per week\" ([USPS fact sheet](https://about.usps.com/what/strategic-plans/service-standard-changes/assets/service-standard-changes-fact-sheet.pdf)), and its Service Commitments tool gives Saturday dates for letters. Sunday is the day USPS leaves out when you mail on a Saturday."],
+      ["Is First-Class Mail delivery guaranteed?", "No. USPS says delivery time is not guaranteed. Priority Mail Express comes with a money-back guarantee, to most US addresses and with exceptions."],
+      ["Does First-Class Mail have tracking?", "No. USPS says most of its services include tracking, except First-Class Mail. To get a tracking number and a delivery record on a letter, add a service such as [Certified Mail](/what-is-certified-mail)."],
+      ["Is Priority Mail faster than First-Class Mail?", "Often, mostly over long distances. USPS says Priority Mail takes 2 to 3 days in most cases, against 1 to 5 for First-Class Mail, and it includes tracking. For a nearby address the two can have the same expected date. Neither comes with a money-back guarantee."],
+      ["How long does certified mail take?", "The same as the mail it's added to: 1 to 5 days on a First-Class letter. USPS handles Certified Mail in transit as ordinary mail ([DMM 503, 3.1.1](https://pe.usps.com/text/dmm300/503.htm)). What it adds is tracking and a delivery record, not speed."],
+      ["Do postcards take longer than letters?", "No. Postcards are First-Class Mail too, and USPS lists the same 1 to 5 days for postcards and letters."],
+      ["What if my letter hasn't arrived?", "First look up the expected date for your two ZIP Codes in USPS's [Service Commitments](https://postcalc.usps.com/ServiceCommitments) tool, using the day it was mailed. It can be a day or two past five days once Sundays and holidays are left out. If that date has passed, USPS takes Missing Mail search requests starting 7 days from mailing ([USPS](https://www.usps.com/help/missing-mail.htm)). A regular letter has no tracking number, so there's nothing to look up before then."],
+      [`How long does a letter take with ${BRAND}?`, "A person checks every piece before it prints, and we usually hand mail to USPS within one business day of payment. After that it's USPS First-Class Mail, 1 to 5 days. Express goes by USPS Priority Mail, which USPS says takes 2 to 3 days in most cases."],
+    ],
+    sources: [
+      ["USPS: mail and shipping services compared (First-Class Mail 1–5 days, tracking, Priority Mail, Priority Mail Express)", "https://www.usps.com/ship/mail-shipping-services.htm"],
+      ["USPS: Transit Time Map and the Sundays and holidays rule", "https://www.usps.com/service-standards/"],
+      ["USPS: Service Standard Changes fact sheet (updated April 25, 2025; PDF)", "https://about.usps.com/what/strategic-plans/service-standard-changes/assets/service-standard-changes-fact-sheet.pdf"],
+      ["USPS: Changes in Service Standards FAQs (updated February 9, 2026; PDF)", "https://about.usps.com/what/strategic-plans/service-standard-changes/assets/service-standard-changes-faqs.pdf"],
+      ["USPS: Service Standard Changes (postmarks and postal possession)", "https://about.usps.com/what/strategic-plans/service-standard-changes/"],
+      ["USPS: Service Commitments tool", "https://postcalc.usps.com/ServiceCommitments"],
+      ["USPS: Priority Mail", "https://www.usps.com/ship/priority-mail.htm"],
+      ["USPS: Priority Mail Express", "https://www.usps.com/ship/priority-mail-express.htm"],
+      ["USPS Domestic Mail Manual 503: Certified Mail (3.1.1)", "https://pe.usps.com/text/dmm300/503.htm"],
+      ["USPS: Informed Delivery", "https://www.usps.com/manage/informed-delivery.htm"],
+      ["USPS: holidays and events calendar", "https://about.usps.com/newsroom/events/"],
+      ["USPS news release, August 24, 2026: closed in observance of Labor Day", "https://about.usps.com/newsroom/national-releases/2026/0824-usps-to-close-for-labor-day-on-sept-7.htm"],
+      ["USPS: Missing Mail", "https://www.usps.com/help/missing-mail.htm"],
+    ],
+    sourceNote: "Every delivery time on this page is USPS's own estimate, not a measurement of ours. USPS changes its delivery targets from time to time; check its current pages before relying on a date.",
   },
 ];
 
