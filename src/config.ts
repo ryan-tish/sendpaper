@@ -119,6 +119,11 @@ export const OFFER_ACTIVE = FIRST_ORDER_DISCOUNT_PCT > 0;
 export const OFFER_LINE = `${FIRST_ORDER_DISCOUNT_PCT}% off your first order`;
 export const firstOrderDiscount = (listCents: number) => Math.round((listCents * FIRST_ORDER_DISCOUNT_PCT) / 100);
 
+// Business accounts (Ryan, 2026-12-28, accounts.ts): $25 a month adds $25 to the account's balance, which pays for 20
+// letters at $1.25. More letters cost the same $1.25, paid from balance the account tops up. Only a plain letter has
+// the plan rate; every other product and add-on is paid from the balance at its list price.
+export const ACCOUNT_PLAN = { name: "Business", monthlyCents: 2500, letters: 20, letterCents: 125, topUps: [2500, 5000, 10000] };
+
 // Express delivery (Ryan, 2026-10-05): PostGrid mailingClass "express" = USPS Priority Mail, 1–3 days, tracked.
 // Postcards and letters; NOT with Certified Mail (PostGrid rejects express + extraService). Priced at cost (Ryan,
 // 2026-12-06): PostGrid Starter lists express at $19.00 (+$19.59 would be break-even with Stripe); rounded up to

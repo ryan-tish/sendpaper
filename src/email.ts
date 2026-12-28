@@ -200,9 +200,9 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
 }
 
 // `extra.toName` puts the person's name in the To header; `extra.bcc` adds blind copies (Trustpilot's invitation address).
-async function send(to: string, subject: string, html: string, extra: { toName?: string; bcc?: string[] } = {}) {
+async function send(to: string, subject: string, html: string, extra: { toName?: string; bcc?: string[]; noBcc?: boolean } = {}) {
   if (!env.resendKey) return { id: null, skipped: true };
-  const bcc = [...(env.customerEmailBcc && env.customerEmailBcc !== to ? [env.customerEmailBcc] : []), ...(extra.bcc ?? [])];
+  const bcc = extra.noBcc ? [] : [...(env.customerEmailBcc && env.customerEmailBcc !== to ? [env.customerEmailBcc] : []), ...(extra.bcc ?? [])];
   const name = extra.toName?.replace(/[<>"\\,;\r\n]/g, " ").replace(/\s+/g, " ").trim();
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -220,6 +220,13 @@ async function send(to: string, subject: string, html: string, extra: { toName?:
   const body = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
   if (!res.ok) throw new Error(`Resend ${res.status}: ${body.message ?? "unknown error"}`);
   return { id: body.id ?? null, skipped: false };
+}
+
+// Emails about a business account itself (accounts.ts): the password-reset link and the notices that the password
+// was changed or the account deleted. Never copied to CUSTOMER_EMAIL_BCC: a reset link is for its owner only.
+// `paragraphs` are HTML; the caller escapes anything that came from a person.
+export async function sendAccountEmail(to: string, subject: string, heading: string, paragraphs: string[], button?: { href: string; label: string }) {
+  return send(to, subject, layout(heading, paragraphs, button), { noBcc: true });
 }
 
 // Admin button "Send me a test payment email" (2026-11-07): the real "paid" template with SAMPLE data (not a real

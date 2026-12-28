@@ -18,6 +18,7 @@ import { PREVIEW_IMAGES, previewPng } from "./preview-image.ts";
 import { getBatch, getOrder, groupLines, MAX_RECIPIENTS, priceLines, publicOrder, removeFromCart, sameDesign, type OrderRow } from "./orders.ts";
 import { checkoutFor, checkoutUrlFor, confirmBatchFromRedirect, confirmFromRedirect, embeddedCheckout, embeddedSecretFor, expireCheckout, type CheckoutTheme } from "./payments.ts";
 import { deliveredDate } from "./email.ts";
+import { accountFromRequest, lettersFor, type Account } from "./accounts.ts";
 import { addressBlock, esc, printSheet, THEMES } from "./render.ts";
 import { adConversionFrame, adConversionPage } from "./analytics.ts";
 
@@ -168,6 +169,19 @@ const cartEditHref = (o: OrderRow) => `${editHref(o)}&cart=${o.batch_id}&replace
 const addAnother = (o: OrderRow) =>
   `<a class="btn alt" href="${esc(addHref(o))}" style="justify-content:center">Add another ${kindWord(o)}</a><span class="soft" style="font-size:.85rem;text-align:center">Sending more than one? Add each piece, then pay for them all at once. <a href="${esc(addHref(o, "/send"))}">Add a different kind of mail</a>.</span>`;
 
+// A business account's mail (accounts.ts) is paid from its balance: this replaces the card Pay button. `ref` is the
+// order id or the cart id. Someone who isn't signed in as the owner is asked to sign in (the page itself stays
+// viewable by its link, like every order page).
+function balancePay(viewer: Account | null, ownerId: string, ref: string, cents: number, label: string) {
+  if (viewer?.id !== ownerId)
+    return `<a class="btn" href="/account/login" style="justify-content:center">Sign in to pay from your balance</a><span class="soft" style="font-size:.85rem;text-align:center">This belongs to a business account and is paid from its balance.</span>`;
+  const short = viewer.balance_cents < cents;
+  return `${short
+    ? `<a class="btn" href="/account/billing" style="justify-content:center">Add to your balance to pay</a>`
+    : `<form method="post" action="/account/pay" style="margin:0;display:grid"><input type="hidden" name="ref" value="${esc(ref)}"><button class="btn" type="submit" style="justify-content:center">${esc(label)}</button></form>`}
+    <span class="soft" style="font-size:.85rem;text-align:center">${short ? `This costs ${money(cents)} and your balance is ${money(viewer.balance_cents)}.` : `Paid from your balance: ${money(viewer.balance_cents)} now, ${money(viewer.balance_cents - cents)} after (${lettersFor(viewer.balance_cents - cents)} letters).`} Printing and postage included. Nothing is printed until you pay. ${AGREE_HTML}</span>`;
+}
+
 // Same tab as the form: Back returns to it (restored from memory or from the saved draft); otherwise the draft, if this
 // tab has one, beats the link. Once an order is paid, this tab's drafts are cleared so the next order starts empty.
 const EDIT_JS = `<script>(function () {
@@ -294,6 +308,7 @@ web.get("/o/:id", async (req, res) => {
   const group = !paid && o.batch_id ? await getBatch(o.batch_id) : [];
   const cart = group.length > 0 && isCart(group);
   const due = group.filter((x) => x.status === "awaiting_payment");
+  const viewer = !paid && o.account_id ? await accountFromRequest(req) : null;
   const editLink = cart ? `href="${esc(cartEditHref(o))}" data-nodraft="1"` : `href="${esc(editHref(o))}"`;
   // Back from Stripe Checkout and paid: report it to OpenAI ads if this visitor came from one (analytics.ts).
   const adFrame = req.query.session_id && PAID_STATES.has(o.status) ? adConversionFrame(req.headers.cookie, o.id, o.price_cents) : "";
@@ -316,7 +331,7 @@ web.get("/o/:id", async (req, res) => {
               ? `<a class="btn" href="/b/${esc(o.batch_id)}" style="justify-content:center">Go to checkout: ${pieces(due.length)}, ${money(due.reduce((t, x) => t + x.price_cents, 0))}</a><span class="soft" style="font-size:.85rem;text-align:center">This piece is in your cart. You check the list, then pay for everything in it at once.</span>${addAnother(o)}`
               : `<a class="btn" href="/b/${esc(o.batch_id)}" style="justify-content:center">Pay for the whole group</a><span class="soft" style="font-size:.85rem;text-align:center">This piece is part of a group sent to several people, paid together in one checkout.</span>`
             : o.status === "awaiting_payment"
-            ? `<a class="btn" href="/o/${esc(o.id)}/pay" style="justify-content:center">Pay ${esc(p.price.display)}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe. ${AGREE_HTML}</span>${addAnother(o)}`
+            ? `${o.account_id ? balancePay(viewer, o.account_id, o.id, o.price_cents, `Pay ${p.price.display} from your balance`) : `<a class="btn" href="/o/${esc(o.id)}/pay" style="justify-content:center">Pay ${esc(p.price.display)}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe. ${AGREE_HTML}</span>`}${addAnother(o)}`
             : ""}</div>
         ${PAID_STATES.has(o.status) ? trustpilotCard() : ""}
         <div class="grid">
@@ -336,7 +351,7 @@ web.get("/o/:id", async (req, res) => {
 web.get("/o/:id/pay", async (req, res) => {
   const o = await getOrder(String(req.params.id));
   if (!o) return res.status(404).send("No such order");
-  if (o.status !== "awaiting_payment") return res.redirect(`/o/${o.id}`);
+  if (o.status !== "awaiting_payment" || o.account_id) return res.redirect(`/o/${o.id}`);
   if (o.batch_id) return res.redirect(303, `/b/${o.batch_id}/pay`);
   // Embedded Checkout on our own page when STRIPE_PUBLISHABLE_KEY is set; ?hosted=1 (the page's fallback link, e.g.
   // when an ad blocker stops Stripe.js) and an unset key keep the hosted redirect.
@@ -372,7 +387,7 @@ web.post("/o/:id/pay/session", async (req, res) => {
   res.set("Cache-Control", "no-store");
   const o = await getOrder(String(req.params.id));
   if (!o) return res.status(404).json({ error: "No such order" });
-  if (o.status !== "awaiting_payment") return res.json({ redirect: `/o/${o.id}` });
+  if (o.status !== "awaiting_payment" || o.account_id) return res.json({ redirect: `/o/${o.id}` });
   if (o.batch_id) return res.json({ redirect: `/b/${o.batch_id}/pay` });
   if (!embeddedCheckout()) return res.json({ redirect: `/o/${o.id}/pay` });
   try {
@@ -484,7 +499,7 @@ function trustpilotCard(heading = `Like using ${BRAND}?`) {
     <div><a class="btn green" href="${TRUSTPILOT_REVIEW_URL}" target="_blank" rel="noopener">Review us on Trustpilot</a></div></div>`;
 }
 
-function batchPage(id: string, orders: OrderRow[], adFrame = "") {
+function batchPage(id: string, orders: OrderRow[], adFrame = "", viewer: Account | null = null) {
   const first = orders[0], n = orders.length, unpaid = orders.filter((o) => o.status === "awaiting_payment");
   const name = PRODUCTS[first.product].name;
   const due = unpaid.reduce((t, o) => t + o.price_cents, 0);
@@ -510,7 +525,9 @@ function batchPage(id: string, orders: OrderRow[], adFrame = "") {
       <div class="card receipt"><span class="eyebrow">${unpaid.length ? "Order summary" : "Receipt"}</span>
         ${lines.map((l) => `<div class="rl${l.kind === "discount" ? " off" : ""}"><span>${esc(l.label)}${l.qty > 1 ? ` × ${l.qty}` : ""}</span><span>${money(l.cents * l.qty)}</span></div>`).join("")}
         <div class="rl rt"><span>Total${unpaid.length ? "" : " paid"}</span><span>${money(total)}</span></div>
-        ${unpaid.length ? `<a class="btn" href="/b/${esc(id)}/pay" style="justify-content:center">Pay ${money(due)} for ${unpaid.length === n ? (n === 1 ? "1 piece" : `all ${n}`) : `${unpaid.length} of ${n}`}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe. ${AGREE_HTML}</span>${addAnother(last)}` : ""}
+        ${unpaid.length ? `${last.account_id
+          ? balancePay(viewer, last.account_id, id, due, `Pay ${money(due)} from your balance`)
+          : `<a class="btn" href="/b/${esc(id)}/pay" style="justify-content:center">Pay ${money(due)} for ${unpaid.length === n ? (n === 1 ? "1 piece" : `all ${n}`) : `${unpaid.length} of ${n}`}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe. ${AGREE_HTML}</span>`}${addAnother(last)}` : ""}
       </div>
       ${unpaid.length === 0 && orders.some((o) => PAID_STATES.has(o.status)) ? `<div style="margin-top:20px">${trustpilotCard()}</div>` : ""}
       <h2 style="margin-top:28px">${cart ? (unpaid.length ? "In your cart" : "In this order") : "Recipients"}</h2>
@@ -538,7 +555,8 @@ web.get("/b/:id", async (req, res) => {
   const orders = await getBatch(id);
   if (!orders.length) return res.status(404).send(page("Not found", `<section><h1>No such group</h1></section>`, { noindex: true }));
   const paidCents = orders.filter((o) => PAID_STATES.has(o.status)).reduce((t, o) => t + o.price_cents, 0);
-  res.send(batchPage(id, orders, req.query.session_id && paidCents > 0 ? adConversionFrame(req.headers.cookie, `batch:${id}`, paidCents) : ""));
+  const owned = orders.some((o) => o.account_id && o.status === "awaiting_payment");
+  res.send(batchPage(id, orders, req.query.session_id && paidCents > 0 ? adConversionFrame(req.headers.cookie, `batch:${id}`, paidCents) : "", owned ? await accountFromRequest(req) : null));
 });
 
 web.get("/b/:id/pay", async (req, res) => {
@@ -546,7 +564,7 @@ web.get("/b/:id/pay", async (req, res) => {
   const orders = await getBatch(id);
   if (!orders.length) return res.status(404).send("No such group");
   const unpaid = orders.filter((o) => o.status === "awaiting_payment");
-  if (!unpaid.length) return res.redirect(`/b/${id}`);
+  if (!unpaid.length || unpaid.some((o) => o.account_id)) return res.redirect(`/b/${id}`);
   if (embeddedCheckout() && req.query.hosted === undefined) {
     const name = PRODUCTS[unpaid[0].product].name;
     return res.send(
@@ -575,7 +593,7 @@ web.post("/b/:id/pay/session", async (req, res) => {
   const id = String(req.params.id);
   const orders = await getBatch(id);
   if (!orders.length) return res.status(404).json({ error: "No such group" });
-  if (!orders.some((o) => o.status === "awaiting_payment")) return res.json({ redirect: `/b/${id}` });
+  if (!orders.some((o) => o.status === "awaiting_payment") || orders.some((o) => o.account_id && o.status === "awaiting_payment")) return res.json({ redirect: `/b/${id}` });
   if (!embeddedCheckout()) return res.json({ redirect: `/b/${id}/pay` });
   try {
     res.json({ clientSecret: await embeddedSecretFor(orders, { kind: "batch", id }, checkoutTheme(req)) });

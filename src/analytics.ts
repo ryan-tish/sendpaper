@@ -53,10 +53,12 @@ export function track(event: string, distinctId: string, properties: Record<stri
 //   - on the order forms (/send, /send/...) and /enterprise ALL text is masked too, because the live preview and the
 //     letter editor repeat what people type; you still see layout, clicks and scrolling.
 // The privacy policy's Analytics paragraph (docs.ts) describes exactly this: change both together.
+// Never on /account (2026-12-28): the reset link's one-hour token is in that page's URL, and the settings page shows
+// a new API key as text. Nothing there is sent to PostHog or recorded.
 export function analyticsSnippet() {
   if (!env.posthogKey) return "";
   return `<script>
-if (!location.pathname.startsWith("/admin") && !/(^|; *)sp_owner=1/.test(document.cookie)) {
+if (!location.pathname.startsWith("/admin") && !location.pathname.startsWith("/account") && !/(^|; *)sp_owner=1/.test(document.cookie)) {
   var spP = location.pathname;
   var spNoRec = spP.startsWith("/o/") || spP.startsWith("/b/") || spP.startsWith("/quick");
   var spForm = spP === "/send" || spP.startsWith("/send/") || spP.startsWith("/enterprise");

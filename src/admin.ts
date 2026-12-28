@@ -4,6 +4,7 @@ import { COUNTRIES, EXTRA_SERVICE, PRODUCTS, RETURN_SERVICE_CENTS, env, envelope
 import { pool } from "./db.ts";
 import { listSubscribers, subscriberCounts, subscribersCsv } from "./subscribers.ts";
 import { page } from "./layout.ts";
+import { refundToBalance } from "./account-billing.ts";
 import { AddressSchema, getBatch, getOrder, listOrders, SenderAddressSchema, resetCancelledPrint, sameDesign, setAddresses, setService, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
 import { stripe } from "./payments.ts";
 import { postgridMode, printProofUrl, sendToPrint, syncPrint } from "./fulfill.ts";
@@ -212,6 +213,7 @@ admin.get("/", async (req, res) => {
           <button class="btn alt">Send me a test payment email</button>
           <button class="btn alt" name="kind" value="delivered">Send me a test "delivered" email</button>
           <a class="btn alt" href="/admin/subscribers">Email list</a>
+          <a class="btn alt" href="/admin/accounts">Business accounts</a>
         </form></details></section>
 `,
       { noindex: true },
@@ -371,6 +373,26 @@ admin.get("/subscribers", async (_req, res) => {
     <div class="scroll"><table><tr><th>Email</th><th>Orders</th><th>Paid</th><th>Sender country</th><th>Last order</th></tr>
     ${rows || `<tr><td colspan="5" class="soft">No addresses yet.</td></tr>`}</table></div>
     ${list.length > 50 ? `<p class="soft">Showing the newest 50; the CSV has all ${list.length}.</p>` : ""}</section>`, { noindex: true }));
+});
+
+// Business accounts (accounts.ts): who signed up, their plan, their balance and how much mail they've paid for.
+// An order paid from a balance has no Stripe payment; "Refund" on it puts the money back in the balance.
+admin.get("/accounts", async (_req, res) => {
+  const { rows } = await pool.query<{ id: string; email: string; company: string; plan_status: string; plan_cancels: boolean; plan_renews_at: Date | null; balance_cents: number; created_at: Date; deleted_at: Date | null; orders: string; spent: string; added: string }>(
+    `SELECT a.id, a.email, a.company, a.plan_status, a.plan_cancels, a.plan_renews_at, a.balance_cents, a.created_at, a.deleted_at,
+       (SELECT count(*) FROM orders o WHERE o.account_id = a.id AND o.status IN ('paid','printing','mailed')) AS orders,
+       (SELECT COALESCE(sum(-w.cents), 0) FROM wallet_entries w WHERE w.account_id = a.id AND w.kind = 'order') AS spent,
+       (SELECT COALESCE(sum(w.cents), 0) FROM wallet_entries w WHERE w.account_id = a.id AND w.kind IN ('plan','topup')) AS added
+     FROM accounts a ORDER BY a.created_at DESC LIMIT 500`,
+  );
+  const usd = (c: number | string) => `$${(Number(c) / 100).toFixed(2)}`;
+  const body = rows.map((a) => `<tr><td>${esc(a.company)}<br><span class="soft">${a.deleted_at ? "deleted" : `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>`}</span></td>
+    <td>${esc(a.plan_status)}${a.plan_cancels ? " (ends" : a.plan_status === "active" ? " (renews" : ""}${a.plan_renews_at && a.plan_status === "active" ? ` ${a.plan_renews_at.toISOString().slice(0, 10)})` : ""}</td>
+    <td>${usd(a.balance_cents)}</td><td>${usd(a.added)}</td><td>${usd(a.spent)}</td><td>${Number(a.orders)}</td><td>${a.created_at.toISOString().slice(0, 10)}</td></tr>`).join("");
+  res.send(page("Admin · Business accounts", `<section>${backLink("/admin", "Orders")}<h1>Business accounts</h1>
+    <p class="soft">Accounts created at <a href="/account/signup">/account/signup</a>. "Paid in" is what reached us through Stripe (plan months and top-ups); "Spent" is mail paid from the balance. Their mail shows in the normal order lists and is approved the same way.</p>
+    <div class="scroll"><table><tr><th>Company</th><th>Plan</th><th>Balance</th><th>Paid in</th><th>Spent</th><th>Paid orders</th><th>Created</th></tr>
+    ${body || `<tr><td colspan="7" class="soft">No accounts yet.</td></tr>`}</table></div></section>`, { noindex: true }));
 });
 
 admin.get("/subscribers.csv", async (_req, res) => {
@@ -579,7 +601,11 @@ admin.post("/orders/:id/status", async (req, res) => {
   const o = await getOrder(String(req.params.id));
   const status = req.body.status as Status;
   if (!o || !STATUSES.includes(status)) return res.status(400).send("Bad request");
-  if (status === "refunded") {
+  // Paid from a business account's balance (account-billing.ts): the money goes back to the balance, not to a card.
+  if (status === "refunded" && o.account_id && !o.stripe_payment) {
+    if (!["paid", "printing", "mailed"].includes(o.status)) return res.status(400).send("Only a paid order can be refunded.");
+    await refundToBalance(o);
+  } else if (status === "refunded") {
     if (!stripe || !o.stripe_payment) return res.status(400).send("No Stripe payment on this order to refund.");
     try {
       // A refund approved in the Stripe dashboard (or a retry) already exists: just record it.

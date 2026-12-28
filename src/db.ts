@@ -75,6 +75,52 @@ export async function migrate() {
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_hash text;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS utm text;
     CREATE INDEX IF NOT EXISTS orders_batch_id ON orders (batch_id) WHERE batch_id IS NOT NULL;
+    -- Business accounts (2026-12-28, accounts.ts): a login, a monthly plan and a prepaid balance with its ledger.
+    CREATE TABLE IF NOT EXISTS accounts (
+      id                  text PRIMARY KEY,
+      email               text NOT NULL,
+      company             text NOT NULL,
+      password_hash       text NOT NULL,
+      balance_cents       integer NOT NULL DEFAULT 0 CHECK (balance_cents >= 0),
+      from_address        jsonb,
+      stripe_customer     text,
+      stripe_subscription text,
+      plan_status         text NOT NULL DEFAULT 'none',
+      plan_renews_at      timestamptz,
+      plan_cancels        boolean NOT NULL DEFAULT false,
+      api_key_hash        text,
+      api_key_hint        text,
+      billing_synced_at   timestamptz,
+      created_at          timestamptz NOT NULL DEFAULT now(),
+      deleted_at          timestamptz
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS accounts_email ON accounts (lower(email));
+    CREATE UNIQUE INDEX IF NOT EXISTS accounts_api_key ON accounts (api_key_hash) WHERE api_key_hash IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS account_sessions (
+      token_hash text PRIMARY KEY,
+      account_id text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(),
+      expires_at timestamptz NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS account_tokens (
+      token_hash text PRIMARY KEY,
+      account_id text NOT NULL,
+      kind       text NOT NULL,
+      expires_at timestamptz NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS wallet_entries (
+      id         bigserial PRIMARY KEY,
+      account_id text NOT NULL,
+      at         timestamptz NOT NULL DEFAULT now(),
+      cents      integer NOT NULL,
+      kind       text NOT NULL,
+      ref        text NOT NULL,
+      note       text
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS wallet_entries_ref ON wallet_entries (account_id, kind, ref);
+    CREATE INDEX IF NOT EXISTS wallet_entries_account ON wallet_entries (account_id, at DESC);
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS account_id text;
+    CREATE INDEX IF NOT EXISTS orders_account ON orders (account_id, created_at DESC) WHERE account_id IS NOT NULL;
     -- Orders created while building and testing Sendpaper (2026-10-01..04); hidden from /admin lists and stats.
     UPDATE orders SET is_test = true WHERE id IN ('ord_tbzmm78n5x6k2pnn','ord_p880an9yghhqjq60','ord_sg875bgv28ke739q',
       'ord_d7n76m5f8dxvpfte','ord_b6rb3v37d2s2ybab','ord_3revxzgtj5v6pyrx','ord_fvkdkwgt2p2bs84b','ord_7rwe3j586rrdh0ew','ord_freh6ghvnq7d5766','ord_mw48fbd0ffr7rq91','ord_4ssq5x555c66gw38','ord_am89desh4kg8q5pt','ord_5019dx9zk68p8qeg') AND NOT is_test;

@@ -20,7 +20,13 @@ export function allow(key: string, max: number, now = Date.now()) {
   const recent = (windows.get(key) ?? []).filter((t) => now - t < 3_600_000);
   const ok = recent.length < max;
   if (ok) recent.push(now);
-  if (windows.size > 10_000) windows.clear();
+  // Full: drop keys with nothing recent, then the oldest keys. Never clear everything: that would hand anyone who can
+  // create 10,000 keys a reset of every limit, including sign-in attempts (2026-12-28).
+  if (windows.size > 10_000) {
+    for (const [k, v] of windows) if (!v.some((t) => now - t < 3_600_000)) windows.delete(k);
+    for (const k of windows.keys()) { if (windows.size <= 9_000) break; if (k !== key) windows.delete(k); }
+  }
+  windows.delete(key); // re-insert, so the keys used most recently are the last to be dropped
   windows.set(key, recent);
   return ok;
 }

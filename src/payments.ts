@@ -82,6 +82,8 @@ async function createSession(input: OrderRow[], ref: CheckoutRef, embedded: bool
   const orders: OrderRow[] = [];
   for (const x of input) if (x.status === "awaiting_payment") orders.push(await confirmDiscount(x));
   if (!orders.length) throw new Error("Nothing to pay.");
+  // A business account's mail has the account's prices: it is paid from the balance (account-billing.ts), never here.
+  if (orders.some((x) => x.account_id)) throw new Error("This order is paid from an account balance, not by card.");
   const o = orders[0];
   const many = orders.length > 1;
   const p = PRODUCTS[o.product];
@@ -206,8 +208,10 @@ export async function handleWebhook(raw: Buffer, signature: string | undefined) 
   if (!stripe || !env.stripeWebhookSecret) throw new Error("Webhook not configured");
   const event = stripe.webhooks.constructEvent(raw, signature ?? "", env.stripeWebhookSecret);
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
-    await markPaid(event.data.object as Stripe.Checkout.Session);
+    // A business account's plan or top-up checkout has no order: account-billing.ts handles it (server.ts).
+    if (!(event.data.object as Stripe.Checkout.Session).metadata?.account_id) await markPaid(event.data.object as Stripe.Checkout.Session);
   }
+  return event;
 }
 
 // Belt and braces for when the webhook is missing or slow: the success redirect verifies the session itself.
@@ -274,9 +278,11 @@ function stripeFailure(where: string, body: any, status: number): PaymentError {
 export async function payWithSharedToken(o: OrderRow, token: string): Promise<OrderRow> {
   if (!env.stripeSecret) throw new PaymentError("payments_unavailable", "Payments are not configured.");
   if (o.status !== "awaiting_payment") throw new PaymentError("not_payable", `Order is ${o.status}; nothing to pay.`);
+  if (o.account_id) throw new PaymentError("not_payable", "This order belongs to a business account and is paid from its balance.");
   if (!/^spt_[A-Za-z0-9_]+$/.test(token)) throw new PaymentError("invalid_token", "shared_payment_token must look like spt_…");
   // A group member pays for its whole group (every still-unpaid order) with one token: one design to many people.
   const group = o.batch_id ? (await getBatch(o.batch_id)).filter((x) => x.status === "awaiting_payment") : [o];
+  if (group.some((x) => x.account_id)) throw new PaymentError("not_payable", "This order belongs to a business account and is paid from its balance.");
   const orders: OrderRow[] = [];
   for (const x of group) orders.push(await confirmDiscount(x));
   const amount = orders.reduce((t, x) => t + x.price_cents, 0);

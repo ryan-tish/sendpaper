@@ -12,6 +12,8 @@ import { startUnpaidReminders } from "./email.ts";
 import { startDeliveryChecks } from "./usps.ts";
 import { startTelemetry } from "./telemetry.ts";
 import { web } from "./web.ts";
+import { accountPages } from "./account-pages.ts";
+import { billingWebhook } from "./account-billing.ts";
 import { quick } from "./quick.ts";
 import { enterprise } from "./enterprise.ts";
 import { track } from "./track.ts";
@@ -38,7 +40,9 @@ app.use((req, res, next) => {
 // Stripe needs the raw body to verify signatures, so this route comes before any JSON parser.
 app.post("/webhooks/stripe", express.raw({ type: "application/json" }), async (req, res) => {
   try {
-    await handleWebhook(req.body, req.get("stripe-signature"));
+    const event = await handleWebhook(req.body, req.get("stripe-signature"));
+    // Business accounts: plan invoices and top-ups. A failure here is logged, not returned: syncBilling catches up later.
+    await billingWebhook(event).catch((e) => console.error("billing webhook", event.type, e));
     res.json({ received: true });
   } catch (e) {
     console.error("stripe webhook", e);
@@ -101,6 +105,7 @@ app.use(quick);
 app.use(enterprise); // /enterprise form (volume inquiries)
 app.use(track); // /track: email a customer their order links
 app.use(subscribers); // /unsubscribe (campaign emails)
+app.use(accountPages); // /account: business accounts (sign in, dashboard, billing)
 app.use(web);
 
 // Last-resort handler: log the error, but never forward an upstream error's status or headers (Stripe errors carry both).

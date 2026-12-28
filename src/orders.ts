@@ -3,7 +3,7 @@ import { fitFor } from "./msgfit.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { envelopeFrom } from "./config.ts";
-import { BASE_URL, COLOR_LETTER_CENTS, EXPRESS_CENTS, EXTRA_SERVICE, RETURN_SERVICE_CENTS, returnServiceOn, firstOrderDiscount, LIMITS, POSTCARD_SIZE_NAMES, POSTCARD_SIZES, PRODUCTS, US_STATES, isLetter, isSenderCountry, type ProductId } from "./config.ts";
+import { ACCOUNT_PLAN, BASE_URL, COLOR_LETTER_CENTS, EXPRESS_CENTS, EXTRA_SERVICE, RETURN_SERVICE_CENTS, returnServiceOn, firstOrderDiscount, LIMITS, POSTCARD_SIZE_NAMES, POSTCARD_SIZES, PRODUCTS, US_STATES, isLetter, isSenderCountry, type ProductId } from "./config.ts";
 import { pool } from "./db.ts";
 import { postcardLayout, THEME_NAMES } from "./render.ts";
 import { PREVIEW_IMAGES } from "./preview-image.ts";
@@ -266,6 +266,8 @@ export type OrderRow = {
   // Last time the pay link made a Stripe Checkout session for this order, and how many times (2026-12-14).
   checkout_opened_at?: Date | null;
   checkout_opens?: number;
+  // A business account's mail (accounts.ts): priced at the account's rates and paid from its balance, never by card.
+  account_id?: string | null;
 };
 
 type CreateInput = {
@@ -291,6 +293,7 @@ type CreateInput = {
   // A cart on the website (2026-12-27): this order joins the cart's group, and `to` is still checked (in a group made
   // from one request, batch_id, the recipients were checked together beforehand).
   cart_id?: string;
+  account_id?: string;
 };
 
 // Idempotency keys are shared by every caller (there are no accounts), so a key alone must never open an order: it
@@ -329,9 +332,16 @@ export const orderPrice = (product: ProductId, content: Record<string, any>, exp
 // The receipt for an order: what was ordered, each add-on, the discount, and a total that always equals
 // price_cents (what we charge). Used by the order page and Stripe Checkout (Ryan, 2026-10-05: show the amount off).
 // Older orders whose parts don't add up (e.g. the retired free first postcard) get one line at the charged price.
+// A business account pays the plan rate for a plain letter; everything else is the list price (config ACCOUNT_PLAN).
+export const accountPrice = (product: ProductId, content: Record<string, any>, express = false, returnToUs = false) =>
+  orderPrice(product, content, express, returnToUs) - (product === "letter" ? PRODUCTS.letter.cents - ACCOUNT_PLAN.letterCents : 0);
+
 export type PriceLine = { label: string; cents: number; kind: "product" | "addon" | "discount" };
-export function priceLines(o: Pick<OrderRow, "product" | "content" | "express" | "discount_cents" | "price_cents" | "return_to_sendpaper">): PriceLine[] {
-  const lines: PriceLine[] = [{ label: PRODUCTS[o.product].name, cents: PRODUCTS[o.product].cents, kind: "product" }];
+export function priceLines(o: Pick<OrderRow, "product" | "content" | "express" | "discount_cents" | "price_cents" | "return_to_sendpaper"> & { account_id?: string | null }): PriceLine[] {
+  const planRate = Boolean(o.account_id) && o.product === "letter";
+  const lines: PriceLine[] = [planRate
+    ? { label: `${PRODUCTS[o.product].name} (${ACCOUNT_PLAN.name} rate)`, cents: ACCOUNT_PLAN.letterCents, kind: "product" }
+    : { label: PRODUCTS[o.product].name, cents: PRODUCTS[o.product].cents, kind: "product" }];
   if (printsInColor(o.product, o.content)) lines.push({ label: "Color printing", cents: COLOR_LETTER_CENTS, kind: "addon" });
   if (o.express) lines.push({ label: "Express delivery (USPS Priority Mail)", cents: EXPRESS_CENTS, kind: "addon" });
   if (o.return_to_sendpaper) lines.push({ label: "Sendpaper as return address (we email you the signed receipt)", cents: RETURN_SERVICE_CENTS, kind: "addon" });
@@ -474,11 +484,15 @@ export async function settleCart(plan: CartPlan) {
 
 // Takes an unpaid order out of its cart: cancelled (never mailed, never charged) and no longer listed in the group.
 export async function removeFromCart(id: string, note = "removed from the cart by the customer") {
-  const o = await getOrder(id);
-  if (!o || o.status !== "awaiting_payment") return null;
-  const gone = await setStatus(id, "cancelled", note);
-  await pool.query("UPDATE orders SET batch_id = NULL WHERE id = $1 AND status = 'cancelled'", [id]);
-  return gone;
+  // One statement, only while still unpaid: a piece being paid for at the same moment is never cancelled.
+  const { rows } = await pool.query<OrderRow>(
+    `UPDATE orders SET status = 'cancelled', batch_id = NULL, operator_note = $3, events = events || $2::jsonb
+     WHERE id = $1 AND status = 'awaiting_payment' RETURNING *`,
+    [id, JSON.stringify([{ at: new Date().toISOString(), status: "cancelled", note }]), note],
+  );
+  const o = rows[0];
+  if (o) track("order_cancelled", analyticsId(o), { order_id: o.id, product: o.product, source: o.source, client: o.client, free: o.free_offer, price_cents: o.price_cents });
+  return o ?? null;
 }
 
 export function batchSummary(batchId: string, orders: OrderRow[]) {
@@ -514,13 +528,14 @@ export async function createOrder(input: CreateInput): Promise<{ order: OrderRow
   );
   const id = newId("ord");
   const returnToUs = Boolean(input.return_to_sendpaper) && input.product === "letter_certified_rr";
-  const list = orderPrice(input.product, input.content as Record<string, any>, input.express, returnToUs);
-  const discount = (await senderHasPaid(input.from)) ? 0 : Math.min(firstOrderDiscount(list), list);
+  const list = (input.account_id ? accountPrice : orderPrice)(input.product, input.content as Record<string, any>, input.express, returnToUs);
+  // An account already has its own rates: no first-order discount on top.
+  const discount = input.account_id || (await senderHasPaid(input.from)) ? 0 : Math.min(firstOrderDiscount(list), list);
   const events = [{ at: new Date().toISOString(), status: "awaiting_payment" }];
   const { rows } = await pool.query<OrderRow>(
     `INSERT INTO orders (id, product, to_address, from_address, content, price_cents, customer_email,
-                         source, client, idempotency_key, events, analytics_id, discount_cents, express, batch_id, utm, return_to_sendpaper, request_hash)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
+                         source, client, idempotency_key, events, analytics_id, discount_cents, express, batch_id, utm, return_to_sendpaper, request_hash, account_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING *`,
     [
       id,
       input.product,
@@ -540,6 +555,7 @@ export async function createOrder(input: CreateInput): Promise<{ order: OrderRow
       input.utm ?? null,
       returnToUs,
       input.idempotency_key ? inputHash(input) : null,
+      input.account_id ?? null,
     ],
   );
   let o = rows[0];
@@ -684,7 +700,8 @@ export function publicOrder(o: OrderRow, checkoutUrl?: string | null) {
     from: o.from_address,
     content: o.content,
     // A group member is paid with its group's single checkout link.
-    checkout_url: o.status === "awaiting_payment" ? (checkoutUrl ?? (o.batch_id ? `${BASE_URL}/b/${o.batch_id}/pay` : `${BASE_URL}/o/${o.id}/pay`)) : null,
+    // An account's mail is paid from its balance on the order (or cart) page, not at a card checkout.
+    checkout_url: o.status !== "awaiting_payment" ? null : o.account_id ? `${BASE_URL}/${o.batch_id ? `b/${o.batch_id}` : `o/${o.id}`}` : (checkoutUrl ?? (o.batch_id ? `${BASE_URL}/b/${o.batch_id}/pay` : `${BASE_URL}/o/${o.id}/pay`)),
     batch_id: o.batch_id ?? null,
     order_url: orderUrl(o.id),
     preview_url: `${BASE_URL}/o/${o.id}/preview`,
