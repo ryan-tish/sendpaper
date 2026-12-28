@@ -5,16 +5,21 @@ import { AddressCheckError, type CheckContext } from "./addresscheck.ts";
 import { BASE_URL, LIMITS, PRODUCTS, SUPPORT_EMAIL, RETURN_SERVICE_CENTS, returnServiceOn, letterProduct, postcardProduct } from "./config.ts";
 import { InquirySchema, allowInquiry, createInquiry } from "./enterprise.ts";
 import { pool } from "./db.ts";
-import { PaymentError, payWithSharedToken } from "./payments.ts";
+import { PaymentError, expireCheckout, payWithSharedToken } from "./payments.ts";
 import {
   CreateLetterSchema,
   CreatePostcardSchema,
   IdempotencyConflict,
   RecipientsSchema,
+  MAX_RECIPIENTS,
   createGroupOrders,
   createOrder,
+  getBatch,
   getOrder,
+  planCart,
   publicBatch,
+  settleCart,
+  type CartPlan,
   type Address,
   type OrderRow,
   newId,
@@ -38,6 +43,7 @@ const handle = (fn: (req: Request, res: Response) => Promise<unknown>) => async 
     if (e instanceof ZodError) return apiError(res, 422, "invalid_request", "Some fields are invalid.", zodFields(e));
     if (e instanceof PdfError) return apiError(res, 422, "invalid_request", e.message, [{ field: "content.pdf_url", message: e.message }]);
     if (e instanceof IdempotencyConflict) return apiError(res, 409, "idempotency_conflict", e.message);
+    if (e instanceof CartFull) return apiError(res, 422, "invalid_request", `One checkout holds up to ${MAX_RECIPIENTS} pieces. Pay for this cart, then start another.`);
     // USPS can't confirm an address (PostGrid's check, addresscheck.ts); `field` is the whole address: to, from or recipients.<i>.
     if (e instanceof AddressCheckError) return apiError(res, 422, "invalid_request", "USPS can't confirm an address. Fix it and send the request again.", e.fields);
     if ((e as { type?: string })?.type === "entity.too.large") return apiError(res, 413, "too_large", "That file is too large.");
@@ -62,9 +68,26 @@ const groupCtx = (req: Request): CheckContext => ({ source: source(req), client:
 const idem = (req: Request, body: { idempotency_key?: string }) => req.get("idempotency-key") ?? body.idempotency_key;
 
 // One design to many people: see createGroupOrders / publicBatch in orders.ts.
-async function createGroup(res: Response, recipients: Address[], make: (to: Address, key: string | undefined, batchId: string) => Promise<{ order: OrderRow; existing: boolean }>, key?: string, sendAnyway = false, ctx: CheckContext = {}) {
-  const g = await createGroupOrders(recipients, make, key, sendAnyway, ctx);
-  res.status(g.existing ? 200 : 201).json(publicBatch(g.batchId, g.orders));
+async function createGroup(res: Response, recipients: Address[], make: (to: Address, key: string | undefined, batchId: string) => Promise<{ order: OrderRow; existing: boolean }>, key?: string, sendAnyway = false, ctx: CheckContext = {}, cart?: CartPlan) {
+  const g = await createGroupOrders(recipients, make, key, sendAnyway, ctx, cart?.batchId);
+  if (cart) await finishCart(cart);
+  res.status(g.existing ? 200 : 201).json(publicBatch(g.batchId, cart?.batchId ? await getBatch(g.batchId) : g.orders));
+}
+
+// The website's cart (orders.ts planCart): our /send form sends X-Cart (the cart to add to) and X-Replaces (the unpaid
+// order this one is an edit of). Website only, and never with an idempotency key, so API and agent orders are unchanged.
+class CartFull extends Error {}
+async function finishCart(cart: CartPlan) {
+  const old = cart.replace ? await getOrder(cart.replace) : null;
+  if (old) await expireCheckout(old);
+  await settleCart(cart);
+}
+async function webCart(req: Request, adding: number): Promise<CartPlan | undefined> {
+  if (source(req) !== "web" || req.get("idempotency-key") || req.body?.idempotency_key) return undefined;
+  if (!req.get("x-cart") && !req.get("x-replaces")) return undefined;
+  const plan = await planCart(req.get("x-cart"), req.get("x-replaces"));
+  if (plan.batchId && plan.size + adding > MAX_RECIPIENTS) throw new CartFull();
+  return plan;
 }
 
 export const api = Router();
@@ -98,9 +121,10 @@ api.post(
       const { size, content, ...rest } = CreatePostcardSchema.parse({ ...req.body, recipients: undefined, to: recipients[0] });
       return createGroup(res, recipients, (to, key, batch_id) => createOrder({
         ...rest, to, content, idempotency_key: key, batch_id, product: postcardProduct(size), source: source(req), client: client(req), ...visitorTracking(req),
-      }), idem(req, rest), !!visitorTracking(req).send_anyway, groupCtx(req));
+      }), idem(req, rest), !!visitorTracking(req).send_anyway, groupCtx(req), await webCart(req, recipients.length));
     }
     const { size, content, ...rest } = CreatePostcardSchema.parse(req.body);
+    const cart = await webCart(req, 1);
     const { order, existing } = await createOrder({
       ...rest,
       content,
@@ -108,8 +132,10 @@ api.post(
       product: postcardProduct(size),
       source: source(req),
       client: client(req),
+      cart_id: cart?.batchId,
       ...visitorTracking(req),
     });
+    if (cart) await finishCart(cart);
     res.status(existing ? 200 : 201).json(publicOrder(order));
   }),
 );
@@ -123,9 +149,10 @@ api.post(
       const content = await prepareLetterContent(input.content); // a PDF is fetched and stored once for the whole group
       return createGroup(res, recipients, (to, key, batch_id) => createOrder({
         ...input, to, content, request_content: input.content, idempotency_key: key, batch_id, product: letterProduct(certified), source: source(req), client: client(req), ...visitorTracking(req),
-      }), idem(req, input), !!visitorTracking(req).send_anyway, groupCtx(req));
+      }), idem(req, input), !!visitorTracking(req).send_anyway, groupCtx(req), await webCart(req, recipients.length));
     }
     const { certified, ...input } = CreateLetterSchema.parse(req.body);
+    const cart = await webCart(req, 1);
     const { order, existing } = await createOrder({
       ...input,
       content: await prepareLetterContent(input.content),
@@ -134,8 +161,10 @@ api.post(
       product: letterProduct(certified),
       source: source(req),
       client: client(req),
+      cart_id: cart?.batchId,
       ...visitorTracking(req),
     });
+    if (cart) await finishCart(cart);
     res.status(existing ? 200 : 201).json(publicOrder(order));
   }),
 );

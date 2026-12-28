@@ -29,3 +29,15 @@ test("embedded branding has no logo or icon (Stripe refuses logo in embedded_pag
   const h = brandingFor("light") as Record<string, unknown>;
   assert.ok("logo" in h && "icon" in h);
 });
+
+test("a group's checkout lists the orders it charges for, in metadata values Stripe accepts", async () => {
+  const { orderIdsMeta, orderIdsFromMeta } = await import("./payments.ts");
+  const ids = Array.from({ length: 200 }, (_, i) => `ord_${String(i).padStart(16, "0")}`);
+  const meta = orderIdsMeta(ids);
+  assert.ok(Object.keys(meta).length <= 40);
+  for (const v of Object.values(meta)) assert.ok(v.length <= 500);
+  assert.deepEqual(orderIdsFromMeta({ batch_id: "batch_x", orders: "200", ...meta }).sort(), [...ids].sort());
+  // A session from before carts lists nothing: the whole group is paid, as before.
+  assert.deepEqual(orderIdsFromMeta({ batch_id: "batch_x", orders: "2" }), []);
+  assert.deepEqual(orderIdsFromMeta(null), []);
+});

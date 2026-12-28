@@ -4,7 +4,7 @@ import { COUNTRIES, EXTRA_SERVICE, PRODUCTS, RETURN_SERVICE_CENTS, env, envelope
 import { pool } from "./db.ts";
 import { listSubscribers, subscriberCounts, subscribersCsv } from "./subscribers.ts";
 import { page } from "./layout.ts";
-import { AddressSchema, getBatch, getOrder, listOrders, SenderAddressSchema, resetCancelledPrint, setAddresses, setService, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
+import { AddressSchema, getBatch, getOrder, listOrders, SenderAddressSchema, resetCancelledPrint, sameDesign, setAddresses, setService, setStatus, setTest, STATUSES, type OrderRow, type SenderAddress, type Status } from "./orders.ts";
 import { stripe } from "./payments.ts";
 import { postgridMode, printProofUrl, sendToPrint, syncPrint } from "./fulfill.ts";
 import { AddressCheckError, assertDeliverable, describeField, explainPrintRefusal } from "./addresscheck.ts";
@@ -282,7 +282,12 @@ admin.get("/orders/:id", async (req, res) => {
   const mode = postgridMode();
   const proof = o.print_id ? await printProofUrl(o) : null;
   // A group from an uploaded list can hold up to 200 orders with one design: approve them together (2026-12-26).
-  const groupPaid = o.batch_id ? (await getBatch(o.batch_id)).filter((x) => x.status === "paid" && !x.print_id).length : 0;
+  // A cart (2026-12-27) is a group too, but its pieces differ: each is checked and approved on its own page.
+  const groupOrders = o.batch_id ? await getBatch(o.batch_id) : [];
+  const groupPaid = sameDesign(groupOrders) ? groupOrders.filter((x) => x.status === "paid" && !x.print_id).length : 0;
+  const cartNote = o.batch_id && groupOrders.length > 1 && !sameDesign(groupOrders)
+    ? `<p class="soft">Paid in one checkout with ${groupOrders.length - 1} other ${groupOrders.length === 2 ? "piece" : "pieces"} (cart <a href="/b/${esc(o.batch_id)}" target="_blank" rel="noopener"><code>${esc(o.batch_id)}</code></a>). They differ, so check and approve each one on its own page.</p>`
+    : "";
   const emails = await emailsFor(o);
   const printPanel = `<div class="card" style="gap:10px">
     <b>Print with PostGrid <span class="pill${mode === "live" ? "" : " ok"}">${mode === "live" ? "LIVE · mails for real" : mode === "test" ? "test mode · never mailed" : "not configured"}</span></b>
@@ -296,7 +301,7 @@ admin.get("/orders/:id", async (req, res) => {
         ? `<p class="soft">Check the print sheet first. This sends the order to PostGrid${mode === "live" ? " and it will be printed and mailed" : " in test mode (a PDF proof, nothing mailed)"}.</p>
            <form method="post" action="/admin/orders/${o.id}/print-send"><button class="btn">Approve &amp; send to print</button></form>
            ${groupPaid > 1 ? `<form method="post" action="/admin/batches/${esc(o.batch_id!)}/print-send" onsubmit="return confirm('Send all ${groupPaid} paid orders in this group to print?')"><button class="btn alt">Approve all ${groupPaid} paid orders in this group</button></form>
-           <p class="soft">Same design to every address (group <code>${esc(o.batch_id!)}</code>). Check this print sheet, then send the whole group at once.</p>` : ""}`
+           <p class="soft">Same design to every address (group <code>${esc(o.batch_id!)}</code>). Check this print sheet, then send the whole group at once.</p>` : ""}${cartNote}`
         : `<p class="soft">${o.status === "paid" ? "Set POSTGRID_API_KEY to enable." : `Available once the order is paid (now ${esc(o.status)}).`}</p>`}
   </div>`;
   // What happened before payment (2026-12-14): USPS warnings this visitor hit, "Send anyway", and Stripe Checkout.

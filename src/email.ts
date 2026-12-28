@@ -26,6 +26,10 @@ function pieceName(o: OrderRow) {
 }
 // "letter" / "postcard", for sentences like "Your letter is on its way".
 const noun = (o: OrderRow) => (isLetter(o.product) ? "letter" : "postcard");
+// Several pieces paid together: "3 letters", or "3 pieces of mail" when a cart holds letters and postcards.
+const nounsFor = (group: OrderRow[]) => (group.every((x) => noun(x) === noun(group[0])) ? `${noun(group[0])}s` : "pieces of mail");
+// False when a cart mixes services (First-Class, express, certified): then no single mailing line is true.
+const oneService = (group: OrderRow[]) => group.every((x) => x.product === group[0].product && x.express === group[0].express);
 
 // Layout (Ryan, 2026-11-07: modelled on Vercel's billing emails): white card on a light grey page, the logo mark,
 // a short bold heading, plain paragraphs, "Label: value" fact lines, an optional bulleted list, one black button
@@ -89,11 +93,11 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
   if (kind === "unpaid") {
     const many = group.length > 1;
     const total = group.reduce((t, x) => t + x.price_cents, 0);
-    const what = many ? `${group.length} ${noun(o)}s` : `${pieceName(o)} to <b>${to}</b>`;
+    const what = many ? `${group.length} ${nounsFor(group)}` : `${pieceName(o)} to <b>${to}</b>`;
     const href = many && o.batch_id ? `${BASE_URL}/b/${o.batch_id}` : orderUrl(o.id);
     return {
-      subject: many ? `Your ${group.length} ${noun(o)}s haven't been sent yet` : `Your ${noun(o)} to ${o.to_address.name} hasn't been sent yet`,
-      html: layout(`Your ${many ? `${noun(o)}s are` : `${noun(o)} is`} ready, but not paid for yet.`, [
+      subject: many ? `Your ${group.length} ${nounsFor(group)} haven't been sent yet` : `Your ${noun(o)} to ${o.to_address.name} hasn't been sent yet`,
+      html: layout(`Your ${many ? `${nounsFor(group)} are` : `${noun(o)} is`} ready, but not paid for yet.`, [
         `You started ${many ? "" : "a "}${what} on ${esc(BRAND)}, but ${many ? "they haven't" : "it hasn't"} been paid for, so nothing has been printed or mailed.`,
         `If you still want to send ${many ? "them" : "it"}, check the print preview and pay on your order page (${money(total)}, printing and postage included).`,
         `Changed your mind? You don't need to do anything. This is the only reminder we'll send about ${many ? "these" : "this order"}.`,
@@ -104,26 +108,28 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
     const many = group.length > 1;
     const total = group.reduce((t, x) => t + x.price_cents, 0);
     const href = many && o.batch_id ? `${BASE_URL}/b/${o.batch_id}` : orderUrl(o.id);
-    const mailing = certified
+    const mailing = !oneService(group)
+      ? "Each piece goes by the service you chose for it"
+      : certified
       ? `USPS Certified Mail, with a tracking number${o.product.endsWith("_rr") ? " and return receipt" : ""}`
       : o.express ? "USPS Priority Mail (express), usually 1–3 days" : "USPS First-Class, usually 1–5 business days after mailing";
     const place = (x: OrderRow) => [x.to_address.city, x.to_address.state].filter(Boolean).map((s) => esc(String(s))).join(", ");
     const pieces = group.slice(0, 25).map((x) => `<a href="${orderUrl(x.id)}" style="${LINK}">${esc(x.to_address.name)}</a>&nbsp; ${place(x)}`);
     if (group.length > 25) pieces.push(`and ${group.length - 25} more, all listed on <a href="${href}" style="${LINK}">your orders page</a>`);
     return {
-      subject: many ? `We've got your ${group.length} ${noun(o)}s` : `We've got your ${noun(o)} to ${o.to_address.name}`,
+      subject: many ? `We've got your ${group.length} ${nounsFor(group)}` : `We've got your ${noun(o)} to ${o.to_address.name}`,
       html: layout(
         "Payment received",
         [
           `Hello, ${esc(o.from_address.name)}.`,
-          `Thanks, we've got your payment for ${many ? `<b>${group.length} ${noun(o)}s</b>` : `your <b>${esc(pieceName(o))}</b>`}.`,
+          `Thanks, we've got your payment for ${many ? `<b>${group.length} ${nounsFor(group)}</b>` : `your <b>${esc(pieceName(o))}</b>`}.`,
           facts([
             ["Amount paid", `${money(total)} USD`],
             ["Mailing", mailing],
             ["Order", many && o.batch_id ? esc(o.batch_id) : esc(o.id)],
           ]),
           list("Going to", pieces),
-          `A person at ${esc(BRAND)} checks every piece before it's printed, usually within <b>one business day</b>. We'll email you again when it's in the mail.`,
+          `A person at ${esc(BRAND)} checks every piece before it's printed, usually within <b>one business day</b>. We'll email you again when ${many ? "each one is" : "it's"} in the mail.`,
         ],
         { href, label: many ? "View your orders" : "View your order" },
       ),
@@ -133,11 +139,11 @@ export function composeEmail(kind: Kind, o: OrderRow, group: OrderRow[] = [o]) {
   if (kind === "mailed" && group.length > BIG_GROUP) {
     const href = `${BASE_URL}/b/${o.batch_id}`;
     return {
-      subject: `Your ${group.length} ${noun(o)}s are going in the mail`,
+      subject: `Your ${group.length} ${nounsFor(group)} are going in the mail`,
       html: layout("Your mail is on its way.", [
         `Hello, ${esc(o.from_address.name)}.`,
-        `Your <b>${group.length} ${noun(o)}s</b> have been checked and are being printed and mailed now.`,
-        `Each one's status${certified || o.express ? " and USPS tracking number" : ""} is on your orders page. We won't send an email for every ${noun(o)}.`,
+        `Your <b>${group.length} ${nounsFor(group)}</b> have been checked and are being printed and mailed now.`,
+        `Each one's status${group.some((x) => EXTRA_SERVICE[x.product] || x.express) ? " and USPS tracking number" : ""} is on your orders page. We won't send an email for every ${oneService(group) ? noun(o) : "piece"}.`,
       ], { href, label: "View your orders" }),
     };
   }

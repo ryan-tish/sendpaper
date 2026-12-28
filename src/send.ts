@@ -329,6 +329,11 @@ export function sendChooser() {
     <div class="pick">
       <div class="pick-head"><span class="eyebrow">Send mail now</span><h1>What are you sending?</h1></div>
       ${kindCards("h2")}
+      <script>(function () {
+        // "Add a different kind of mail" from a cart: carry the cart and the sender's details on to the form.
+        if (location.search.indexOf("cart=") < 0) return;
+        document.querySelectorAll('.prices a[href^="/send/"]').forEach(function (a) { a.setAttribute("href", a.getAttribute("href") + location.search); });
+      })();</script>
       <p class="soft" style="font-size:.85rem">AI agent? Skip this form. Build an <a href="${esc(docsUrl("/guides/order-links"))}">order link</a> (one URL with every field) or call the <a href="${esc(docsUrl("/api/introduction"))}">API</a>.</p>
     </div>`,
     { description: `Mail a postcard (${usd(PRODUCTS.postcard_4x6.cents)}), letter (${usd(PRODUCTS.letter.cents)}) or certified letter (${usd(PRODUCTS.letter_certified.cents)}) from your browser. No account needed: we print it and mail it by USPS.` },
@@ -1042,7 +1047,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         if (listRows) { if (listRows.length > 1) body.recipients = listRows.map(listOut); else body.to = listOut(listRows[0]); }
         else if (ps.length > 1) body.recipients = ps.map(addr); else body.to = addr("to");
         Object.assign(body, { from: addr("from"), customer_email: $("email").value.trim() || undefined });
-        const r = await fetch(url, { method: "POST", headers: Object.assign({ "Content-Type": "application/json", "X-Client": "web" }, sendAnyway ? { "X-Send-Anyway": "1" } : {}, window.posthog && posthog.get_distinct_id ? { "X-Analytics-Id": String(posthog.get_distinct_id()) } : {}, spUtm()), body: JSON.stringify(body) });
+        const r = await fetch(url, { method: "POST", headers: Object.assign({ "Content-Type": "application/json", "X-Client": "web" }, sendAnyway ? { "X-Send-Anyway": "1" } : {}, cartHeaders(), window.posthog && posthog.get_distinct_id ? { "X-Analytics-Id": String(posthog.get_distinct_id()) } : {}, spUtm()), body: JSON.stringify(body) });
         const j = await r.json();
         // USPS couldn't confirm an address: say exactly what looks wrong and let them send it as typed (Ryan, 2026-12-06).
         const fl = (j.error && j.error.fields) || [];
@@ -1053,6 +1058,7 @@ export function sendPage(initial: string, fixed: SendKind) {
         }
         if (!r.ok) { const e = new Error(j.error.message); if (fl.length) e.lines = fl.map(errLine); throw e; }
         saveDraft();
+        try { if (j.id) sessionStorage.setItem(MADE, j.id); else sessionStorage.removeItem(MADE); } catch (e) {}
         location.href = j.batch ? "/b/" + j.batch.id : "/o/" + j.id;
       } catch (err) { showErr(err.lines || err.message); go.disabled = false; go.textContent = sendAnyway ? "Send anyway" : "Preview and pay"; }
     });
@@ -1269,6 +1275,17 @@ export function sendPage(initial: string, fixed: SendKind) {
     // they aren't kept. A draft comes back on the plain form page, or on the exact link it was typed on; a different
     // prefill link (?to_name=…) starts from that link instead.
     const DRAFT = "sp_draft:" + location.pathname;
+    // The cart (web.ts): ?cart= names the cart this piece joins. MADE remembers the unpaid order this form last made,
+    // so pressing Back, changing something and submitting again replaces that order (X-Replaces) and never adds a copy.
+    const MADE = "sp_made:" + location.pathname + location.search;
+    function cartHeaders() {
+      const q = new URLSearchParams(location.search), h = {};
+      let made = null;
+      try { made = sessionStorage.getItem(MADE); } catch (e) {}
+      if (q.get("cart")) h["X-Cart"] = q.get("cart");
+      if (made || q.get("replaces")) h["X-Replaces"] = made || q.get("replaces");
+      return h;
+    }
     function saveDraft() {
       try {
         const v = {};

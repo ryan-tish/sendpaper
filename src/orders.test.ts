@@ -45,3 +45,12 @@ test("a US return address keeps every US rule and its old stored shape", () => {
   // US territories are US addresses with a state code, not countries.
   assert.equal(CreateLetterSchema.safeParse({ to: addr, from: { ...addr, country: "PR" }, content }).success, false);
 });
+
+test("sameDesign: one design to many people is a group; different pieces make a cart", async () => {
+  const { sameDesign } = await import("./orders.ts");
+  const a = { product: "letter" as const, express: false, content: { body: "Hi", font: "serif" } };
+  assert.equal(sameDesign([a, { ...a, content: { font: "serif", body: "Hi" } }]), true);
+  assert.equal(sameDesign([a, { ...a, content: { body: "Other" } }]), false);
+  assert.equal(sameDesign([a, { ...a, express: true }]), false);
+  assert.equal(sameDesign([a, { ...a, product: "letter_certified" as const }]), false);
+});

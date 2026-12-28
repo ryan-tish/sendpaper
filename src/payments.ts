@@ -65,6 +65,18 @@ export async function embeddedSecretFor(input: OrderRow[], ref: CheckoutRef, the
   return (await createSession(input, ref, true, theme)).client_secret!;
 }
 
+// Which orders a group's Checkout session charges for, kept in the session's metadata (ids_0, ids_1, …; Stripe allows
+// 500 characters a value). A cart can gain or lose orders after a session is opened, so payment marks exactly these
+// orders paid and never one that was added later (2026-12-27).
+const IDS_PER_KEY = 23;
+export function orderIdsMeta(ids: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (let i = 0; i < ids.length; i += IDS_PER_KEY) out[`ids_${i / IDS_PER_KEY}`] = ids.slice(i, i + IDS_PER_KEY).join(",");
+  return out;
+}
+export const orderIdsFromMeta = (meta: Record<string, string> | null | undefined) =>
+  Object.entries(meta ?? {}).filter(([k]) => /^ids_\d+$/.test(k)).flatMap(([, v]) => v.split(",").filter(Boolean));
+
 async function createSession(input: OrderRow[], ref: CheckoutRef, embedded: boolean, theme: CheckoutTheme = "light"): Promise<Stripe.Checkout.Session> {
   if (!stripe) throw new Error("Payments are not configured (STRIPE_SECRET_KEY missing).");
   const orders: OrderRow[] = [];
@@ -80,7 +92,11 @@ async function createSession(input: OrderRow[], ref: CheckoutRef, embedded: bool
   // Brand the page (Stripe allows this per session; receipts use the Dashboard's account branding instead).
   const branding = brandingFor(embedded ? theme : "light", embedded);
   const each = many ? "every piece" : "every piece";
-  const note = certified
+  // A cart can mix kinds of mail (a letter, a certified letter, a postcard): then nothing here may speak for all of it.
+  const mixed = orders.some((x) => x.product !== o.product || x.express !== o.express);
+  const note = mixed
+    ? `A person reviews every piece before it's printed. Each one goes out by the service you chose for it, and any tracking numbers appear on your order page.`
+    : certified
     ? `A person reviews ${each} before it's printed. ${many ? "They go" : "It goes"} out by USPS Certified Mail${certified === "certified_return_receipt" ? " with a return receipt" : ""}, and tracking numbers appear on your order page.`
     : o.express
       ? `A person reviews ${each} before it's printed. ${many ? "They go" : "It goes"} out by express (USPS Priority Mail, usually 1–3 days) with tracking.`
@@ -118,10 +134,10 @@ async function createSession(input: OrderRow[], ref: CheckoutRef, embedded: bool
             : { currency: "usd", unit_amount: l.cents, product_data: { name: l.label } },
         }))
       : orders.length > 100 // Stripe Checkout takes at most 100 line items: a big uploaded list is one line for the whole group.
-        ? [{ quantity: 1, price_data: { currency: "usd", unit_amount: total, product_data: { name: `${orders.length} × ${PRODUCTS[o.product].name}`, description: inline.description } } }]
+        ? [{ quantity: 1, price_data: { currency: "usd", unit_amount: total, product_data: mixed ? { name: `${orders.length} pieces of mail` } : { name: `${orders.length} × ${PRODUCTS[o.product].name}`, description: inline.description } } }]
         : orders.map((x) => ({
           quantity: 1,
-          price_data: { currency: "usd", unit_amount: x.price_cents, product_data: { name: `${PRODUCTS[x.product].name} to ${x.to_address.name}`, description: inline.description } },
+          price_data: { currency: "usd", unit_amount: x.price_cents, product_data: { name: `${PRODUCTS[x.product].name} to ${x.to_address.name}`, ...(mixed ? {} : { description: inline.description }) } },
         })),
     ...(coupon && itemized ? { discounts: [{ coupon }] } : {}),
     customer_email: o.customer_email ?? undefined,
@@ -131,11 +147,11 @@ async function createSession(input: OrderRow[], ref: CheckoutRef, embedded: bool
     // A fresh session is made on every /pay visit, so a short expiry costs nothing and avoids stale sessions.
     expires_at: Math.floor(Date.now() / 1000) + 60 * 60,
     client_reference_id: ref.id,
-    metadata: ref.kind === "batch" ? { batch_id: ref.id, orders: String(orders.length) } : { order_id: o.id, product: o.product },
+    metadata: ref.kind === "batch" ? { batch_id: ref.id, orders: String(orders.length), ...orderIdsMeta(orders.map((x) => x.id)) } : { order_id: o.id, product: o.product },
     // Card statements read SENDPAPER* POSTCARD / LETTER / CERTIFIED.
     payment_intent_data: {
       metadata: ref.kind === "batch" ? { batch_id: ref.id } : { order_id: o.id, product: o.product },
-      statement_descriptor_suffix: certified ? "CERTIFIED" : isLetter(o.product) ? "LETTER" : "POSTCARD",
+      statement_descriptor_suffix: mixed ? "MAIL" : certified ? "CERTIFIED" : isLetter(o.product) ? "LETTER" : "POSTCARD",
     },
     ...sessionModeParams(ref, embedded),
   });
@@ -159,9 +175,12 @@ async function markPaid(session: Stripe.Checkout.Session) {
     if (session.payment_status !== "paid") return null;
     // Every still-unpaid order in the group (one paid separately, e.g. by an agent token, is already paid and skipped).
     // A fresh session is made per /pay visit, so we can't match on stripe_session: an older tab may be the one paid.
-    const unpaid = (await getBatch(session.metadata.batch_id)).filter((x) => x.status === "awaiting_payment");
+    // The session lists the orders it charged for; a session from before 2026-12-27 doesn't, and pays the whole group.
+    const listed = orderIdsFromMeta(session.metadata);
+    const unpaid = (await getBatch(session.metadata.batch_id)).filter((x) => x.status === "awaiting_payment" && (!listed.length || listed.includes(x.id)));
     const due = unpaid.reduce((t, x) => t + x.price_cents, 0);
     if (due !== session.amount_total) console.warn(`batch ${session.metadata.batch_id}: paid ${session.amount_total}, unpaid orders total ${due}; check in /admin`);
+    if (!unpaid.length) return null;
     for (const x of unpaid) {
       const paid = await setStatus(x.id, "paid", undefined, {
         stripe_payment: typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id,
@@ -192,6 +211,13 @@ export async function handleWebhook(raw: Buffer, signature: string | undefined) 
 }
 
 // Belt and braces for when the webhook is missing or slow: the success redirect verifies the session itself.
+// A piece taken out of a cart: close the checkout that was opened with it (the latest one is all we keep), so an open
+// tab can't pay for something that is no longer in the cart. Best effort; an older tab's session lasts up to an hour.
+export async function expireCheckout(o: Pick<OrderRow, "id" | "stripe_session">) {
+  if (!stripe || !o.stripe_session) return;
+  await stripe.checkout.sessions.expire(o.stripe_session).catch((e) => console.warn(`expire checkout for ${o.id}: ${(e as Error).message}`));
+}
+
 export async function confirmBatchFromRedirect(batchId: string, sessionId: string) {
   if (!stripe) return;
   const session = await stripe.checkout.sessions.retrieve(sessionId);

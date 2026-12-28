@@ -15,8 +15,8 @@ import { QUICK_EXAMPLE, QUICK_PARAMS } from "./quick.ts";
 import { page, setFooterLinks } from "./layout.ts";
 import { WEBMCP_JS } from "./webmcp.ts";
 import { PREVIEW_IMAGES, previewPng } from "./preview-image.ts";
-import { getBatch, getOrder, groupLines, MAX_RECIPIENTS, priceLines, publicOrder, type OrderRow } from "./orders.ts";
-import { checkoutFor, checkoutUrlFor, confirmBatchFromRedirect, confirmFromRedirect, embeddedCheckout, embeddedSecretFor, type CheckoutTheme } from "./payments.ts";
+import { getBatch, getOrder, groupLines, MAX_RECIPIENTS, priceLines, publicOrder, removeFromCart, sameDesign, type OrderRow } from "./orders.ts";
+import { checkoutFor, checkoutUrlFor, confirmBatchFromRedirect, confirmFromRedirect, embeddedCheckout, embeddedSecretFor, expireCheckout, type CheckoutTheme } from "./payments.ts";
 import { deliveredDate } from "./email.ts";
 import { addressBlock, esc, printSheet, THEMES } from "./render.ts";
 import { adConversionFrame, adConversionPage } from "./analytics.ts";
@@ -151,14 +151,32 @@ function againHref(o: OrderRow) {
   return `/send/${kind}?${q}`;
 }
 
+// The cart (Ryan, 2026-12-27: "add another letter" or go to checkout, so several pieces are paid at once). A cart is a
+// group (batch_id) whose pieces can differ; orders.ts planCart explains how an order joins one. The links below open
+// the form with ?cart=<group or first order id>; the form sends it back as X-Cart when it creates the order.
+const kindWord = (o: OrderRow) => (EXTRA_SERVICE[o.product] ? "certified letter" : isLetter(o.product) ? "letter" : "postcard");
+const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
+// A group is shown as a cart unless it is one design sent to several people (made from one request).
+const isCart = (orders: OrderRow[]) => orders.length === 1 || !sameDesign(orders);
+// The same kind of mail again, with the sender's address and email filled in; `path` "/send" lets them pick a kind.
+function addHref(o: OrderRow, path?: string) {
+  const again = againHref(o);
+  return `${path ? path + again.slice(again.indexOf("?")) : again}&cart=${o.batch_id ?? o.id}`;
+}
+// Edit a piece that is in a cart: the form prefilled from it; the order it creates takes this one's place.
+const cartEditHref = (o: OrderRow) => `${editHref(o)}&cart=${o.batch_id}&replaces=${o.id}`;
+const addAnother = (o: OrderRow) =>
+  `<a class="btn alt" href="${esc(addHref(o))}" style="justify-content:center">Add another ${kindWord(o)}</a><span class="soft" style="font-size:.85rem;text-align:center">Sending more than one? Add each piece, then pay for them all at once. <a href="${esc(addHref(o, "/send"))}">Add a different kind of mail</a>.</span>`;
+
 // Same tab as the form: Back returns to it (restored from memory or from the saved draft); otherwise the draft, if this
 // tab has one, beats the link. Once an order is paid, this tab's drafts are cleared so the next order starts empty.
 const EDIT_JS = `<script>(function () {
   var links = document.querySelectorAll("a.editOrder");
-  if (!links.length) { try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf("sp_draft:") === 0) sessionStorage.removeItem(k); }); } catch (e) {} return; }
+  if (!links.length) { try { Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf("sp_draft:") === 0 || k.indexOf("sp_made:") === 0) sessionStorage.removeItem(k); }); } catch (e) {} return; }
   links.forEach(function (a) { a.addEventListener("click", function (e) {
     var path = new URL(a.href).pathname;
     try { var r = new URL(document.referrer); if (r.origin === location.origin && r.pathname === path && history.length > 1) { e.preventDefault(); history.back(); return; } } catch (x) {}
+    if (a.dataset.nodraft) return;
     try { if (sessionStorage.getItem("sp_draft:" + path)) { e.preventDefault(); location.href = path; } } catch (x) {}
   }); });
 })();</script>`;
@@ -272,6 +290,11 @@ web.get("/o/:id", async (req, res) => {
   if (!o) return res.status(404).send(page("Not found", `<section><h1>No such order</h1></section>`, { noindex: true }));
   const p = publicOrder(o);
   const paid = o.status !== "awaiting_payment";
+  // An unpaid piece in a group: is the group a cart (pieces can be edited and added), and what is still to pay?
+  const group = !paid && o.batch_id ? await getBatch(o.batch_id) : [];
+  const cart = group.length > 0 && isCart(group);
+  const due = group.filter((x) => x.status === "awaiting_payment");
+  const editLink = cart ? `href="${esc(cartEditHref(o))}" data-nodraft="1"` : `href="${esc(editHref(o))}"`;
   // Back from Stripe Checkout and paid: report it to OpenAI ads if this visitor came from one (analytics.ts).
   const adFrame = req.query.session_id && PAID_STATES.has(o.status) ? adConversionFrame(req.headers.cookie, o.id, o.price_cents) : "";
   if (paid) return res.send(page(`Order ${o.id} — ${BRAND}`, `<style>${TRACK_CSS}</style><section class="op-sec">${paidOrderSection(o, p)}${EDIT_JS}${adFrame}</section>`, { noindex: true }));
@@ -279,7 +302,7 @@ web.get("/o/:id", async (req, res) => {
     page(
       `Order ${o.id} — ${BRAND}`,
       `<style>${STEPPER_CSS}</style><style>.receipt { display: grid; gap: 10px; max-width: 420px; padding: 22px 24px; } .receipt .rl { display: flex; justify-content: space-between; gap: 16px; font-size: .95rem; } .receipt .rl span:last-child { font-variant-numeric: tabular-nums; } .receipt .off { color: var(--green); } .receipt .rt { border-top: 1px solid var(--rule); padding-top: 10px; font-weight: 600; font-size: 1.05rem; }</style>
-      <section${paid ? "" : ' class="flow"'}>${o.status === "awaiting_payment" ? `<div class="toprow">${o.batch_id ? "" : `<a class="back-link editOrder" href="${esc(editHref(o))}">← Back to edit</a>`}${stepNav(kindOf(o), 3)}</div>` : `<span class="eyebrow">Order ${esc(o.id)}</span>`}
+      <section${paid ? "" : ' class="flow"'}>${o.status === "awaiting_payment" ? `<div class="toprow">${o.batch_id && !cart ? "" : `<a class="back-link editOrder" ${editLink}>← Back to edit</a>`}${stepNav(kindOf(o), 3)}</div>` : `<span class="eyebrow">Order ${esc(o.id)}</span>`}
         <h1>${esc(p.product_name)} to ${esc(o.to_address.name)}</h1>
         ${paid ? orderTracker(o) : ""}
         ${o.free_offer ? `<p><span class="pill ok">Free</span> Your first postcard is on us.</p>` : ""}
@@ -289,9 +312,11 @@ web.get("/o/:id", async (req, res) => {
           ${priceLines(o).map((l) => `<div class="rl${l.kind === "discount" ? " off" : ""}"><span>${esc(l.label)}</span><span>${l.cents < 0 ? "−" : ""}$${(Math.abs(l.cents) / 100).toFixed(2)}</span></div>`).join("")}
           <div class="rl rt"><span>Total${paid ? " paid" : ""}</span><span>${esc(p.price.display)}</span></div>
           ${o.status === "awaiting_payment" && o.batch_id
-            ? `<a class="btn" href="/b/${esc(o.batch_id)}" style="justify-content:center">Pay for the whole group</a><span class="soft" style="font-size:.85rem;text-align:center">This piece is part of a group sent to several people, paid together in one checkout.</span>`
+            ? cart
+              ? `<a class="btn" href="/b/${esc(o.batch_id)}" style="justify-content:center">Go to checkout: ${pieces(due.length)}, ${money(due.reduce((t, x) => t + x.price_cents, 0))}</a><span class="soft" style="font-size:.85rem;text-align:center">This piece is in your cart. You check the list, then pay for everything in it at once.</span>${addAnother(o)}`
+              : `<a class="btn" href="/b/${esc(o.batch_id)}" style="justify-content:center">Pay for the whole group</a><span class="soft" style="font-size:.85rem;text-align:center">This piece is part of a group sent to several people, paid together in one checkout.</span>`
             : o.status === "awaiting_payment"
-            ? `<a class="btn" href="/o/${esc(o.id)}/pay" style="justify-content:center">Pay ${esc(p.price.display)}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe. ${AGREE_HTML}</span>`
+            ? `<a class="btn" href="/o/${esc(o.id)}/pay" style="justify-content:center">Pay ${esc(p.price.display)}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe. ${AGREE_HTML}</span>${addAnother(o)}`
             : ""}</div>
         ${PAID_STATES.has(o.status) ? trustpilotCard() : ""}
         <div class="grid">
@@ -300,8 +325,8 @@ web.get("/o/:id", async (req, res) => {
         </div>
         ${paid ? "" : `<h2>Print preview</h2>
         <iframe src="/o/${esc(o.id)}/preview${paid ? "" : "?fit=1"}" title="Print preview" style="width:100%;height:${Math.round((isLetter(o.product) ? 1150 : postcardSpec(o.product).h >= 6 ? 1250 : 900) * (paid ? 1 : Math.min(1, 680 / ((isLetter(o.product) ? 8.5 : postcardSpec(o.product).w + 0.25) * 96 + 40))))}px;border:1px solid var(--rule);border-radius:10px;background:#e9e7e2"></iframe>`}
-        <p class="soft">Something wrong? ${o.status === "awaiting_payment" ? (o.batch_id ? `<a href="/send">Start a new order</a>. Unpaid orders are never mailed.` : `<a class="editOrder" href="${esc(editHref(o))}">Go back and edit</a>. Unpaid orders are never mailed.`) : o.status === "paid" ? `Email ${esc(SUPPORT_EMAIL)} with your order id before it's printed.` : `Email ${esc(SUPPORT_EMAIL)} with your order id.`}</p>
-        ${o.batch_id && o.status === "awaiting_payment" ? "" : EDIT_JS}${adFrame}
+        <p class="soft">Something wrong? ${o.status === "awaiting_payment" ? (o.batch_id && !cart ? `<a href="/send">Start a new order</a>. Unpaid orders are never mailed.` : `<a class="editOrder" ${editLink}>Go back and edit</a>. Unpaid orders are never mailed.`) : o.status === "paid" ? `Email ${esc(SUPPORT_EMAIL)} with your order id before it's printed.` : `Email ${esc(SUPPORT_EMAIL)} with your order id.`}</p>
+        ${o.batch_id && !cart && o.status === "awaiting_payment" ? "" : EDIT_JS}${adFrame}
       </section>`,
       { noindex: true },
     ),
@@ -465,25 +490,47 @@ function batchPage(id: string, orders: OrderRow[], adFrame = "") {
   const due = unpaid.reduce((t, o) => t + o.price_cents, 0);
   const lines = groupLines(unpaid.length ? unpaid : orders);
   const total = (unpaid.length ? unpaid : orders).reduce((t, o) => t + o.price_cents, 0);
+  // A cart lists each piece with what it is and its price; while it is unpaid, each can be edited or removed.
+  const cart = isCart(orders);
+  const last = unpaid[unpaid.length - 1];
+  const place = (o: OrderRow) => esc([o.to_address.city, o.to_address.state].filter(Boolean).join(", "));
+  const cartRow = (o: OrderRow) => `<div class="it"><a href="/o/${esc(o.id)}"><b>${esc(PRODUCTS[o.product].name)} to ${esc(o.to_address.name)}</b><br><small>${place(o)} · ${money(o.price_cents)}</small></a>${
+    o.status === "awaiting_payment"
+      ? `<span class="acts"><a href="/o/${esc(o.id)}">Preview</a><a href="${esc(cartEditHref(o))}">Edit</a><form method="post" action="/o/${esc(o.id)}/remove"><button type="submit">Remove</button></form></span>`
+      : `<a class="st" href="/o/${esc(o.id)}">${STATUS_WORD[o.status] ?? esc(o.status)} · see it →</a>`}</div>`;
   return page(
-    `${n} × ${name} — ${BRAND}`,
-    `<style>${RECEIPT_CSS} .who { display: grid; gap: 0; max-width: 760px; } .who a { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; } .who a:hover b { color: var(--green); } .who small { color: var(--soft); } .who .st { font: 500 .78rem var(--f-mono); color: var(--faint); white-space: nowrap; }</style>
-    <section${unpaid.length ? ' class="flow"' : ""}>${unpaid.length ? `<style>${STEPPER_CSS}</style><div class="toprow"><a class="back-link editOrder" href="${formPath(first)}">← Back to edit</a>${stepNav(kindOf(first), 3)}</div>` : ""}<span class="eyebrow">Group ${esc(id)}</span>
-      <h1>${n} × ${esc(name)}</h1>
-      <p class="soft">One design, mailed separately to each person below${first.express ? " by express" : ""}. Every piece gets its own order page and tracking.</p>
+    cart ? `${unpaid.length ? "Your cart" : "Your order"}: ${pieces(n)} — ${BRAND}` : `${n} × ${name} — ${BRAND}`,
+    `<style>${RECEIPT_CSS} .who { display: grid; gap: 0; max-width: 760px; } .who a { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; } .who a:hover b { color: var(--green); } .who small { color: var(--soft); } .who .st { font: 500 .78rem var(--f-mono); color: var(--faint); white-space: nowrap; }
+    .who .it { display: flex; justify-content: space-between; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--rule); } .who .it > a { display: block; padding: 0; border: 0; }
+    .who .acts { display: flex; align-items: center; gap: 14px; font-size: .9rem; } .who .acts a { display: inline; padding: 0; border: 0; color: var(--green); font-weight: 500; } .who .acts form { margin: 0; }
+    .who .acts button { font: inherit; font-weight: 500; color: var(--soft); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; } .who .acts button:hover { color: var(--ink); }</style>
+    <section${unpaid.length ? ' class="flow"' : ""}>${unpaid.length ? `<style>${STEPPER_CSS}</style><div class="toprow">${cart ? `<a class="back-link" href="/o/${esc(last.id)}">← Back to preview</a>` : `<a class="back-link editOrder" href="${formPath(first)}">← Back to edit</a>`}${stepNav(kindOf(cart ? last : first), 3)}</div>` : ""}<span class="eyebrow">${cart ? (unpaid.length ? "Cart" : "Order") : "Group"} ${esc(id)}</span>
+      <h1>${cart ? `${unpaid.length ? "Your cart" : "Your order"}: ${pieces(n)}` : `${n} × ${esc(name)}`}</h1>
+      <p class="soft">${cart ? "Each piece below is printed and mailed on its own, and has its own order page." : `One design, mailed separately to each person below${first.express ? " by express" : ""}. Every piece gets its own order page and tracking.`}</p>
       <div class="card receipt"><span class="eyebrow">${unpaid.length ? "Order summary" : "Receipt"}</span>
         ${lines.map((l) => `<div class="rl${l.kind === "discount" ? " off" : ""}"><span>${esc(l.label)}${l.qty > 1 ? ` × ${l.qty}` : ""}</span><span>${money(l.cents * l.qty)}</span></div>`).join("")}
         <div class="rl rt"><span>Total${unpaid.length ? "" : " paid"}</span><span>${money(total)}</span></div>
-        ${unpaid.length ? `<a class="btn" href="/b/${esc(id)}/pay" style="justify-content:center">Pay ${money(due)} for ${unpaid.length === n ? `all ${n}` : `${unpaid.length} of ${n}`}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe. ${AGREE_HTML}</span>` : ""}
+        ${unpaid.length ? `<a class="btn" href="/b/${esc(id)}/pay" style="justify-content:center">Pay ${money(due)} for ${unpaid.length === n ? (n === 1 ? "1 piece" : `all ${n}`) : `${unpaid.length} of ${n}`}</a><span class="soft" style="font-size:.85rem;text-align:center">Printing and postage included. Nothing is printed until you pay. Secure checkout by Stripe. ${AGREE_HTML}</span>${addAnother(last)}` : ""}
       </div>
       ${unpaid.length === 0 && orders.some((o) => PAID_STATES.has(o.status)) ? `<div style="margin-top:20px">${trustpilotCard()}</div>` : ""}
-      <h2 style="margin-top:28px">Recipients</h2>
-      ${EDIT_JS}
-      <div class="who">${orders.map((o) => `<a href="/o/${esc(o.id)}"><span><b>${esc(o.to_address.name)}</b><br><small>${esc([o.to_address.city, o.to_address.state].filter(Boolean).join(", "))}</small></span><span class="st">${STATUS_WORD[o.status] ?? esc(o.status)} · see preview →</span></a>`).join("")}</div>${adFrame}
+      <h2 style="margin-top:28px">${cart ? (unpaid.length ? "In your cart" : "In this order") : "Recipients"}</h2>
+      ${cart && unpaid.length ? "" : EDIT_JS}
+      <div class="who">${cart ? orders.map(cartRow).join("") : orders.map((o) => `<a href="/o/${esc(o.id)}"><span><b>${esc(o.to_address.name)}</b><br><small>${esc([o.to_address.city, o.to_address.state].filter(Boolean).join(", "))}</small></span><span class="st">${STATUS_WORD[o.status] ?? esc(o.status)} · see preview →</span></a>`).join("")}</div>${adFrame}
     </section>`,
     { noindex: true },
   );
 }
+
+// "Remove" on the cart page: the piece is cancelled (it was never paid for) and leaves the cart.
+web.post("/o/:id/remove", async (req, res) => {
+  const o = await getOrder(String(req.params.id));
+  if (!o) return res.status(404).send("No such order");
+  const batch = o.batch_id;
+  if (!batch || o.status !== "awaiting_payment") return res.redirect(303, `/o/${o.id}`);
+  await expireCheckout(o);
+  await removeFromCart(o.id);
+  res.redirect(303, (await getBatch(batch)).length ? `/b/${batch}` : "/send");
+});
 
 web.get("/b/:id", async (req, res) => {
   const id = String(req.params.id);
@@ -505,13 +552,13 @@ web.get("/b/:id/pay", async (req, res) => {
     return res.send(
       payPage({
         kind: kindOf(unpaid[0]),
-        title: `Pay for group ${id} — ${BRAND}`,
-        eyebrow: `Group ${id}`,
-        heading: `${unpaid.length === orders.length ? orders.length : `${unpaid.length} of ${orders.length}`} × ${name}`,
+        title: `Pay for ${isCart(orders) ? "cart" : "group"} ${id} — ${BRAND}`,
+        eyebrow: `${isCart(orders) ? "Cart" : "Group"} ${id}`,
+        heading: isCart(orders) ? `${pieces(unpaid.length)} of mail` : `${unpaid.length === orders.length ? orders.length : `${unpaid.length} of ${orders.length}`} × ${name}`,
         lines: groupLines(unpaid).map((l) => ({ label: `${l.label}${l.qty > 1 ? ` × ${l.qty}` : ""}`, cents: l.cents * l.qty, off: l.kind === "discount" })),
         total: unpaid.reduce((t, o) => t + o.price_cents, 0),
         back: `/b/${id}`,
-        backLabel: "Back to preview",
+        backLabel: isCart(orders) ? "Back to your cart" : "Back to preview",
       }),
     );
   }

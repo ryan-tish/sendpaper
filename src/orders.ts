@@ -288,6 +288,9 @@ type CreateInput = {
   express?: boolean;
   return_to_sendpaper?: boolean;
   batch_id?: string;
+  // A cart on the website (2026-12-27): this order joins the cart's group, and `to` is still checked (in a group made
+  // from one request, batch_id, the recipients were checked together beforehand).
+  cart_id?: string;
 };
 
 // Idempotency keys are shared by every caller (there are no accounts), so a key alone must never open an order: it
@@ -406,6 +409,7 @@ export async function createGroupOrders(
   key?: string,
   sendAnyway = false,
   ctx: CheckContext = {},
+  cartId?: string, // the website's cart: the new orders join this group instead of starting one
 ): Promise<{ batchId: string; orders: OrderRow[]; existing: boolean }> {
   // A reused key: the earlier group must fit inside this one, or its page would show this caller other recipients.
   // (Each order's details are compared in createOrder, earlier ones first, before anything new is written.)
@@ -417,7 +421,7 @@ export async function createGroupOrders(
   }
   // Every recipient is checked before the first order is written, so a bad address never leaves half a group behind.
   const overrides = await assertDeliverable(recipients.map((address, i) => ({ field: `recipients.${i}`, address })), { ctx, sentAnyway: sendAnyway });
-  let batchId = newId("batch"), existing = false;
+  let batchId = cartId ?? newId("batch"), existing = false;
   const orders: OrderRow[] = [];
   for (const [i, to] of recipients.entries()) {
     const r = await make(to, key ? `${key}:${i}` : undefined, batchId);
@@ -429,6 +433,52 @@ export async function createGroupOrders(
     if (o) await saveOverride(o.id, [f]);
   }
   return { batchId, orders: existing ? await getBatch(batchId) : orders, existing };
+}
+
+// The website's cart (Ryan, 2026-12-27: "add a letter to a cart", so several different pieces are paid in one
+// checkout). A cart IS a group (batch_id): the first order gets a group id when a second piece is added. Unlike a
+// group made from one request, its orders can differ, so anything that says "one design" must ask sameDesign() first.
+export const sameDesign = (orders: Pick<OrderRow, "product" | "express" | "content">[]) =>
+  orders.every((o) => o.product === orders[0].product && Boolean(o.express) === Boolean(orders[0].express) && JSON.stringify(canonical(o.content)) === JSON.stringify(canonical(orders[0].content)));
+
+const ID_RE = /^(ord|batch)_[0-9a-z]{16}$/;
+export type CartPlan = { batchId?: string; adopt?: string; replace?: string; size: number };
+// Where a new website order goes. `cartRef` is the cart's group id, or the id of an unpaid order to start a cart with.
+// `replacesRef` is the unpaid order this one is an edit of (Back to the form, change it, submit again): the new order
+// takes its place. Anything that is unknown or already paid is ignored, and the order is made on its own.
+export async function planCart(cartRef?: string, replacesRef?: string): Promise<CartPlan> {
+  const ok = (s?: string) => (s && ID_RE.test(s) ? s : undefined);
+  const old = ok(replacesRef)?.startsWith("ord_") ? await getOrder(replacesRef!) : null;
+  const replace = old && old.status === "awaiting_payment" ? old : null;
+  const ref = ok(cartRef) ?? replace?.batch_id ?? undefined;
+  const plan: CartPlan = { replace: replace?.id, size: 0 };
+  if (!ref) return plan;
+  if (ref.startsWith("batch_")) {
+    const orders = await getBatch(ref);
+    if (orders.some((o) => o.status === "awaiting_payment")) { plan.batchId = ref; plan.size = orders.length; }
+    return plan;
+  }
+  const first = await getOrder(ref);
+  if (!first || first.status !== "awaiting_payment" || first.id === replace?.id) return plan;
+  if (first.batch_id) { plan.batchId = first.batch_id; plan.size = (await getBatch(first.batch_id)).length; }
+  else { plan.batchId = newId("batch"); plan.adopt = first.id; plan.size = 1; }
+  return plan;
+}
+
+// After the new order exists: the cart's first order joins the group, and a replaced order leaves it.
+export async function settleCart(plan: CartPlan) {
+  if (plan.adopt && plan.batchId)
+    await pool.query("UPDATE orders SET batch_id = $2 WHERE id = $1 AND batch_id IS NULL AND status = 'awaiting_payment'", [plan.adopt, plan.batchId]);
+  if (plan.replace) await removeFromCart(plan.replace, "replaced by an edited order");
+}
+
+// Takes an unpaid order out of its cart: cancelled (never mailed, never charged) and no longer listed in the group.
+export async function removeFromCart(id: string, note = "removed from the cart by the customer") {
+  const o = await getOrder(id);
+  if (!o || o.status !== "awaiting_payment") return null;
+  const gone = await setStatus(id, "cancelled", note);
+  await pool.query("UPDATE orders SET batch_id = NULL WHERE id = $1 AND status = 'cancelled'", [id]);
+  return gone;
 }
 
 export function batchSummary(batchId: string, orders: OrderRow[]) {
@@ -486,7 +536,7 @@ export async function createOrder(input: CreateInput): Promise<{ order: OrderRow
       input.analytics_id?.slice(0, 120) ?? null,
       discount,
       Boolean(input.express),
-      input.batch_id ?? null,
+      input.batch_id ?? input.cart_id ?? null,
       input.utm ?? null,
       returnToUs,
       input.idempotency_key ? inputHash(input) : null,
