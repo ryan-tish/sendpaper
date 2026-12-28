@@ -169,29 +169,3 @@ ${addrLines(256)}${placeholder(256, [140, 200, 150, 120])}
 <circle cx="589" cy="292" r="44" fill="none" stroke="#a9bfb2" stroke-width="1.2" stroke-dasharray="5 4"/>
 ${callout(1, 46, 150)}${callout(2, 46, 276)}${callout(3, 648, 100)}${callout(4, 648, 292)}
 </svg>`;
-
-// The Sunday rule, drawn from USPS's own example (2026-12-27, /how-long-does-first-class-mail-take): a letter with a
-// 3-day service standard mailed on Friday is expected Monday; mailed on Saturday, the Sunday isn't counted and it is
-// expected Wednesday (usps.com/service-standards). Six day columns, two rows.
-const DAYS = ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
-type DayCell = "mailed" | "skip" | "due" | number | null;
-const dayCell = (col: number, y: number, c: DayCell) => {
-  const x = 184 + col * 80, mid = x + 36;
-  if (c === null) return `<rect x="${x}" y="${y}" width="72" height="60" rx="6" fill="none" stroke="#e3e8e4" stroke-width="1.2"/>`;
-  if (c === "mailed") return `<rect x="${x}" y="${y}" width="72" height="60" rx="6" fill="${INK}"/><text x="${mid}" y="${y + 36}" text-anchor="middle" font-size="14" font-weight="600" fill="#fff">Mailed</text>`;
-  if (c === "skip") return `<rect x="${x}" y="${y}" width="72" height="60" rx="6" fill="#f1efe8" stroke="#b9b4a5" stroke-width="1.2" stroke-dasharray="4 3"/><text x="${mid}" y="${y + 29}" text-anchor="middle" font-size="12" fill="${MUTED}">Not</text><text x="${mid}" y="${y + 45}" text-anchor="middle" font-size="12" fill="${MUTED}">counted</text>`;
-  if (c === "due") return `<rect x="${x}" y="${y}" width="72" height="60" rx="6" fill="${G}"/><text x="${mid}" y="${y + 28}" text-anchor="middle" font-size="12" fill="#fff">Day 3</text><text x="${mid}" y="${y + 46}" text-anchor="middle" font-size="14" font-weight="600" fill="#fff">Expected</text>`;
-  return `<rect x="${x}" y="${y}" width="72" height="60" rx="6" fill="#fff" stroke="#c9d3cd" stroke-width="1.5"/><text x="${mid}" y="${y + 36}" text-anchor="middle" font-size="14" fill="${INK}">Day ${c}</text>`;
-};
-const dayRow = (y: number, l1: string, l2: string, cells: DayCell[]) =>
-  `<text x="24" y="${y + 27}" font-size="15" font-weight="600" fill="${INK}">${l1}</text><text x="24" y="${y + 46}" font-size="12.5" fill="${MUTED}">${l2}</text>${cells.map((c, i) => dayCell(i, y, c)).join("")}`;
-
-export const SUNDAY_RULE_SVG = `<svg viewBox="0 0 680 290" xmlns="http://www.w3.org/2000/svg" ${FONT} role="img" aria-labelledby="sun-t">
-<title id="sun-t">Chart of when a letter with a 3-day USPS delivery standard is expected, mailed on Friday and on Saturday</title>
-<rect x="1" y="1" width="678" height="288" rx="8" fill="#fbfaf6" stroke="#c9d3cd" stroke-width="1.5"/>
-<text x="24" y="36" font-size="15" font-weight="600" fill="${INK}">A letter with a 3-day USPS standard</text>
-${DAYS.map((d, i) => `<text x="${220 + i * 80}" y="72" text-anchor="middle" font-size="13" font-weight="600" letter-spacing="1" fill="${d === "Sun" ? "#a2543a" : MUTED}">${d.toUpperCase()}</text>`).join("")}
-${dayRow(88, "Mailed Friday", "Sunday counts", ["mailed", 1, 2, "due", null, null])}
-${dayRow(168, "Mailed Saturday", "Sunday is skipped", [null, "mailed", "skip", 1, 2, "due"])}
-<text x="24" y="264" font-size="12.5" fill="${MUTED}">The same goes for a holiday when you mail the day before it.</text>
-</svg>`;
