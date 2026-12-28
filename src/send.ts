@@ -18,7 +18,11 @@ export const STEPPER_CSS = `.toprow { display: flex; align-items: center; gap: 1
 .back-link:hover { color: var(--ink); }
 @media (max-width: 640px) { .stepper > span:not(.on) .lbl { display: none; } .stepper i { width: 12px; } }
 section.flow { max-width: 680px; width: 100%; margin-inline: auto; padding-block: 28px 0; gap: 24px; }
-section.flow h1 { font-size: clamp(1.75rem, 3.6vw, 2.2rem); letter-spacing: -0.025em; }`;
+section.flow h1 { font-size: clamp(1.75rem, 3.6vw, 2.2rem); letter-spacing: -0.025em; }
+.cartbar { display: flex; justify-content: flex-end; margin-bottom: -8px; }
+.cartchip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--green); border-radius: 999px; background: var(--tint); color: var(--green); font: 600 .9rem var(--f-ui); text-decoration: none; }
+.cartchip:hover { color: var(--ink); border-color: var(--ink); }
+.cartchip svg { width: 18px; height: 18px; flex: none; }`;
 // Postcards have a step before the others (Ryan, 2026-12-26: "make the design its own step"): Design, the picture on
 // the front. `current` keeps its meaning for every caller (1 = the letter or message … 4 = pay); 0 is the design step.
 // Ids stay st1…st4 for those, st0 for Design, so the numbers shown shift by one on postcards.
@@ -340,7 +344,8 @@ export function sendChooser() {
   );
 }
 
-export function sendPage(initial: string, fixed: SendKind) {
+// cartLink: the cart this piece will be added to (web.ts cartLink), shown at the top right so it is never out of sight.
+export function sendPage(initial: string, fixed: SendKind, cartLink = "") {
   // The page is for one kind; a product from an old link only refines it (a size, or certified + return receipt).
   let asked: ProductId = initial in PRODUCTS ? (initial as ProductId) : "postcard_4x6";
   if (fixed === "postcard" && isLetter(asked)) asked = "postcard_4x6";
@@ -380,7 +385,7 @@ export function sendPage(initial: string, fixed: SendKind) {
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&amp;family=Inter:wght@400;600&amp;display=swap">
     <div class="send" id="sendWrap">
       <form id="f" class="form" novalidate>
-        <div class="toprow"><a class="back-link" id="backLink" href="/send">← Send something else</a><button type="button" class="back-link linkbtn" id="backToContent" hidden>← Back to your ${fixed === "postcard" ? "postcard" : "letter"}</button>
+        ${cartLink}<div class="toprow"><a class="back-link" id="backLink" href="/send">← Send something else</a><button type="button" class="back-link linkbtn" id="backToContent" hidden>← Back to your ${fixed === "postcard" ? "postcard" : "letter"}</button>
           ${stepNav(fixed === "postcard" ? "postcard" : "letter", fixed === "postcard" ? 0 : 1)}</div>
         <h1 id="h1">${fixed === "postcard" ? "Pick a design" : info.h1}</h1>
         <input type="radio" name="kind" value="${fixed}" checked hidden>

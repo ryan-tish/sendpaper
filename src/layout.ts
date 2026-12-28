@@ -58,6 +58,8 @@ pre code { border: 0; padding: 0; background: none; }
 .offer-banner { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; border: 1px solid var(--green-line); background: var(--green-soft); border-radius: 12px; padding: 12px 16px; }
 .btn.alt { background: var(--card); color: var(--ink); border-color: var(--rule); }
 .btn.alt:hover { border-color: var(--faint); opacity: 1; }
+.btn.add { background: var(--tint); color: var(--green); border-color: var(--green); }
+.btn.add:hover { background: var(--green); color: var(--btn-fg); opacity: 1; }
 .btn:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 section { padding-block: 96px 0; display: grid; gap: 36px; }
 @media (max-width: 720px) { section { padding-block: 64px 0; gap: 28px; } }

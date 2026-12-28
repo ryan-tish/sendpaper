@@ -104,7 +104,7 @@ web.get("/send", async (req, res) => {
 web.get("/send/:kind", async (req, res, next) => {
   const kind = req.params.kind as SendKind;
   if (!SEND_KINDS.includes(kind)) return next();
-  res.send(sendPage(String(req.query.product ?? ""), kind));
+  res.send(sendPage(String(req.query.product ?? ""), kind, req.query.cart ? await cartLink(String(req.query.cart)) : ""));
 });
 
 // "Go back and edit" on an unpaid order (2026-11-21, the Back-button fix): the order's form page, prefilled from the
@@ -166,8 +166,28 @@ function addHref(o: OrderRow, path?: string) {
 }
 // Edit a piece that is in a cart: the form prefilled from it; the order it creates takes this one's place.
 const cartEditHref = (o: OrderRow) => `${editHref(o)}&cart=${o.batch_id}&replaces=${o.id}`;
+// The cart, at the top right of the form while a piece is being added to it (Ryan, 2026-12-28: after "Add another" the
+// form looked blank, "with no way to see what was already in my cart"). `ref` is the form's ?cart= value: a group id, or
+// the id of the first order. Only unpaid pieces count; anything else shows nothing.
+const CART_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h7.9a1.5 1.5 0 0 0 1.5-1.2L20 7H6.2"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg>`;
+async function cartLink(ref: string): Promise<string> {
+  try {
+    let orders = /^[A-Za-z0-9_-]{4,64}$/.test(ref) ? await getBatch(ref) : [];
+    if (!orders.length) {
+      const o = /^[A-Za-z0-9_-]{4,64}$/.test(ref) ? await getOrder(ref) : null;
+      orders = o ? (o.batch_id ? await getBatch(o.batch_id) : [o]) : [];
+    }
+    const unpaid = orders.filter((o) => o.status === "awaiting_payment");
+    if (!unpaid.length) return "";
+    const first = unpaid[0]!, href = first.batch_id ? `/b/${first.batch_id}` : `/o/${first.id}`;
+    return `<div class="cartbar"><a class="cartchip" href="${esc(href)}" aria-label="See your cart">${CART_ICON}Cart: ${pieces(unpaid.length)} · ${money(unpaid.reduce((t, o) => t + o.price_cents, 0))}</a></div>`;
+  } catch (e) {
+    console.error(e);
+    return "";
+  }
+}
 const addAnother = (o: OrderRow) =>
-  `<a class="btn alt" href="${esc(addHref(o))}" style="justify-content:center">Add another ${kindWord(o)}</a><span class="soft" style="font-size:.85rem;text-align:center">Sending more than one? Add each piece, then pay for them all at once. <a href="${esc(addHref(o, "/send"))}">Add a different kind of mail</a>.</span>`;
+  `<a class="btn add" href="${esc(addHref(o))}" style="justify-content:center">Add another ${kindWord(o)}</a><span class="soft" style="font-size:.85rem;text-align:center">Sending more than one? Add each piece, then pay for them all at once. <a href="${esc(addHref(o, "/send"))}">Add a different kind of mail</a>.</span>`;
 
 // A business account's mail (accounts.ts) is paid from its balance: this replaces the card Pay button. `ref` is the
 // order id or the cart id. Someone who isn't signed in as the owner is asked to sign in (the page itself stays
@@ -430,7 +450,7 @@ function payPage(o: { kind: "letter" | "postcard"; title: string; eyebrow: strin
       <div class="pay">
         <aside>
           <div class="card receipt"><span class="eyebrow">${esc(o.eyebrow)}</span>
-            <h2 style="font-size:1.15rem">${esc(o.heading)}</h2>
+            ${o.heading ? `<h2 style="font-size:1.15rem">${esc(o.heading)}</h2>` : ""}
             ${o.lines.map((l) => `<div class="rl${l.off ? " off" : ""}"><span>${esc(l.label)}</span><span>${money(l.cents)}</span></div>`).join("")}
             <div class="rl rt"><span>Total</span><span>${money(o.total)}</span></div>
           </div>
@@ -492,7 +512,8 @@ const PAID_STATES = new Set(["paid", "printing", "mailed"]);
 // After checkout (Ryan, 2026-12-13): ask for a Trustpilot review on the paid order and group pages. Worded neutrally on
 // purpose: Trustpilot's guidelines forbid asking only for positive reviews. Reviews from this public link aren't marked
 // Verified; the Verified ones come from Trustpilot's own email invitation (email.ts claimTrustpilotInvite).
-const TRUSTPILOT_CSS = `.tp-card { display: grid; gap: 8px; max-width: 420px; } .tp-card p { margin: 0; }`;
+// Same width as the receipt above it (RECEIPT_CSS).
+const TRUSTPILOT_CSS = `.tp-card { display: grid; gap: 8px; max-width: 460px; } .tp-card p { margin: 0; }`;
 function trustpilotCard(heading = `Like using ${BRAND}?`) {
   return `<style>${TRUSTPILOT_CSS}</style><div class="card tp-card"><b>${esc(heading)}</b>
     <p class="soft">We're a small team, and a quick review on Trustpilot helps other people find us. Tell them how it went.</p>
@@ -514,13 +535,13 @@ function batchPage(id: string, orders: OrderRow[], adFrame = "", viewer: Account
       ? `<span class="acts"><a href="/o/${esc(o.id)}">Preview</a><a href="${esc(cartEditHref(o))}">Edit</a><form method="post" action="/o/${esc(o.id)}/remove"><button type="submit">Remove</button></form></span>`
       : `<a class="st" href="/o/${esc(o.id)}">${STATUS_WORD[o.status] ?? esc(o.status)} · see it →</a>`}</div>`;
   return page(
-    cart ? `${unpaid.length ? "Your cart" : "Your order"}: ${pieces(n)} — ${BRAND}` : `${n} × ${name} — ${BRAND}`,
+    cart ? `${unpaid.length ? "Your cart" : "Your order"} — ${BRAND}` : `${n} × ${name} — ${BRAND}`,
     `<style>${RECEIPT_CSS} .who { display: grid; gap: 0; max-width: 760px; } .who a { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--rule); color: var(--ink); text-decoration: none; } .who a:hover b { color: var(--green); } .who small { color: var(--soft); } .who .st { font: 500 .78rem var(--f-mono); color: var(--faint); white-space: nowrap; }
     .who .it { display: flex; justify-content: space-between; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid var(--rule); } .who .it > a { display: block; padding: 0; border: 0; }
     .who .acts { display: flex; align-items: center; gap: 14px; font-size: .9rem; } .who .acts a { display: inline; padding: 0; border: 0; color: var(--green); font-weight: 500; } .who .acts form { margin: 0; }
     .who .acts button { font: inherit; font-weight: 500; color: var(--soft); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; } .who .acts button:hover { color: var(--ink); }</style>
     <section${unpaid.length ? ' class="flow"' : ""}>${unpaid.length ? `<style>${STEPPER_CSS}</style><div class="toprow">${cart ? `<a class="back-link" href="/o/${esc(last.id)}">← Back to preview</a>` : `<a class="back-link editOrder" href="${formPath(first)}">← Back to edit</a>`}${stepNav(kindOf(cart ? last : first), 3)}</div>` : ""}<span class="eyebrow">${cart ? (unpaid.length ? "Cart" : "Order") : "Group"} ${esc(id)}</span>
-      <h1>${cart ? `${unpaid.length ? "Your cart" : "Your order"}: ${pieces(n)}` : `${n} × ${esc(name)}`}</h1>
+      <h1>${cart ? (unpaid.length ? "Your cart" : "Your order") : `${n} × ${esc(name)}`}</h1>
       <p class="soft">${cart ? "Each piece below is printed and mailed on its own, and has its own order page." : `One design, mailed separately to each person below${first.express ? " by express" : ""}. Every piece gets its own order page and tracking.`}</p>
       <div class="card receipt"><span class="eyebrow">${unpaid.length ? "Order summary" : "Receipt"}</span>
         ${lines.map((l) => `<div class="rl${l.kind === "discount" ? " off" : ""}"><span>${esc(l.label)}${l.qty > 1 ? ` × ${l.qty}` : ""}</span><span>${money(l.cents * l.qty)}</span></div>`).join("")}
@@ -572,7 +593,7 @@ web.get("/b/:id/pay", async (req, res) => {
         kind: kindOf(unpaid[0]),
         title: `Pay for ${isCart(orders) ? "cart" : "group"} ${id} — ${BRAND}`,
         eyebrow: `${isCart(orders) ? "Cart" : "Group"} ${id}`,
-        heading: isCart(orders) ? `${pieces(unpaid.length)} of mail` : `${unpaid.length === orders.length ? orders.length : `${unpaid.length} of ${orders.length}`} × ${name}`,
+        heading: isCart(orders) ? "" : `${unpaid.length === orders.length ? orders.length : `${unpaid.length} of ${orders.length}`} × ${name}`,
         lines: groupLines(unpaid).map((l) => ({ label: `${l.label}${l.qty > 1 ? ` × ${l.qty}` : ""}`, cents: l.cents * l.qty, off: l.kind === "discount" })),
         total: unpaid.reduce((t, o) => t + o.price_cents, 0),
         back: `/b/${id}`,
