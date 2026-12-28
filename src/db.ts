@@ -43,6 +43,7 @@ export async function migrate() {
     -- Certified letters: when USPS tracking showed delivery, and USPS's own one-line summary (usps.ts).
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at timestamptz;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_summary text;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS print_tracking jsonb;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS address_override jsonb;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_opened_at timestamptz;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_opens integer NOT NULL DEFAULT 0;

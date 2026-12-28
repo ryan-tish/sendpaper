@@ -259,6 +259,8 @@ export type OrderRow = {
   tracking_number: string | null;
   delivered_at?: Date | null;
   delivery_summary?: string | null;
+  // What PostGrid last reported about the mailed piece (fulfill.ts syncMailed): status, imbStatus, carrierTracking.
+  print_tracking?: Record<string, unknown> | null;
   // The person chose "Send anyway" past these USPS check failures (field, country, PostGrid's codes, what we showed).
   address_override?: AddressFailure[] | null;
   // Last time the pay link made a Stripe Checkout session for this order, and how many times (2026-12-14).

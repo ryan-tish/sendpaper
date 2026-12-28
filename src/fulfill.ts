@@ -183,6 +183,39 @@ export async function syncMissingTracking() {
   return { checked: rows.length, found };
 }
 
+// What PostGrid knows about a piece AFTER it was mailed (Ryan, 2026-12-27: USPS refuses our own tracking calls, so
+// see what PostGrid has). Its docs say: `status` can become "completed" (a guess from elapsed time) and, per its FAQ,
+// "delivered" (certified: from USPS's carrierTracking; regular mail: two days after an out_for_delivery scan);
+// `imbStatus` = entered_mail_stream | out_for_delivery | returned_to_sender (USPS scans only part of regular mail).
+// The docs disagree with each other, so step 1 only SAVES what comes back (orders.print_tracking) and logs each
+// change; nothing customer-facing reads it yet. Mailed orders are checked for 45 days.
+export function trackingSnapshot(job: any) {
+  const pick: Record<string, unknown> = {};
+  for (const k of ["status", "imbStatus", "imbDate", "imbZIPCode", "carrierTracking", "trackingNumber", "sendDate"]) if (job?.[k] != null) pick[k] = job[k];
+  return pick;
+}
+export async function syncMailed() {
+  const { rows } = await pool.query<{ id: string; product: string; print_id: string; print_tracking: Record<string, unknown> | null }>(
+    `SELECT id, product, print_id, print_tracking FROM orders WHERE status = 'mailed' AND print_id IS NOT NULL AND NOT is_test
+       AND COALESCE(mailed_at, created_at) > now() - interval '45 days' ORDER BY mailed_at LIMIT 300`,
+  );
+  let changed = 0;
+  for (const r of rows) {
+    try {
+      const job = await pg(`/${r.product.startsWith("postcard") ? "postcards" : "letters"}/${r.print_id}`);
+      const snap = trackingSnapshot(job);
+      if (JSON.stringify(snap) === JSON.stringify(r.print_tracking ?? null)) continue;
+      await pool.query("UPDATE orders SET print_tracking = $2 WHERE id = $1", [r.id, JSON.stringify(snap)]);
+      changed++;
+      console.log(`postgrid tracking ${r.id} ${r.product} ${JSON.stringify(snap).slice(0, 700)}`);
+    } catch (e) {
+      console.error("postgrid tracking", r.id, (e as Error).message);
+    }
+  }
+  console.log(`postgrid tracking: checked ${rows.length}, changed ${changed}`);
+  return { checked: rows.length, changed };
+}
+
 // Free Render instances sleep, so this only runs while awake; opening /admin also syncs.
 export function startPrintSync() {
   if (postgridMode() === "off") return;
@@ -195,4 +228,7 @@ export function startPrintSync() {
   const tracking = () => syncMissingTracking().catch((e) => console.error("tracking sync", e.message));
   setTimeout(tracking, 60 * 1000).unref();
   setInterval(tracking, 3 * 60 * 60 * 1000).unref();
+  const mailed = () => syncMailed().catch((e) => console.error("postgrid tracking", e.message));
+  setTimeout(mailed, 90 * 1000).unref();
+  setInterval(mailed, 6 * 60 * 60 * 1000).unref();
 }
