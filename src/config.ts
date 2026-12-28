@@ -93,7 +93,10 @@ export const PRODUCTS: Record<ProductId, { name: string; cents: number; blurb: s
   postcard_6x9: { name: "Postcard 6×9", cents: 179, size: "6 × 9 in", blurb: "Bigger card, more room for a photo and a note." },
   // 6×11 (Ryan, 2026-10-04): PostGrid's largest postcard ("11x6").
   postcard_6x11: { name: "Postcard 6×11", cents: 249, size: "6 × 11 in", blurb: "Our biggest card: a big photo and a longer note." },
-  letter: { name: "Letter", cents: 199, size: "8.5 × 11 in", blurb: "Up to 3 printed pages, folded into a #10 envelope." },
+  // $1.39 (Ryan, 2026-12-28; was $1.99). About break-even for ONE one-page letter paid alone by card: PostGrid $1.059
+  // + Stripe $0.34 = $1.40. Each extra PDF page costs us $0.10 more, so longer letters lose money (Ryan: "fine if we
+  // lose on longer letters for right now"). He turned down $1.29 (about $0.11 lost per letter).
+  letter: { name: "Letter", cents: 139, size: "8.5 × 11 in", blurb: "Up to 3 printed pages, folded into a #10 envelope." },
   // Certified Mail (Ryan, 2026-10-04): same letter, sent via USPS Certified Mail through PostGrid's extraService.
   letter_certified: { name: "Certified letter", cents: 999, size: "8.5 × 11 in", blurb: "USPS Certified Mail: a tracking number and a USPS record of delivery." },
   letter_certified_rr: { name: "Certified letter + return receipt", cents: 1099, size: "8.5 × 11 in", blurb: "USPS Certified Mail with a return receipt: who signed for it, and when." },
