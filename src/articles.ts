@@ -7,7 +7,7 @@ import { BASE_URL, BRAND, EXPRESS_CENTS, LIMITS, PRODUCTS, RETURN_SERVICE_CENTS,
 import { ARTICLE_CSS, INDEX_CSS, type CardArt, type CardCat, type IndexCard } from "./guides.ts";
 import { docsUrl, page } from "./layout.ts";
 import { competitorLinks, esc, plain, rich, sourceItem } from "./render.ts";
-import { CERTIFIED_LETTER_SVG, ENVELOPE_SVG, PS3800_SVG, PS3817_SVG, SUNDAY_RULE_SVG } from "./article-figures.ts";
+import { CERTIFIED_LETTER_SVG, ENVELOPE_SVG, PS3800_SVG, PS3817_SVG, SUNDAY_RULE_SVG, US_ADDRESS_SVG } from "./article-figures.ts";
 import { svgSize } from "./figure-images.ts";
 import { GYM_METHOD_MAP_SVG, GYM_WINDOW_MAP_SVG, gymCount } from "./gym-figures.ts";
 import { GYM_SOURCES, GYM_STATE_ROWS } from "./gym-laws.ts";
@@ -484,17 +484,18 @@ export const ARTICLES: Article[] = [
     slug: "send-a-letter-to-the-us-from-abroad",
     navLabel: "Send a letter to the US from abroad",
     kicker: "Mail from abroad",
-    title: "How to send a letter to the US from another country",
-    metaTitle: "How to Send a Letter to the US From Another Country",
-    description: "You don't need to be in the US to mail a US address. Compare posting it from home with having it printed and mailed inside the US, plus the caveats.",
+    title: "How to send a letter to the USA from another country",
+    metaTitle: "How to Send a Letter to the USA From Another Country",
+    description: "Two ways to send a letter to the USA from abroad: post it yourself or have it printed there. Postage by country, how to write a US address, and returned mail.",
     lede: "Post it from where you are, or have it printed and mailed inside the US. Here's how to choose.",
-    checked: "December 21, 2026",
+    checked: "December 26, 2026",
     published: "2026-10-31",
-    modified: "2026-12-25",
+    modified: "2026-12-30",
     card: { cat: "documents", date: "2026-10-31", art: "abroad", label: "From Abroad", blurb: "Two ways to get a letter to a US address when you live somewhere else, and when each one fits." },
     answer: [
       "You can send a letter to a US address from anywhere. **Either post it from your country with international postage, or have it printed and mailed inside the US** by an online service, so it travels as ordinary US mail.",
       `Posting it yourself means your local postal service's international times: Canada Post, for example, estimates [4 to 6 business days to the US](https://www.canadapost-postescanada.ca/cpc/en/support/articles/letter-post/delivery-standards.page). Printed in the US, it goes by USPS First-Class Mail, which takes about [1 to 5 business days](/how-long-does-first-class-mail-take) once it's mailed, after review and printing. With ${BRAND}, **the recipient has to be in the US, but your return address can be in any country.**`,
+      "**Think about the return address before you choose.** If a letter posted inside the US can't be delivered and its return address is in another country, [USPS won't send it back](https://pe.usps.com/text/dmm300/602.htm). [More on returned letters](/send-a-letter-to-the-us-from-abroad#returns).",
     ],
     sections: [
       {
@@ -508,12 +509,47 @@ export const ARTICLES: Article[] = [
             ["Postage", "International postage from your postal service", "US postage, included in the price"],
             ["Delivery time", "Your postal service's international estimate", "About 1 to 5 business days by USPS First-Class Mail once mailed, plus review and printing time"],
             ["Tracking", "Whatever your postal service offers abroad", returnServiceOn() ? `None with your own return address: we can't send Certified Mail or Express with a return address outside the US. ${BRAND} can be yours for ${usd(RETURN_SERVICE_CENTS)} on a certified letter with a return receipt, and we email you a copy of the receipt` : "None: we can't send Certified Mail or Express with a return address outside the US"],
-            ["Return address", "Yours", "Yours, in any country"],
+            ["If it can't be delivered", "Ask your postal service how it handles returned letters", "Goes back only to a US return address"],
           ],
         },
         after: [
           "**Post it yourself** when the recipient needs your original document or an ink signature. A printing service can only send a printed copy, so check whether the recipient accepts one.",
           "**Print it in the US** when you'd rather it travel as US mail, or when you don't have a printer or stamps handy.",
+        ],
+      },
+      {
+        id: "postage",
+        h: "How much is postage to the USA?",
+        ps: ["If you post it yourself, you pay your own country's international rate. These are the prices for one light standard letter:"],
+        table: {
+          head: ["Posting from", "Letter to the USA", "Delivery estimate"],
+          rows: [
+            ["Canada", "C$1.75 up to 30 g, before tax", "4 to 6 business days"],
+            ["Germany", "€1.45 up to 20 g (2027 price)", "8 to 11 working days"],
+            ["France", "€2.45 up to 20 g (2027 price)", "A few days to several weeks outside the EU"],
+            ["UK", "Check Royal Mail (link below)", "Check Royal Mail"],
+          ],
+        },
+        after: [
+          `**Posting it yourself can cost less.** A letter printed and mailed in the US with ${BRAND} is ${LETTER}, with paper, printing, envelope and US postage included. It saves you finding a printer, an envelope and the right stamp.`,
+          "Prices change, often in January, so check before you buy a stamp: [Canada Post](https://www.canadapost-postescanada.ca/cpc/en/personal/sending/letters-mail/postage-rates.page), [Deutsche Post](https://www.deutschepost.de/de/b/briefe-ins-ausland.html), [La Poste](https://www.laposte.fr/tarifs-postaux-etranger) or [Royal Mail](https://www.royalmail.com/sending/international/country-guides/united-states-of-america).",
+        ],
+      },
+      {
+        id: "address",
+        h: "How to write a US address",
+        ps: ["Write it in this order, which may differ from the order at home:"],
+        figure: {
+          svg: US_ADDRESS_SVG, file: "how-to-address-an-envelope-to-the-usa-from-another-country",
+          alt: "Drawing of an envelope to the USA. The sender's address is in the top left corner and the stamp is in the top right. The recipient's address is in the lower middle on four lines: 1, name; 2, street number, street and apartment; 3, city, two-letter state and ZIP Code; 4, USA.",
+          caption: "Where each line goes when you post a letter from another country. Illustration with a made-up address.",
+        },
+        numbered: true,
+        after: [
+          "**The recipient's full name.**",
+          "**Street number first, then the street, then the apartment or unit,** all on one line: 123 MAIN ST APT 4.",
+          "**City, state, then ZIP Code.** The state is two letters, such as NY or CA. The [ZIP Code](https://tools.usps.com/zip-code-lookup.htm) is five digits, sometimes with four more after a hyphen.",
+          "**The country, USA, on the last line,** if you're posting from another country. Leave it off when the letter is printed and mailed inside the US.",
         ],
       },
       {
@@ -523,7 +559,7 @@ export const ARTICLES: Article[] = [
         after: [
           "**Type the letter (up to about 3 pages) or upload a PDF** of up to 6 pages.",
           "**Enter the recipient's US address.** Puerto Rico, US territories and APO/FPO/DPO military addresses count.",
-          "**Enter your return address and pick your country.** Outside the US, the state and ZIP boxes become an optional region and postcode, so you type your address the way it's written at home.",
+          "**Enter your return address.** Use a US address if you have permission to use one, because an undeliverable letter can only come back to a US address. Otherwise pick your country, and the state and ZIP boxes become an optional region and postcode.",
           `**Pay by card** in US dollars: ${LETTER} for a letter. Black-and-white printing, envelope and US postage are included. We can't send [Certified Mail](/what-is-certified-mail) or Express with a return address outside the US, so letters from abroad go First-Class.`,
           "**A person reviews it, then our print partner prints it and hands it to USPS** inside the US. After you pay, you land on your order page: bookmark it. It shows the status.",
         ],
@@ -539,7 +575,9 @@ export const ARTICLES: Article[] = [
         id: "returns",
         h: "If the letter can't be delivered",
         ps: [
-          "USPS normally sends undeliverable First-Class Mail [back to the return address](https://pe.usps.com/text/dmm300/507.htm). **We can't promise that a returned letter will make it to an address outside the US.** If getting it back matters, for example for a legal or time-sensitive letter, use the US address of someone you trust as the return address, with their permission.",
+          "**A letter posted inside the US only comes back to a US return address.** USPS rules call for a [US return address on mail sent within the US](https://pe.usps.com/text/dmm300/602.htm). If the letter can't be delivered and the return address is in another country, USPS handles it as dead mail instead of returning it.",
+          "That means USPS may [open it to look for an address](https://pe.usps.com/text/dmm300/507.htm) it can use. You may never hear what happened to it.",
+          "**If getting it back matters,** for example for a legal or time-sensitive letter, use the US address of a friend, relative or office as the return address, with their permission.",
           "Double-check the recipient's address before you pay, including the apartment or unit number and the ZIP code.",
         ],
       },
@@ -549,7 +587,8 @@ export const ARTICLES: Article[] = [
       primary: ["Send a letter", "/send/letter"],
     },
     faqs: [
-      ["Do I need a US address to send a letter to the US?", `No. The recipient must have a US address, but your return address can be in any country. On the ${BRAND} form, pick your country and the address fields change to match.`],
+      ["Do I need a US address to send a letter to the US?", `No. The recipient must have a US address, and the ${BRAND} form accepts a return address in another country. But if the letter can't be delivered, USPS won't return it to an address outside the US. If you can, use the US address of someone you trust, with their permission.`],
+      ["Is it cheaper to post it from my own country?", `Often, for a single light letter. Canada Post charges C$1.75 and Deutsche Post €1.45 (2027 price), plus your own paper, printing and envelope. ${BRAND} charges ${LETTER} with all of that included.`],
       ["How long does it take?", "Posted from abroad, it depends on your postal service; Canada Post, for example, estimates 4 to 6 business days to the US. Printed and mailed in the US, First-Class Mail takes about 1 to 5 business days once it's mailed, after the order is reviewed and printed."],
       ["Can I send certified mail to the US from abroad?", returnServiceOn() ? `Not with your own return address: we can't send Certified Mail with a return address outside the US. You can use ${BRAND} as the return address on a certified letter with a return receipt (${usd(RETURN_SERVICE_CENTS)} extra); the receipt comes to us and we email you a copy. Otherwise send it as a regular letter.` : "Not with a return address outside the US: we can't send Certified Mail from one, so send it as a regular letter. If you need proof of delivery, use the US address of someone you trust as the return address, with their permission."],
       [`Can I send mail from the US to another country with ${BRAND}?`, "No. We only deliver to US addresses, including Puerto Rico, US territories and APO/FPO/DPO military addresses."],
@@ -558,6 +597,11 @@ export const ARTICLES: Article[] = [
     ],
     sources: [
       ["USPS: Mail & Shipping Services (First-Class Mail)", "https://www.usps.com/ship/mail-shipping-services.htm"],
+      ["USPS Domestic Mail Manual 602: return addresses (1.5.4)", "https://pe.usps.com/text/dmm300/602.htm"],
+      ["USPS Publication 28: address format", "https://pe.usps.com/text/pub28/28c2_009.htm"],
+      ["Canada Post: postage rates", "https://www.canadapost-postescanada.ca/cpc/en/personal/sending/letters-mail/postage-rates.page"],
+      ["Deutsche Post: international letter prices 2027", "https://www.deutschepost.de/dam/jcr:468e94fe-ef2d-4d18-8df7-1115bf274b51/dp-preise-brief-international-2027.pdf"],
+      ["La Poste: international letter prices 2026 and 2027", "https://www.laposte.fr/tarifs-postaux-etranger"],
       ["Canada Post: Letter-post delivery standards", "https://www.canadapost-postescanada.ca/cpc/en/support/articles/letter-post/delivery-standards.page"],
       ["USPS Domestic Mail Manual 507: undeliverable mail", "https://pe.usps.com/text/dmm300/507.htm"],
       ["Stripe: supported currencies and card brands", "https://docs.stripe.com/currencies"],

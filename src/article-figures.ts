@@ -195,3 +195,16 @@ ${dayRow(88, "Mailed Friday", "Sunday counts", ["mailed", 1, 2, "due", null, nul
 ${dayRow(168, "Mailed Saturday", "Sunday is skipped", [null, "mailed", "skip", 1, 2, "due"])}
 <text x="24" y="264" font-size="12.5" fill="${MUTED}">The same goes for a holiday when you mail the day before it.</text>
 </svg>`;
+
+// A letter posted to the USA from another country (/send-a-letter-to-the-us-from-abroad). Callouts match the numbered
+// list there. Layout per usps.com/ship/letters.htm and Pub 28 (caps, no commas). The address is made up.
+export const US_ADDRESS_SVG = `<svg viewBox="0 0 680 320" xmlns="http://www.w3.org/2000/svg" ${FONT} role="img" aria-labelledby="usa-t">
+<title id="usa-t">Drawing of an envelope addressed to the USA, with each address line numbered</title>
+<rect x="20" y="20" width="640" height="280" rx="4" fill="#fbfaf6" stroke="#c9d3cd" stroke-width="1.5"/>
+<text x="44" y="52" font-size="13" fill="${INK}">YOUR NAME</text>
+<text x="44" y="70" font-size="13" fill="${INK}">YOUR ADDRESS</text>
+<text x="44" y="88" font-size="13" fill="${INK}">YOUR COUNTRY</text>
+<rect x="584" y="34" width="56" height="64" fill="#f1efe8" stroke="#b9b4a5" stroke-dasharray="3 3"/>
+<text x="612" y="70" text-anchor="middle" font-size="9.5" fill="${MUTED}">STAMP</text>
+${["JANE SAMPLE", "123 MAIN ST APT 4", "ANYTOWN NY 00000", "USA"].map((l, i) => `<text x="270" y="${160 + i * 34}" font-size="18" fill="${INK}">${l}</text>${callout(i + 1, 240, 154 + i * 34)}`).join("\n")}
+</svg>`;
