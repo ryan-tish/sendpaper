@@ -7,7 +7,7 @@ import { BASE_URL, BRAND, EXPRESS_CENTS, LIMITS, PRODUCTS, RETURN_SERVICE_CENTS,
 import { ARTICLE_CSS, INDEX_CSS, type CardArt, type CardCat, type IndexCard } from "./guides.ts";
 import { docsUrl, page } from "./layout.ts";
 import { competitorLinks, esc, plain, rich, sourceItem } from "./render.ts";
-import { CERTIFIED_LETTER_SVG, ENVELOPE_SVG, PS3800_SVG, PS3817_SVG, SUNDAY_RULE_SVG, US_ADDRESS_SVG } from "./article-figures.ts";
+import { CERTIFIED_LETTER_SVG, ENVELOPE_SVG, LETTER_WEIGHT_SVG, PS3800_SVG, PS3817_SVG, SUNDAY_RULE_SVG, US_ADDRESS_SVG, letterOz } from "./article-figures.ts";
 import { svgSize } from "./figure-images.ts";
 import { GYM_METHOD_MAP_SVG, GYM_WINDOW_MAP_SVG, gymCount } from "./gym-figures.ts";
 import { GYM_SOURCES, GYM_STATE_ROWS } from "./gym-laws.ts";
@@ -42,6 +42,14 @@ type Article = {
   sourceNote?: string; // replaces the default USPS line under the sources
   card: { cat: CardCat; date: string; art: Exclude<CardArt, "compare">; label: string; blurb: string; caption?: string };
 };
+
+// One cell of the sheets-per-stamp table: the letter's weight and the postage it needs. "Weigh it" when our estimate is
+// within 0.05 oz of the next ounce, since the envelope weight is an estimate.
+function stampCell(sheets: number, lb: 20 | 24 | 32) {
+  const w = letterOz(sheets, lb), oz = Math.max(1, Math.ceil(w - 1e-9));
+  const close = oz - w < 0.05;
+  return `${w.toFixed(2)} oz: ${close ? `at the ${oz}-ounce limit, weigh it` : oz === 1 ? "one stamp" : `postage for ${oz} ounces`}`;
+}
 
 export const ARTICLES: Article[] = [
   {
@@ -1879,7 +1887,7 @@ Sincerely,
         id: "first",
         h: "First, what First-Class Mail is",
         ps: [
-          "**First-Class Mail is ordinary mail: a letter with a stamp on it.** It covers postcards, letters in small envelopes up to 3.5 ounces, and large envelopes up to 13 ounces ([USPS](https://www.usps.com/ship/mail-shipping-services.htm)). A birthday card, a bill payment and a letter to your landlord all travel this way.",
+          "**First-Class Mail is ordinary mail: a letter with a stamp on it.** It covers postcards, letters in small envelopes up to 3.5 ounces, and large envelopes up to 13 ounces ([USPS](https://www.usps.com/ship/mail-shipping-services.htm)). A birthday card, a bill payment and a letter to your landlord all travel this way. One stamp covers about 4 sheets of paper: see [how many pages you can mail with one stamp](/how-many-pages-can-you-mail-with-one-stamp).",
           "**It has no tracking.** USPS says most of its services include tracking, except First-Class Mail. You can get a delivery record by adding a service such as [Certified Mail](/what-is-certified-mail) ([USPS](https://www.usps.com/ship/mail-shipping-services.htm)).",
           "So when people ask how long the mail takes, they usually mean First-Class Mail. The faster USPS services cost more and are built around packages.",
         ],
@@ -2013,6 +2021,137 @@ Sincerely,
       ["USPS: Missing Mail", "https://www.usps.com/help/missing-mail.htm"],
     ],
     sourceNote: "Every delivery time on this page is USPS's own estimate, not a measurement of ours. USPS changes its delivery targets from time to time; check its current pages before relying on a date.",
+  },
+  {
+    slug: "how-many-pages-can-you-mail-with-one-stamp",
+    navLabel: "How many pages one stamp covers",
+    kicker: "Postage",
+    title: "How many pages can you mail with one stamp? About 4 sheets",
+    metaTitle: "How Many Pages Can You Mail With One Stamp? About 4 Sheets",
+    description: "One Forever stamp covers a 1-ounce letter: about 4 sheets of printer paper in a business envelope. See the weight by page count and when to add postage.",
+    lede: "A stamp pays for weight, not pages. Here's what an ounce of paper looks like, and what to do when your letter is over.",
+    checked: "December 30, 2026",
+    published: "2026-12-30",
+    modified: "2026-12-30",
+    card: { cat: "documents", date: "2026-12-30", art: "stamp", label: "One Stamp", blurb: "One stamp covers an ounce: about 4 sheets of printer paper in a business envelope. A weight table by page count, and what to do when you're over." },
+    answer: [
+      "**One Forever stamp covers a letter that weighs up to 1 ounce: about 4 sheets of ordinary printer paper in a business envelope.** That's USPS's own rule of thumb ([USPS](https://www.usps.com/ship/letters.htm)).",
+      "**A stamp pays for weight, not pages.** Print on both sides and 4 sheets carry 8 pages. A fifth sheet, heavier paper, or a square or stiff envelope can each push a letter past what one stamp covers.",
+    ],
+    sections: [
+      {
+        id: "first",
+        h: "First, what one stamp pays for",
+        ps: [
+          "**A Forever stamp is worth the price of mailing a 1-ounce letter, whatever you paid for it.** USPS's rule is that each Forever stamp has the value of \"the current First-Class Mail single-piece 1-ounce letter price\" ([DMM 604, 1.10](https://pe.usps.com/text/dmm300/604.htm)). A stamp you bought years ago still covers a 1-ounce letter today.",
+          "**USPS charges a letter by the ounce.** Its price list goes by \"weight not over\" 1, 2, 3 and 3.5 ounces ([USPS price list](https://pe.usps.com/text/dmm300/Notice123.htm)). So a letter that weighs 1.1 ounces pays the 2-ounce price.",
+          "**A letter means a normal envelope.** For USPS that's a rectangle no more than 6-1/8 inches high, 11-1/2 inches long and 1/4 inch thick, weighing no more than 3.5 ounces ([DMM 101, 1.1](https://pe.usps.com/text/dmm300/101.htm)). A business envelope with folded pages in it fits easily.",
+        ],
+      },
+      {
+        id: "weights",
+        h: "How many sheets fit in an ounce",
+        ps: [
+          "**From our calculation:** we worked out what a letter weighs for each number of sheets, using the standard weight of printer paper and a business (#10) envelope. With ordinary 20 lb paper, 4 sheets come to 0.84 ounce. A fifth sheet lands right on 1 ounce.",
+        ],
+        figure: {
+          svg: LETTER_WEIGHT_SVG,
+          file: "how-many-sheets-of-paper-per-stamp-weight-chart",
+          alt: `Bar chart of how much a letter weighs by number of sheets of 20 lb printer paper in a business envelope. 1 sheet ${letterOz(1).toFixed(2)} ounce, 2 sheets ${letterOz(2).toFixed(2)}, 3 sheets ${letterOz(3).toFixed(2)}, 4 sheets ${letterOz(4).toFixed(2)}, 5 sheets ${letterOz(5).toFixed(2)}, 6 sheets ${letterOz(6).toFixed(2)}, 7 sheets ${letterOz(7).toFixed(2)}, 8 sheets ${letterOz(8).toFixed(2)}. A line at 1 ounce marks what one stamp covers: 1 to 4 sheets are under it and 5 sheets sit on it.`,
+          caption: "Our calculation, not a USPS table. The envelope is the grey part of each bar.",
+        },
+        table: {
+          head: ["Sheets in the envelope", "20 lb paper (ordinary printer paper)", "24 lb paper", "32 lb paper (thick, premium)"],
+          rows: [1, 2, 3, 4, 5, 6, 7, 8, 10].map((n) => [String(n), stampCell(n, 20), stampCell(n, 24), stampCell(n, 32)]),
+        },
+        after: [
+          "**How we got these numbers.** Paper is sold by weight: a ream of 500 letter-size sheets of 20 lb paper weighs 5 pounds, which makes one sheet 0.16 ounce ([how paper weight is defined](https://en.wikipedia.org/wiki/Grammage)). By the same arithmetic, a sheet of 24 lb paper is 0.19 ounce and a sheet of 32 lb paper is 0.26 ounce. The weight is printed on the ream's wrapper.",
+          "**The envelope is our estimate.** We counted a #10 envelope as 0.2 ounce, based on its size and the 24 lb paper envelopes are commonly made of. Yours may differ a little, which is why the table says \"weigh it\" for anything right on a limit or less than 0.05 ounce under it.",
+          "**Sheets, not pages.** A sheet printed on both sides is two pages and weighs the same as a sheet printed on one. Printing double-sided is the easiest way to stay under an ounce.",
+          "**Extras count.** A return envelope, a check, photos, a paper clip or a staple all add weight. The stamp and the ink add almost nothing.",
+          "**When it's close, weigh it.** A kitchen scale that shows ounces is enough. A post office will also weigh a letter at the counter.",
+        ],
+      },
+      {
+        id: "over",
+        h: "What to do when your letter is over an ounce",
+        ps: ["You add postage for the extra weight. You don't need a different kind of mail until the letter passes 3.5 ounces."],
+        after: [
+          "**Each extra ounce costs less than the first.** At current prices, USPS charges less for each additional ounce of a letter than for the first, and its list of Forever stamps includes one valued at \"the current FCM additional-ounce price\" ([USPS](https://www.usps.com/ship/letters.htm); [DMM 604, 1.1](https://pe.usps.com/text/dmm300/604.htm)). At a post office, ask for stamps at the additional-ounce price.",
+          "**Two Forever stamps also work for a 2-ounce letter.** The rule is that the postage on a letter \"must equal at least\" the charge ([DMM 604, 1.2](https://pe.usps.com/text/dmm300/604.htm)). A second Forever stamp pays more than the extra ounce costs, so you overpay a little.",
+          "**You can mix stamps.** USPS says you can use any combination of stamps that adds up to the price ([USPS](https://www.usps.com/ship/letters.htm)).",
+          "**Over 3.5 ounces, it's priced as a large envelope.** USPS charges letter-size mail over 3.5 ounces at its large-envelope prices, up to 13 ounces ([DMM 101, 1.1 and 6.1](https://pe.usps.com/text/dmm300/101.htm)). With 20 lb paper that's about 20 sheets by weight. A stack that thick is also close to the 1/4-inch thickness limit for a letter.",
+          "For today's prices, see [USPS's letter page](https://www.usps.com/ship/letters.htm).",
+        ],
+      },
+      {
+        id: "shape",
+        h: "When one stamp isn't enough even under an ounce",
+        ps: ["Weight isn't the only thing USPS charges for. The envelope's shape and size matter too."],
+        table: {
+          head: ["What you're mailing", "One stamp enough?", "Why"],
+          rows: [
+            ["Up to 4 sheets folded into a business envelope", "Yes", "Under 1 ounce, and a standard letter shape"],
+            ["A square card, or an envelope taller than it is wide", "No", "USPS charges extra for square and vertical envelopes"],
+            ["A stiff envelope that doesn't bend", "No", "Too rigid for USPS's sorting machines, so it pays a surcharge"],
+            ["An envelope with a clasp, string or button", "No", "Closures like these also make it nonmachinable"],
+            ["A lumpy envelope, such as one with a key or coin inside", "No", "Uneven thickness makes it nonmachinable"],
+            ["Unfolded pages in a 9 × 12 envelope", "No", "That's a large envelope, which has its own, higher price even at 1 ounce"],
+          ],
+        },
+        after: [
+          "USPS calls all of these except the large envelope **nonmachinable**: its machines can't sort them, so it adds a surcharge to the letter price ([DMM 101, 1.2](https://pe.usps.com/text/dmm300/101.htm); [USPS](https://www.usps.com/ship/letters.htm)).",
+          "**One rule to remember:** fold the pages into a business envelope and keep it flat and bendable. Then weight is almost always the one thing that decides how many stamps you need.",
+        ],
+      },
+      {
+        id: "short",
+        h: "What happens if you don't use enough postage",
+        ps: ["USPS's rules say what happens when a letter is short on postage. It depends on the letter ([DMM 604, 8.1 and 8.2](https://pe.usps.com/text/dmm300/604.htm)):"],
+        after: [
+          "**An ordinary letter that's short is marked with the amount owed, and delivered if the person receiving it pays the difference.**",
+          "**If they refuse to pay, it comes back to you** marked \"Returned for Additional Postage\", as long as it has a return address. Without one, USPS treats it as dead mail.",
+          "**A square, stiff or lumpy letter that's short comes back to you** for more postage, without being delivered.",
+          "**A letter with no stamp at all comes back** marked \"Returned for Postage\", with no delivery attempt. This also needs a return address.",
+          "So for anything with a deadline, such as a bill, a notice or a form, weigh it first. A returned letter can cost you days.",
+        ],
+      },
+      {
+        id: "skip",
+        h: "Or skip the stamp math",
+        ps: [
+          `**With ${BRAND}, postage is part of the price.** A letter costs ${LETTER} whether it's one page or the most we take: up to 3 pages you type, or your own PDF of up to 6 pages. We print it, put it in an envelope and mail it by USPS First-Class Mail.`,
+          "There's nothing to weigh and no stamp to buy. A person checks every letter before it's printed.",
+          "Related guides: [how long First-Class Mail takes](/how-long-does-first-class-mail-take), [what Certified Mail is](/what-is-certified-mail) for letters that need a delivery record, and [ready-made letters by situation](/use-cases).",
+        ],
+      },
+    ],
+    cta: {
+      title: "Mail a letter without counting stamps",
+      primary: ["Send a letter", "/send/letter"],
+    },
+    faqs: [
+      ["Can I mail 3 pages with one stamp?", `Yes. Three sheets of ordinary 20 lb printer paper in a business envelope weigh about ${letterOz(3).toFixed(2)} ounce, under the 1 ounce one Forever stamp covers.`],
+      ["How many stamps do I need for 2 pages?", `One. Two sheets in a business envelope weigh about ${letterOz(2).toFixed(2)} ounce.`],
+      ["Can I mail 5 pages with one stamp?", `Maybe. Five sheets of 20 lb paper in a business envelope come to about ${letterOz(5).toFixed(2)} ounce by our calculation, right at the limit. Weigh it, print double-sided to use fewer sheets, or add postage for a second ounce.`],
+      ["Can I mail 10 sheets of paper with one stamp?", `No. Ten sheets of 20 lb paper in a business envelope weigh about ${letterOz(10).toFixed(2)} ounces, so the letter needs postage for 2 ounces.`],
+      ["Can I use two Forever stamps for a 2-ounce letter?", "Yes. Postage has to equal at least the price, and two Forever stamps are worth more than a 2-ounce letter costs. A stamp at the additional-ounce price is the cheaper way to cover the second ounce."],
+      ["How do I know if I need two stamps?", "Weigh the sealed letter. Over 1 ounce, it needs postage for a second ounce. A square, stiff or lumpy envelope needs extra postage at any weight."],
+      ["Do old Forever stamps still work?", "Yes. A Forever stamp is always worth the current price of mailing a 1-ounce letter, no matter when you bought it."],
+      ["Does one Forever stamp cover a letter to another country?", "No. Mail leaving the US needs international postage. USPS sells a Global Forever stamp for a 1-ounce letter to any other country ([USPS](https://www.usps.com/international/letters.htm))."],
+      ["Does a card envelope count as a letter?", "Yes, if it's a rectangle no more than 6-1/8 inches high and 11-1/2 inches long, wider than it is tall. Common invitation and card envelopes such as A7 and 6 × 9 fit."],
+      ["Does a greeting card need more than one stamp?", "A rectangular, bendable card of up to 1 ounce needs one. A square card, a stiff card, a card with a button or anything else that makes it lumpy, or a card over 1 ounce needs more."],
+      [`How many pages can I send with ${BRAND}?`, `Up to 3 pages when you type the letter, or up to 6 pages when you upload your own PDF. The price is ${LETTER} either way, postage included.`],
+    ],
+    sources: [
+      ["USPS: How to send a letter or postcard (1 ounce is about 4 sheets; additional ounces; square and vertical envelopes)", "https://www.usps.com/ship/letters.htm"],
+      ["USPS Domestic Mail Manual 604: postage payment (1.1 and 1.10 Forever stamps, 1.2 postage must equal at least the charge, 8.1 and 8.2 short and missing postage)", "https://pe.usps.com/text/dmm300/604.htm"],
+      ["USPS Domestic Mail Manual 101: physical standards (1.1 letter sizes and the 3.5-ounce limit, 1.2 nonmachinable letters, 6.1 13-ounce limit)", "https://pe.usps.com/text/dmm300/101.htm"],
+      ["USPS price list, Notice 123 (letter weight steps)", "https://pe.usps.com/text/dmm300/Notice123.htm"],
+      ["USPS: How to send a letter or postcard, international (Global Forever stamp)", "https://www.usps.com/international/letters.htm"],
+      ["Wikipedia: Grammage (how US paper weight is defined: 500 sheets of 17 × 22 inch paper)", "https://en.wikipedia.org/wiki/Grammage"],
+    ],
+    sourceNote: "The weights in our table and chart are calculated from standard paper weights and an estimated envelope weight, not measured letter by letter. USPS rules and prices change; weigh your letter or ask at a post office when it matters.",
   },
 ];
 

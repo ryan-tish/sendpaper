@@ -208,3 +208,38 @@ export const US_ADDRESS_SVG = `<svg viewBox="0 0 680 320" xmlns="http://www.w3.o
 <text x="612" y="70" text-anchor="middle" font-size="9.5" fill="${MUTED}">STAMP</text>
 ${["JANE SAMPLE", "123 MAIN ST APT 4", "ANYTOWN NY 00000", "USA"].map((l, i) => `<text x="270" y="${160 + i * 34}" font-size="18" fill="${INK}">${l}</text>${callout(i + 1, 240, 154 + i * 34)}`).join("\n")}
 </svg>`;
+
+// Weight of a letter by number of sheets (2026-12-30, /how-many-pages-can-you-mail-with-one-stamp). OUR calculation,
+// not a USPS table: a ream of 500 letter-size sheets of "20 lb" paper weighs 5 pounds, so one sheet is 0.16 oz (24 lb:
+// 0.192, 32 lb: 0.256); a #10 envelope is estimated at 0.2 oz from its size and 24 lb paper. The article's table uses
+// the same numbers through letterOz(), so the chart and the table can't disagree. Chart colours: dataviz default
+// palette slot 1 (blue) for paper, a neutral grey for the envelope; every bar carries its value as text.
+export const ENVELOPE_OZ = 0.2;
+export const SHEET_OZ: Record<20 | 24 | 32, number> = { 20: 0.16, 24: 0.192, 32: 0.256 };
+export const letterOz = (sheets: number, lb: 20 | 24 | 32 = 20) => Math.round((ENVELOPE_OZ + sheets * SHEET_OZ[lb]) * 1000) / 1000;
+
+const WX = 118, WPX = 250; // x of 0 oz, pixels per ounce
+const wRow = (n: number, i: number) => {
+  const y = 92 + i * 34, env = ENVELOPE_OZ * WPX, paper = n * SHEET_OZ[20] * WPX, oz = letterOz(n);
+  return `<text x="${WX - 12}" y="${y + 16}" text-anchor="end" font-size="13" fill="#191919">${n} ${n === 1 ? "sheet" : "sheets"}</text>
+<rect x="${WX}" y="${y}" width="${env - 2}" height="22" fill="#b4b4b4"/>
+<path d="M${WX + env} ${y} h${paper - 4} a4 4 0 0 1 4 4 v14 a4 4 0 0 1 -4 4 h-${paper - 4} z" fill="#257de0"/>
+${n === 1
+    ? `<text x="${WX + env + paper + 8}" y="${y + 16}" font-size="13" font-weight="600" fill="#191919">${oz.toFixed(2)} oz</text>`
+    : `<text x="${WX + env + paper - 8}" y="${y + 16}" text-anchor="end" font-size="13" font-weight="600" fill="#ffffff">${oz.toFixed(2)} oz</text>`}`;
+};
+export const LETTER_WEIGHT_SVG = `<svg viewBox="0 0 680 420" xmlns="http://www.w3.org/2000/svg" ${FONT} role="img" aria-labelledby="lw-t">
+<title id="lw-t">Chart: weight of a letter by number of sheets of 20 lb printer paper in a number 10 envelope</title>
+<rect width="680" height="420" fill="#ffffff"/>
+<text x="24" y="30" font-size="16" font-weight="600" fill="#191919">How much a letter weighs, by number of sheets</text>
+<text x="24" y="50" font-size="12.5" fill="#666666">Ordinary 20 lb printer paper in a business (#10) envelope</text>
+<rect x="${WX}" y="76" width="${WPX}" height="282" fill="#f3f7fd"/>
+<line x1="${WX + WPX}" y1="66" x2="${WX + WPX}" y2="358" stroke="#191919" stroke-width="1.5" stroke-dasharray="5 4"/>
+<line x1="${WX + 2 * WPX}" y1="66" x2="${WX + 2 * WPX}" y2="358" stroke="#8a8a8a" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="${WX + WPX - 8}" y="72" text-anchor="end" font-size="12.5" font-weight="600" fill="#191919">1 oz: one stamp covers up to here</text>
+<text x="${WX + 2 * WPX - 8}" y="72" text-anchor="end" font-size="12.5" fill="#666666">2 oz</text>
+${[1, 2, 3, 4, 5, 6, 7, 8].map(wRow).join("\n")}
+<rect x="${WX}" y="376" width="14" height="14" fill="#b4b4b4"/><text x="${WX + 22}" y="388" font-size="12.5" fill="#191919">Envelope (about 0.2 oz)</text>
+<rect x="${WX + 190}" y="376" width="14" height="14" rx="3" fill="#257de0"/><text x="${WX + 212}" y="388" font-size="12.5" fill="#191919">Paper (0.16 oz a sheet)</text>
+<text x="24" y="410" font-size="11.5" fill="#666666">Calculated by Sendpaper from standard paper weights. Weigh your own letter when it's close. sendmypaper.com</text>
+</svg>`;
