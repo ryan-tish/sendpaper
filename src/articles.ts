@@ -2153,6 +2153,211 @@ Sincerely,
     ],
     sourceNote: "The weights in our table and chart are calculated from standard paper weights and an estimated envelope weight, not measured letter by letter. USPS rules and prices change; weigh your letter or ask at a post office when it matters.",
   },
+  {
+    slug: "30-day-notice-to-landlord",
+    navLabel: "30-day notice to landlord",
+    kicker: "Landlord notices",
+    title: "30-day notice to landlord: a letter template and how to send it",
+    metaTitle: "30-Day Notice to Landlord: Letter Template + How to Send It",
+    description: "Moving out? Copy our 30-day notice letter to your landlord, see how much notice the law asks for in 11 states, and how to deliver it so you can prove the date.",
+    lede: "Put it in writing, send it early, and keep proof of the day your landlord got it.",
+    checked: "January 1, 2027",
+    published: "2027-01-01",
+    modified: "2027-01-01",
+    card: { cat: "proof", date: "2027-01-01", art: "notice", label: "Notice to Landlord", blurb: "A move-out notice you can copy, how much notice 11 states ask for, and how to deliver it with proof of the date." },
+    answer: [
+      "**A 30-day notice is a short, dated letter telling your landlord the day you're moving out.** Give it in writing, and give it early enough that the full notice period passes before that day.",
+      "**Thirty days is common, but it isn't the rule everywhere.** Start with your lease, then check your state's law, which can limit what a lease asks for. In the 11 states we checked, the period for a month-to-month rental runs from 7 days to a month. Deliver the letter in a way that leaves proof of the date, such as a copy your landlord signs or Certified Mail.",
+    ],
+    sections: [
+      {
+        id: "first",
+        h: "First, what a 30-day notice is",
+        ps: [
+          "**It's how a renter ends a rental that has no end date.** If you rent month to month, the rental keeps going until you or the landlord gives notice. The letter sets your last day. People also call it a notice to vacate, a move-out notice or a notice of intent to vacate.",
+          "**If your lease has an end date, it's a non-renewal letter instead.** It says you'll leave when the lease ends. Whether you have to send one depends on your lease and your state. See [not renewing a lease](/30-day-notice-to-landlord#fixed) below.",
+          "**It isn't an eviction notice.** That's a different document, sent by a landlord, with its own rules. This page is for renters who have decided to move. It doesn't cover breaking a lease before its end date, which has its own rules and costs.",
+        ],
+      },
+      {
+        id: "how-much",
+        h: "How much notice you have to give",
+        ps: [
+          "**Read your lease first.** Look for a section called Notice, Termination or Move-out. Note how many days it asks for, whether the notice has to be written, and where it says to send it. If you have no written lease, or it says nothing, your state's law fills the gap.",
+          "**From our research:** we read the law on ending a month-to-month rental in 11 states, on January 1, 2027. The table shows what a renter has to give, and each law is linked under Sources at the end. It leaves out city rules, mobile home spaces and subsidized housing, which can differ.",
+        ],
+        table: {
+          head: ["State", "Notice a renter gives to end a month-to-month rental", "What the law says about delivering it", "Law"],
+          rows: [
+            ["Arizona", "At least 30 days before the rent date named in the notice", "In writing. If you mail it by registered or certified mail, it counts as received when it actually arrives or 5 days after mailing, whichever is first", "A.R.S. §33-1375, §33-1313"],
+            ["California", "At least 30 days, given at any time in the month", "In writing. The law lets you send a copy by certified or registered mail", "Civil Code §1946.1, §1946; read on FindLaw"],
+            ["Florida", "At least 30 days before the end of a monthly period (15 days until July 2023)", "In writing, by mail or hand delivery. Email counts only if you and the landlord signed an addendum allowing it", "Fla. Stat. §83.57, §83.56, §83.505"],
+            ["Georgia", "30 days", "Doesn't say", "O.C.G.A. §44-7-7; read on FindLaw, text as of March 2024"],
+            ["Massachusetts", "One full rental period or 30 days, whichever is longer. Give it before a rent day to be safe", "In writing. No method named", "M.G.L. ch. 186, §12"],
+            ["Michigan", "One month, when rent is paid monthly", "Doesn't say", "MCL 554.134"],
+            ["New York, outside New York City", "At least one month before the rental month ends", "Doesn't say", "Real Property Law §232-b"],
+            ["North Carolina", "7 days or more before the end of the month", "Doesn't say", "G.S. §42-14"],
+            ["Ohio", "At least 30 days before the rent date", "Doesn't say", "R.C. §5321.17"],
+            ["Texas", "At least one month, unless a lease you both signed sets a different period or none", "Doesn't say", "Property Code §91.001"],
+            ["Washington", "20 days or more before the end of the rental month", "In writing. No method named", "RCW 59.18.200"],
+          ],
+        },
+        after: [
+          "**5 of the 11 laws say the notice has to be in writing:** Arizona, California, Florida, Massachusetts and Washington. The other six don't say. Your lease may ask for writing anyway, and a dated letter is far easier to prove later than a conversation.",
+          "**None of the 11 requires Certified Mail for a renter's notice.** Arizona and California name it as one way to send it. Your lease can still require it, so check.",
+          "**Six count backwards from a rent date:** Arizona, Florida, New York, North Carolina, Ohio and Washington. There, a notice given in the middle of a month may not end the rental until the end of the next one. California lets you give notice at any time in the month. Michigan's and Texas's laws also let a notice end in the middle of a rental period. Georgia's doesn't say. Massachusetts measures the notice by your rental period, and tenant guides there say to give it a full rental period ahead, so don't count on a mid-month date.",
+          "**Two big states have no such law that we found.** In Illinois and Pennsylvania, the notice laws we read set the landlord's notice, not the renter's, so start with your lease. Illinois Legal Aid Online says a month-to-month renter usually has to give notice [at least one rental period before moving out](https://www.illinoislegalaid.org/legal-information/ending-lease).",
+          "New York City isn't in the table: the state law we read for the city covers a landlord's notice only. If your state isn't here, look up your state's landlord-tenant law or ask a local tenant organization.",
+        ],
+      },
+      {
+        id: "fixed",
+        h: "Not renewing a lease that has an end date",
+        ps: ["Here the lease matters most. It may ask for written notice 30 or 60 days before the end date. Some leases renew by themselves if you don't send one. State laws differ on what a lease can ask for:"],
+        after: [
+          "**New York, outside New York City:** the law says no notice is needed to end a rental for a definite term ([Real Property Law §232-b](https://www.nysenate.gov/legislation/laws/RPP/232-B)).",
+          "**Washington:** a renter can end a rental for a set time with written notice at least 20 days before its end date. Without that, it usually turns into a month-to-month rental ([RCW 59.18.650](https://app.leg.wa.gov/RCW/default.aspx?cite=59.18.650)).",
+          "**Florida:** a lease can require notice before you leave at the end, but not less than 30 days and not more than 60 ([Fla. Stat. §83.575](https://www.flsenate.gov/Laws/Statutes/2026/83.575)).",
+          "**Texas:** the law doesn't set a period for a lease that isn't month to month, so it depends on what your lease says ([Texas State Law Library](https://guides.sll.texas.gov/landlord-tenant-law/ending-the-lease)).",
+          "The template below works for both cases. Use the non-renewal sentence in place of the move-out one.",
+        ],
+      },
+      {
+        id: "before",
+        h: "Before you write",
+        ps: ["Gather these first:"],
+        after: [
+          "**Your move-out date.** Count the notice period forward from the day the landlord will get the letter, not the day you write it. Then check whether your state or lease counts to the end of a rental month.",
+          "**The address for notices.** Use the one your lease names. That may be a management company's office, not the place you pay rent or the owner's home.",
+          "**Every renter's name.** If more than one person signed the lease, put every name on the notice and have everyone sign it.",
+          "**A forwarding address.** Your landlord needs somewhere to send your security deposit. In Texas, a landlord doesn't have to return the deposit until you give a forwarding address in writing, though you keep the right to it either way ([Texas State Law Library](https://guides.sll.texas.gov/landlord-tenant-law/security-deposits)). In Michigan, you have 4 days after moving out to give one in writing ([MCL 554.611](https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-554-611)).",
+          "**In Florida, give your new address at least 7 days before you move out.** The law covers a renter who leaves a month-to-month rental, or leaves before a lease ends. Unless your written lease says otherwise, give the landlord written notice at least 7 days before you go, by certified mail or in person, with an address where you can be reached. Skipping it doesn't cost you the deposit, but the landlord no longer has to send you notice of a claim on it ([Fla. Stat. §83.49](https://www.flsenate.gov/Laws/Statutes/2026/83.49)).",
+        ],
+      },
+      {
+        id: "template",
+        h: "30-day notice letter template",
+        ps: ["Replace everything in brackets and delete what doesn't apply. Keep it short. You don't have to give a reason for moving."],
+        template: `[Your full name, and the name of every other renter on the lease]
+[Rental address, including unit number]
+[City, State ZIP]
+[Email or phone]
+
+[Date]
+
+[Landlord or property manager's name]
+[Address your lease names for notices]
+
+Re: Notice that I am moving out of [rental address, unit]
+
+Dear [name]:
+
+This letter is my written notice that I am ending my tenancy at [rental address, unit]. I will move out and return the keys on or before [move-out date].
+
+[For a lease with an end date, use this instead: I will not renew my lease, which ends on [lease end date]. I will move out and return the keys on or before that date.]
+
+Please contact me at [email or phone] to set a time for a move-out inspection.
+
+Please send my security deposit of $[amount], and any statement of deductions, to my forwarding address:
+
+[Forwarding address]
+
+Sincerely,
+
+[Signature of every renter on the lease]
+[Printed names]`,
+        after: [
+          "**The date on the letter and the move-out date** are the two things a later disagreement turns on. Write both out in full, like \"March 31, 2027\".",
+          "**Count the days before you write \"30-day\" anywhere.** The template gives a date, not a number of days, so it still works where the period is 20 days, a month or 60 days.",
+          "**Keep a copy of exactly what you sent.** California's Department of Real Estate tells renters to date the notice, state the move-out date and [always make a copy](https://dre.ca.gov/publications/ResourceGuidebook/gb10_movingout.html).",
+          "**If you send it through us and it needs a signature:** print the letter, sign it, scan it and [upload it as a PDF](/send/certified). A printing service mails a printed copy, so if your lease asks for an original ink signature, mail or hand over the letter yourself.",
+        ],
+      },
+      {
+        id: "send",
+        h: "How to send it so you can prove the date",
+        ps: ["Your lease may name the method. If it does, use it. If it doesn't, these are the four usual ways, with what each leaves you holding:"],
+        table: {
+          head: ["", "Hand it over", "First-Class Mail with a Certificate of Mailing", "Certified Mail", "Certified Mail + return receipt"],
+          rows: [
+            ["What you keep", "A copy your landlord signed and dated as received", "A post office receipt showing the day you mailed it", "A USPS tracking number and a record of delivery or attempted delivery", "All of that, plus a record of who signed for it"],
+            ["Good to know", "Bring two copies, and a witness in case nobody will sign", "Shows mailing only, not delivery. Nobody has to sign for the letter", "Someone has to sign for it. If nobody is there, USPS leaves a slip and holds the letter", "The signature shows who at the landlord's address accepted it"],
+            ["Who suggests it", "California's Department of Real Estate; Montana's court self-help form", "Montana's court self-help form", "Named in Arizona's and California's laws", "California's Department of Real Estate; Los Angeles County's consumer office"],
+            [`${BRAND} price`, "Not something we do", "Not offered: a certificate is sold only at a post office", CERT, RR],
+          ],
+        },
+        after: [
+          "**Mail it early, because states count mailed notice differently.** Minnesota's Attorney General says a notice takes effect [the day it's received](https://www.ag.state.mn.us/Consumer/Handbooks/LT/CH3.asp). Its example: a notice mailed May 31 and received June 1 is too late to end the rental on June 30. In Montana, the court's form says the period starts on [the third day after mailing](https://courts.mt.gov/Forms/landlord). Arizona's law counts certified mail as received when it arrives or 5 days after mailing, whichever is first.",
+          "**Why Montana's court form suggests a Certificate of Mailing:** it points out that with one, the landlord doesn't have to sign anything and can't refuse delivery. It's a receipt you buy at the counter. More on [what a certificate of mailing proves](/certificate-of-mailing).",
+          `**The day you order isn't the day it's mailed.** A letter ordered from ${BRAND} is checked by a person and printed before it goes to USPS. After that, First-Class Mail takes [about 1 to 5 business days](/how-long-does-first-class-mail-take). You don't get a USPS mailing receipt from us. If your deadline is less than two weeks away, hand the notice over or mail it at a post office yourself.`,
+          "**Certified Mail shows when a letter was delivered, or that delivery was attempted. It doesn't show what the letter said.** That's why the copy matters. More in [what certified mail is](/what-is-certified-mail) and [certified mail vs. return receipt](/certified-mail-vs-return-receipt). If the notice address is a P.O. box, [certified mail can go there too](/certified-mail-to-po-box).",
+          "**Email, text or the tenant portal:** use them as well if you like, but don't rely on them alone unless your lease says that's how notice is given.",
+        ],
+      },
+      {
+        id: "after",
+        h: "After you send it",
+        ps: ["The notice starts the clock. A few things finish the job:"],
+        after: [
+          "**Check that it arrived.** A certified letter's USPS tracking number appears on your order page once it's assigned.",
+          "**Keep paying rent through the move-out date in your notice,** even if you leave earlier. Texas's law says a renter owes rent only up to the date the rental ends, and California's says rent is due up to and including that date.",
+          "**Keep everything together:** your copy of the notice, the tracking record or signed copy, photos from move-out day and a receipt for the keys if you get one.",
+          "Browse [ready-made certified letters by situation](/use-cases), including a notice to your landlord and a request for your deposit.",
+        ],
+      },
+    ],
+    cta: {
+      title: "Send your notice to your landlord by Certified Mail",
+      primary: ["Send a certified letter", "/send/certified"],
+      secondary: ["Send a regular letter", "/send/letter"],
+    },
+    faqs: [
+      ["Does a text message count as a 30-day notice?", "It depends on your lease and your state. Five of the 11 state laws we read ask for written notice, and none of them mentions a text. Florida's allows email only when you and your landlord signed an addendum agreeing to it. A text is fine as a heads-up, but send a letter too."],
+      ["Can a 30-day notice be handwritten?", "None of the 11 laws we read says the notice has to be typed. What matters is that it's readable, dated and signed, and that it gives your address and your move-out date. Keep a copy or a clear photo before you hand it over or mail it."],
+      ["Do I have to send my notice by certified mail?", "Not under any of the 11 state laws we read. Arizona's and California's name certified mail as one way to send it, and your lease may require it. People choose it because it leaves a dated USPS record."],
+      ["What if my landlord won't sign for the certified letter?", "USPS tracking will still show when delivery was attempted. Whether an unclaimed letter counts as notice depends on your state and your lease, so don't wait to find out. Also hand over a copy, or mail one by First-Class Mail with a Certificate of Mailing, which needs no signature."],
+      ["When does the notice period start?", "It varies. Minnesota's Attorney General says on the day the landlord receives it. Arizona's law says when certified mail arrives or 5 days after mailing, whichever is first. In Montana, the court's form says the third day after mailing. Mail early, and count from the later date if you aren't sure."],
+      ["Can I give notice in the middle of the month?", "In California, yes: the 30 days can start at any time. Michigan's and Texas's laws also let a notice end mid-period. Six states count back from the end of a rental month or from a rent date: Arizona, Florida, New York, North Carolina, Ohio and Washington. There, a mid-month notice may run to the end of the next month. In Massachusetts, tenant guides say to give notice a full rental period ahead."],
+      ["My lease asks for 60 days. Which applies?", "Often the lease, but a state law can limit it. Texas's law, for example, lets a lease you both signed set a different period, and Florida lets a lease with an end date require up to 60 days. If your lease and your state's law seem to disagree, ask a local tenant organization before you pick a date."],
+      ["Can my AI assistant write and send it?", `Yes, if it's connected to ${BRAND}, as Claude and Codex can be. Ask it to write the notice and send it by Certified Mail; you check the preview and pay before anything is printed. There's a [ready-made prompt](/use-cases#landlord) to start from.`],
+      ["Is this legal advice?", "No. It's a summary of what 11 state laws and a few official guides said on January 1, 2027. Laws change and cities add their own rules, and your lease matters most. For advice about your situation, contact a tenant organization or an attorney."],
+    ],
+    sources: [
+      ["Arizona Revised Statutes §33-1375: periodic tenancy", "https://www.azleg.gov/ars/33/01375.htm"],
+      ["Arizona Revised Statutes §33-1313: notice", "https://www.azleg.gov/ars/33/01313.htm"],
+      ["California Civil Code §1946.1 (via FindLaw; the legislature's site blocks automated reads)", "https://codes.findlaw.com/ca/civil-code/civ-sect-1946-1/"],
+      ["California Civil Code §1946 (via FindLaw)", "https://codes.findlaw.com/ca/civil-code/civ-sect-1946/"],
+      ["California Department of Real Estate: California Tenants guide, Moving Out", "https://dre.ca.gov/publications/ResourceGuidebook/gb10_movingout.html"],
+      ["Los Angeles County Department of Consumer and Business Affairs: Moving Out", "https://dcba.lacounty.gov/portfolio/moving-out/"],
+      ["Florida Statutes §83.57: termination of tenancy without specific term", "https://www.flsenate.gov/Laws/Statutes/2026/83.57"],
+      ["Florida Statutes §83.56(4): how notices are delivered", "https://www.flsenate.gov/Laws/Statutes/2026/83.56"],
+      ["Florida Statutes §83.505: notices by email", "https://www.flsenate.gov/Laws/Statutes/2026/83.505"],
+      ["Florida Statutes §83.575: termination of tenancy with specific duration", "https://www.flsenate.gov/Laws/Statutes/2026/83.575"],
+      ["Florida Statutes §83.49(5): deposit; notice before vacating", "https://www.flsenate.gov/Laws/Statutes/2026/83.49"],
+      ["Laws of Florida ch. 2023-314 (15 days became 30, effective July 1, 2023)", "https://laws.flrules.org/2023/314"],
+      ["Georgia Code §44-7-7 (via FindLaw, current as of March 28, 2024)", "https://codes.findlaw.com/ga/title-44-property/ga-code-sect-44-7-7/"],
+      ["Massachusetts General Laws ch. 186, §12", "https://malegislature.gov/Laws/GeneralLaws/PartII/TitleI/Chapter186/Section12"],
+      ["Michigan Compiled Laws 554.134", "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-554-134"],
+      ["Michigan Compiled Laws 554.611: forwarding address", "https://www.legislature.mi.gov/Laws/MCL?objectName=mcl-554-611"],
+      ["New York Real Property Law §232-b", "https://www.nysenate.gov/legislation/laws/RPP/232-B"],
+      ["New York Real Property Law §232-a (New York City; landlord's notice)", "https://www.nysenate.gov/legislation/laws/RPP/232-A"],
+      ["North Carolina General Statutes §42-14", "https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_42/GS_42-14.html"],
+      ["Ohio Revised Code §5321.17", "https://codes.ohio.gov/ohio-revised-code/section-5321.17"],
+      ["Texas Property Code §91.001", "https://tcss.legis.texas.gov/resources/PR/htm/PR.91.htm"],
+      ["Texas State Law Library: Ending the lease", "https://guides.sll.texas.gov/landlord-tenant-law/ending-the-lease"],
+      ["Texas State Law Library: Security deposits", "https://guides.sll.texas.gov/landlord-tenant-law/security-deposits"],
+      ["Revised Code of Washington 59.18.200", "https://app.leg.wa.gov/RCW/default.aspx?cite=59.18.200"],
+      ["Revised Code of Washington 59.18.650", "https://app.leg.wa.gov/RCW/default.aspx?cite=59.18.650"],
+      ["Illinois Legal Aid Online: Ending a lease", "https://www.illinoislegalaid.org/legal-information/ending-lease"],
+      ["735 ILCS 5/9-207 (Illinois; landlord's notice; via FindLaw)", "https://codes.findlaw.com/il/chapter-735-civil-procedure/il-st-sect-735-5-9-207/"],
+      ["68 P.S. §250.501 (Pennsylvania; landlord's notice to quit; via FindLaw)", "https://codes.findlaw.com/pa/title-68-ps-real-and-personal-property/pa-st-sect-68-250-501/"],
+      ["Montana courts self-help forms: Notice of Moving Out", "https://courts.mt.gov/Forms/landlord"],
+      ["MassLegalHelp: Moving Out handout (January 2025)", "https://www.masslegalhelp.org/sites/default/files/2025-03/Handout%2011%20Moving%20Out%202025.pdf"],
+      ["Minnesota Attorney General: Landlords and Tenants handbook, ending the tenancy", "https://www.ag.state.mn.us/Consumer/Handbooks/LT/CH3.asp"],
+      ["USPS Domestic Mail Manual 503: Certified Mail, Return Receipt and Certificate of Mailing", "https://pe.usps.com/text/dmm300/503.htm"],
+    ],
+    sourceNote: "We read these laws on January 1, 2027. State laws change, cities add their own rules, and your lease matters most; check all three before relying on a detail. This is general information, not legal advice.",
+  },
 ];
 
 export const ARTICLE_PATHS = ARTICLES.map((a) => `/${a.slug}`);
