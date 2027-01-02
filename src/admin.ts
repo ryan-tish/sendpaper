@@ -252,18 +252,28 @@ admin.post("/orders/:id/address", async (req, res) => {
     ...(from.success ? [] : from.error.issues.map((i) => `From ${i.path.join(".")}: ${i.message}`)),
     ...(editable(o) ? [] : [`This order is ${o.status}${o.print_id ? " and already with PostGrid" : ""}; addresses can only change before printing.`]),
   ];
-  // Same USPS check as new orders (addresscheck.ts): a fix that PostGrid would still refuse isn't saved.
-  if (!problems.length && to.success && from.success) {
+  // Same USPS check as new orders (addresscheck.ts): a fix that PostGrid would still refuse isn't saved, unless the
+  // admin says "Save anyway" (2027-01-01: USPS headquarters, 475 L'Enfant Plaza SW, fails the check with every room
+  // number and without one, so a real address could never be saved). Approve then needs "Send anyway" too.
+  const force = req.body.force === "1";
+  let canForce = false;
+  if (!problems.length && to.success && from.success && !force) {
     try {
       await assertDeliverable([{ field: "to", address: to.data }, { field: "from", address: from.data }]);
     } catch (e) {
       if (!(e instanceof AddressCheckError)) throw e;
       problems.push(...e.fields.map((f) => `${f.field === "to" ? "To" : "From"}: ${f.message}`));
+      canForce = true;
     }
   }
   const saved = !problems.length && to.success && from.success ? await setAddresses(o.id, to.data, from.data) : null;
   if (!saved) {
-    return res.status(422).send(page("Not saved", `<section><h1>Addresses not saved</h1>${(problems.length ? problems : ["The order changed meanwhile; reload it."]).map((p) => `<p class="err">${esc(p)}</p>`).join("")}<p><a href="/admin/orders/${o.id}">Back to order</a></p></section>`, { noindex: true }));
+    const again = canForce
+      ? `<div class="card" style="gap:8px;margin-top:12px"><b>Sure the address is right?</b>
+         <p class="soft">Saves it as you typed it, without the USPS check. PostGrid will probably refuse it at Approve; use "Send anyway with this address" there (recipient address only: PostGrid can't skip its check on a return address).</p>
+         <form method="post" action="/admin/orders/${o.id}/address">${Object.entries(req.body as Record<string, unknown>).filter(([k, v]) => typeof v === "string" && /^(to|from)_[a-z0-9]+$/.test(k)).map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(String(v))}">`).join("")}<input type="hidden" name="force" value="1"><button class="btn">Save anyway</button></form></div>`
+      : "";
+    return res.status(422).send(page("Not saved", `<section><h1>Addresses not saved</h1>${(problems.length ? problems : ["The order changed meanwhile; reload it."]).map((p) => `<p class="err">${esc(p)}</p>`).join("")}${again}<p><a href="/admin/orders/${o.id}">Back to order</a></p></section>`, { noindex: true }));
   }
   res.redirect(303, `/admin/orders/${o.id}`);
 });
