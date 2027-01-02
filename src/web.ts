@@ -26,7 +26,7 @@ export const web = Router();
 
 // Every guide and comparison in the site footer (layout.ts), so Google can reach them from any page it crawls.
 setFooterLinks(
-  ARTICLES.map((a) => ({ href: `/${a.slug}`, label: a.navLabel })),
+  ARTICLES.map((a) => ({ href: `/${a.slug}`, label: a.navLabel, group: a.footer })),
   COMPARES.map((c) => ({ href: `/compare/${c.slug}`, label: c.title })),
 );
 const MCP_URL = `${BASE_URL}/mcp`;

@@ -5,7 +5,7 @@
 // Claim ledger: the private ryan-tish/sendpaper-content repo, sources/<slug>.md. Never state a fact that isn't in it.
 import { BASE_URL, BRAND, EXPRESS_CENTS, LIMITS, PRODUCTS, RETURN_SERVICE_CENTS, returnServiceOn } from "./config.ts";
 import { ARTICLE_CSS, INDEX_CSS, type CardArt, type CardCat, type IndexCard } from "./guides.ts";
-import { docsUrl, page } from "./layout.ts";
+import { docsUrl, page, type FooterGroup } from "./layout.ts";
 import { competitorLinks, esc, plain, rich, sourceItem } from "./render.ts";
 import { CERTIFIED_LETTER_SVG, ENVELOPE_SVG, LETTER_WEIGHT_SVG, PS3800_SVG, PS3817_SVG, SUNDAY_RULE_SVG, US_ADDRESS_SVG, letterOz } from "./article-figures.ts";
 import { svgSize } from "./figure-images.ts";
@@ -28,6 +28,7 @@ type Article = {
   kicker: string;
   title: string; // visible h1
   navLabel: string; // short sentence-case link text for the site footer and the homepage Guides row
+  footer: FooterGroup; // which footer column lists it (layout.ts FOOTER_GROUPS); required, so a new article always lands in one
   metaTitle: string; // <title> / og:title, aim for 50–65 chars
   description: string; // meta description, aim for 140–160 chars
   lede: string; // one-line deck
@@ -55,6 +56,7 @@ export const ARTICLES: Article[] = [
   {
     slug: "what-is-certified-mail",
     navLabel: "What is certified mail?",
+    footer: "certified",
     kicker: "Certified mail",
     title: "What is certified mail? Proof your letter was delivered",
     metaTitle: "What Is Certified Mail? Proof Your Letter Was Delivered",
@@ -134,6 +136,7 @@ export const ARTICLES: Article[] = [
   {
     slug: "how-to-send-certified-mail",
     navLabel: "How to send certified mail",
+    footer: "certified",
     kicker: "Certified mail",
     title: "How to send certified mail, step by step",
     metaTitle: "How to Send Certified Mail: At the Post Office or Online",
@@ -254,6 +257,7 @@ export const ARTICLES: Article[] = [
   {
     slug: "certified-mail-vs-return-receipt",
     navLabel: "Certified mail return receipt",
+    footer: "certified",
     kicker: "Certified mail",
     title: "Certified mail return receipt: how it works and how to send one",
     metaTitle: "Certified Mail Return Receipt: How It Works, How to Send",
@@ -391,6 +395,7 @@ export const ARTICLES: Article[] = [
   {
     slug: "small-claims-evidence-packet",
     navLabel: "Small claims evidence packet",
+    footer: "letters",
     kicker: "Small claims",
     title: "What is an evidence packet for small claims court?",
     metaTitle: "Small Claims Evidence Packet: What to Include and Bring",
@@ -491,6 +496,7 @@ export const ARTICLES: Article[] = [
   },  {
     slug: "send-a-letter-to-the-us-from-abroad",
     navLabel: "Send a letter to the US from abroad",
+    footer: "basics",
     kicker: "Mail from abroad",
     title: "How to send a letter to the USA from another country",
     metaTitle: "How to Send a Letter to the USA From Another Country",
@@ -620,6 +626,7 @@ export const ARTICLES: Article[] = [
   {
     slug: "cancellation-letter-by-mail",
     navLabel: "Cancellation letter by mail",
+    footer: "letters",
     kicker: "Cancellation letters",
     title: "How to cancel a membership or contract by mail",
     metaTitle: "Cancel a Gym Membership or Contract by Mail: Letter Template",
@@ -759,6 +766,7 @@ Sincerely,
   {
     slug: "gym-cancellation-laws-by-state",
     navLabel: "Gym cancellation laws by state",
+    footer: "letters",
     kicker: "Research",
     title: "How you're allowed to cancel a gym membership, state by state",
     metaTitle: "Gym Cancellation Laws by State: How You Can Cancel (2026)",
@@ -900,6 +908,7 @@ Sincerely,
   {
     slug: "can-ai-send-mail",
     navLabel: "Can AI send physical mail?",
+    footer: "basics",
     kicker: "AI agents",
     title: "Can AI send physical mail? ChatGPT, Claude and Codex",
     metaTitle: "Can AI Send Physical Mail? ChatGPT, Claude and Codex",
@@ -993,6 +1002,7 @@ Sincerely,
   {
     slug: "certified-mail-labels",
     navLabel: "Certified mail labels",
+    footer: "certified",
     kicker: "Certified mail",
     title: "Certified mail labels: what they are and how to print one at home",
     metaTitle: "USPS Certified Mail Labels: What They Are, How to Print One",
@@ -1140,6 +1150,7 @@ Sincerely,
   {
     slug: "certified-mail-online",
     navLabel: "Send certified mail online",
+    footer: "certified",
     kicker: "Certified mail",
     title: "Send certified mail online: two ways to skip the post office",
     metaTitle: "Send Certified Mail Online: Two Ways to Skip the Post Office",
@@ -1258,6 +1269,7 @@ Sincerely,
     // No USPS dollar fees on the page (Ryan's 2026-10-08 call for the hub); the price gap is stated as a ratio.
     slug: "registered-vs-certified-mail",
     navLabel: "Registered vs. certified mail",
+    footer: "certified",
     kicker: "Certified mail",
     title: "Registered mail vs. certified mail: proof of delivery, or maximum security?",
     metaTitle: "Registered Mail vs. Certified Mail: Which One Do You Need?",
@@ -1358,6 +1370,7 @@ Sincerely,
     // sources/certified-mail-cost.md).
     slug: "certified-mail-cost",
     navLabel: "Certified mail cost",
+    footer: "certified",
     kicker: "Certified mail",
     title: "How much does certified mail cost in 2026? $6.37 for a one-ounce letter",
     metaTitle: "How Much Does Certified Mail Cost? USPS Fees for 2026",
@@ -1490,6 +1503,7 @@ Sincerely,
     // how-to: here they're one line + a link.
     slug: "certified-mail-to-po-box",
     navLabel: "Certified mail to a PO box",
+    footer: "certified",
     kicker: "Certified mail",
     title: "Can you send certified mail to a PO box? Yes, and here's who signs for it",
     metaTitle: "Can You Send Certified Mail to a PO Box? Yes. Here's How",
@@ -1606,6 +1620,7 @@ Sincerely,
     // stay on /certified-mail-cost (link only). We don't sell Restricted Delivery: the page says so.
     slug: "certified-mail-restricted-delivery",
     navLabel: "Certified mail restricted delivery",
+    footer: "certified",
     kicker: "Certified mail",
     title: "Certified mail restricted delivery: only the person you name, or their agent, can sign",
     metaTitle: "Certified Mail Restricted Delivery: Who Can Sign for It",
@@ -1730,6 +1745,7 @@ Sincerely,
     // Certified Mail details are a line + link to the hub and how-to (rule 14).
     slug: "certificate-of-mailing",
     navLabel: "Certificate of mailing",
+    footer: "certified",
     kicker: "Proof of mailing",
     title: "Certificate of mailing: USPS proof you mailed it, not that it arrived",
     metaTitle: "Certificate of Mailing (PS Form 3817): How to Get One",
@@ -1868,6 +1884,7 @@ Sincerely,
     // how-to (rule 14): one sentence + link. The Sunday-rule drawing uses only USPS's two published examples.
     slug: "how-long-does-first-class-mail-take",
     navLabel: "How long First-Class Mail takes",
+    footer: "basics",
     kicker: "Delivery times",
     title: "How long does a letter take to arrive? 1 to 5 business days by First-Class Mail",
     metaTitle: "How Long Does First-Class Mail Take? 1 to 5 Business Days",
@@ -2025,6 +2042,7 @@ Sincerely,
   {
     slug: "how-many-pages-can-you-mail-with-one-stamp",
     navLabel: "How many pages one stamp covers",
+    footer: "basics",
     kicker: "Postage",
     title: "How many pages can you mail with one stamp? About 4 sheets",
     metaTitle: "How Many Pages Can You Mail With One Stamp? About 4 Sheets",
@@ -2156,6 +2174,7 @@ Sincerely,
   {
     slug: "30-day-notice-to-landlord",
     navLabel: "30-day notice to landlord",
+    footer: "letters",
     kicker: "Landlord notices",
     title: "30-day notice to landlord: a letter template and how to send it",
     metaTitle: "30-Day Notice to Landlord: Letter Template + How to Send It",

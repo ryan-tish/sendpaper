@@ -83,7 +83,8 @@ legend { font: 600 .98rem var(--f-ui); padding: 0 6px; }
 .promo span, .promo i { color: #f4f7f5; opacity: .85; font-style: normal; }
 .promo:hover span, .promo:hover i { opacity: 1; }
 footer.site { border-top: 1px solid var(--rule); margin-top: 112px; padding-block: 44px 40px; font-size: .88rem; color: var(--soft); display: grid; gap: 36px; }
-footer.site .fcols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
+footer.site .fcols { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 32px 28px; }
+@media (max-width: 1100px) { footer.site .fcols { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 footer.site nav { display: grid; gap: 10px; align-content: start; min-width: 0; }
 footer.site .fh { font: 500 .74rem var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--green); } /* same look as the section eyebrows (Ryan, 2026-11-24) */
 footer.site .fbase { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; padding-top: 22px; border-top: 1px solid var(--rule); }
@@ -130,9 +131,13 @@ const FONTS_CSS = "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;6
 // page discovers them. web.ts fills these from ARTICLES and COMPARES at startup (they import this file, so it can't
 // import them), which means a new article or comparison appears in the footer with no extra step.
 export type NavLink = { href: string; label: string };
-let footerGuides: NavLink[] = [];
+// Guides are split into topic columns (Ryan, 2027-01-01: one "Guides" column had grown to 18 links). Each article
+// names its column in `footer`; to add a column, add it here and use its key on the articles that belong in it.
+export const FOOTER_GROUPS = { certified: "Certified mail", letters: "Letters and notices", basics: "Mailing basics" } as const;
+export type FooterGroup = keyof typeof FOOTER_GROUPS;
+let footerGuides: (NavLink & { group: FooterGroup })[] = [];
 let footerCompares: NavLink[] = [];
-export function setFooterLinks(guides: NavLink[], compares: NavLink[]) {
+export function setFooterLinks(guides: (NavLink & { group: FooterGroup })[], compares: NavLink[]) {
   footerGuides = guides;
   footerCompares = compares;
 }
@@ -141,7 +146,7 @@ const navCol = (name: string, links: NavLink[]) =>
 function footer() {
   return `<div class="wrap"><footer class="site"><div class="fcols">
 ${navCol("Send", [{ href: "/send/postcard", label: "Send a postcard" }, { href: "/send/letter", label: "Send a letter" }, { href: "/send/certified", label: "Send certified mail" }, { href: "/#pricing", label: "Pricing" }, { href: "/use-cases", label: "Use cases" }, { href: "/track", label: "Track my order" }])}
-${navCol("Guides", [...footerGuides, { href: "/guides", label: "All guides" }])}
+${(Object.keys(FOOTER_GROUPS) as FooterGroup[]).map((g, i, all) => navCol(FOOTER_GROUPS[g], [...footerGuides.filter((l) => l.group === g), ...(i === all.length - 1 ? [{ href: "/guides", label: "All guides" }] : [])])).join("\n")}
 ${navCol("Compare", footerCompares)}
 ${navCol("Company", [{ href: "/enterprise", label: "Enterprise" }, { href: docsUrl(), label: "Docs" }, { href: "/terms", label: "Terms" }, { href: "/privacy", label: "Privacy" }, { href: "/content-policy", label: "Content policy" }])}
 </div><div class="fbase"><span>© ${new Date().getFullYear()} ${esc(BRAND)}</span>${SOCIAL.map((s) => `<a href="${esc(s.url)}" rel="me">${esc(s.name)}</a>`).join("")}<span>Support: ${esc(SUPPORT_EMAIL)}</span></div></footer></div>`;
