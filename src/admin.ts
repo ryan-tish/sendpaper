@@ -18,6 +18,7 @@ import { COMPARE_PATHS } from "./compare.ts";
 import { deliveredDate, emailCustomer, emailsFor, sendTestEmail } from "./email.ts";
 import { CHANNELS, KINDS, VOLUMES, listInquiries, setInquiryHandled } from "./enterprise.ts";
 import { buyerStats, type BuyerRow } from "./buyers.ts";
+import { mountOutreach } from "./outreach-admin.ts";
 
 // The operator's queue: paid orders get reviewed, printed (or sent to a print partner), then marked mailed.
 export const admin = Router();
@@ -83,7 +84,7 @@ const backLink = (href: string, label: string) => `<p style="margin:0 0 8px"><a 
 
 // The admin's top tabs (Ryan, 2026-12-20: "only SEO, Enterprise, and the home page", plus API Stats). Reviews are
 // gone; the email list page still exists at /admin/subscribers but isn't a tab. No "new" badge on Enterprise (Ryan: the open one is our own test).
-type NavKey = "home" | "stats" | "seo" | "enterprise";
+type NavKey = "home" | "stats" | "seo" | "enterprise" | "outreach";
 const NAV_CSS = `
 .anav { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 24px; }
 .anav a { font-size: .86rem; text-decoration: none; color: var(--soft); border: 1px solid var(--rule); border-radius: 999px; padding: 5px 13px; background: var(--card); }
@@ -92,7 +93,7 @@ const NAV_CSS = `
 .anav + section { padding-top: 22px; }
 `;
 async function adminNav(active: NavKey) {
-  const tabs: [NavKey, string, string][] = [["home", "Home", "/admin"], ["stats", "API Stats", "/admin/stats"], ["seo", "SEO", "/admin/seo"], ["enterprise", "Enterprise", "/admin/inquiries"]];
+  const tabs: [NavKey, string, string][] = [["home", "Home", "/admin"], ["stats", "API Stats", "/admin/stats"], ["seo", "SEO", "/admin/seo"], ["enterprise", "Enterprise", "/admin/inquiries"], ["outreach", "Outreach", "/admin/outreach"]];
   return `<style>${NAV_CSS}</style><nav class="anav" aria-label="Admin">${tabs
     .map(([k, label, href]) => `<a href="${href}"${k === active ? ' class="on" aria-current="page"' : ""}>${label}</a>`)
     .join("")}</nav>`;
@@ -469,6 +470,9 @@ admin.post("/seo/snapshot", express.json({ limit: "8mb" }), async (req, res) => 
     res.status(422).json({ ok: false, error: e instanceof Error ? e.message.slice(0, 500) : String(e) });
   }
 });
+
+// Cold outreach console (2027-01-01): /admin/outreach, in outreach-admin.ts.
+mountOutreach(admin, () => adminNav("outreach"));
 
 admin.post("/stats/reset", async (req, res) => {
   await resetStats(req.body.action === "clear");

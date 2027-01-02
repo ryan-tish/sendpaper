@@ -80,6 +80,11 @@ export const env = {
   // state, zip}. Set = certified + return receipt letters can use it (+RETURN_SERVICE_CENTS) and the green card comes
   // to us; Ryan emails the customer a copy. Unset = the option is hidden everywhere.
   returnAddress: parseReturnAddress(process.env.SENDPAPER_RETURN_ADDRESS),
+  // Cold outreach from the Workspace mailboxes (outreach.ts, gmail.ts; 2027-01-01). The JSON key of a Google service
+  // account with domain-wide delegation for gmail.send + gmail.readonly, raw or base64. Unset = nothing is sent.
+  outreachGoogleSa: process.env.OUTREACH_GOOGLE_SA ?? "",
+  // Where the open pixel and tracked links in outreach emails point; unset = BASE_URL.
+  outreachTrackUrl: (process.env.OUTREACH_TRACK_URL ?? "").replace(/\/$/, ""),
   openaiPixelId: process.env.OPENAI_PIXEL_ID ?? (BASE_URL === "https://sendmypaper.com" ? "7Si9qE3hxPE7iMjevdmcHa" : ""),
 };
 

@@ -218,6 +218,86 @@ export async function migrate() {
       created_at  timestamptz NOT NULL DEFAULT now()
     );
 
+    -- Cold outreach (2027-01-01, outreach.ts): mailboxes we send from, campaigns (a sequence of steps), the people in
+    -- them, every email sent (its id is the token in the open pixel and tracked links) and what came back.
+    CREATE TABLE IF NOT EXISTS outreach_mailboxes (
+      email         text PRIMARY KEY,
+      name          text NOT NULL,
+      daily_limit   integer NOT NULL DEFAULT 25,
+      active        boolean NOT NULL DEFAULT true,
+      next_at       timestamptz,
+      last_error    text,
+      last_error_at timestamptz,
+      checked_at    timestamptz,
+      created_at    timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS outreach_campaigns (
+      id         text PRIMARY KEY,
+      name       text NOT NULL,
+      status     text NOT NULL DEFAULT 'draft',
+      steps      jsonb NOT NULL DEFAULT '[]',
+      settings   jsonb NOT NULL DEFAULT '{}',
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS outreach_leads (
+      id          bigserial PRIMARY KEY,
+      campaign_id text NOT NULL,
+      email       text NOT NULL,
+      first_name  text,
+      last_name   text,
+      company     text,
+      vars        jsonb NOT NULL DEFAULT '{}',
+      status      text NOT NULL DEFAULT 'queued',
+      step        integer NOT NULL DEFAULT 0,
+      mailbox     text,
+      next_at     timestamptz,
+      thread_id   text,
+      message_id  text,
+      errors      integer NOT NULL DEFAULT 0,
+      note        text,
+      replied_at  timestamptz,
+      created_at  timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS outreach_leads_email ON outreach_leads (campaign_id, lower(email));
+    CREATE INDEX IF NOT EXISTS outreach_leads_due ON outreach_leads (status, next_at);
+    CREATE TABLE IF NOT EXISTS outreach_sends (
+      id             text PRIMARY KEY,
+      lead_id        bigint NOT NULL,
+      campaign_id    text NOT NULL,
+      step           integer NOT NULL,
+      mailbox        text NOT NULL,
+      to_email       text NOT NULL,
+      subject        text NOT NULL,
+      links          jsonb NOT NULL DEFAULT '[]',
+      gmail_id       text,
+      thread_id      text,
+      message_id     text,
+      error          text,
+      created_at     timestamptz NOT NULL DEFAULT now(),
+      sent_at        timestamptz,
+      opens          integer NOT NULL DEFAULT 0,
+      first_open_at  timestamptz,
+      last_open_at   timestamptz,
+      clicks         integer NOT NULL DEFAULT 0,
+      first_click_at timestamptz
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS outreach_sends_step ON outreach_sends (lead_id, step);
+    CREATE INDEX IF NOT EXISTS outreach_sends_thread ON outreach_sends (mailbox, thread_id);
+    CREATE INDEX IF NOT EXISTS outreach_sends_sent ON outreach_sends (mailbox, sent_at);
+    CREATE TABLE IF NOT EXISTS outreach_replies (
+      id          text PRIMARY KEY,
+      mailbox     text NOT NULL,
+      lead_id     bigint NOT NULL,
+      campaign_id text NOT NULL,
+      step        integer,
+      kind        text NOT NULL,
+      from_email  text,
+      subject     text,
+      snippet     text,
+      at          timestamptz NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS outreach_replies_at ON outreach_replies (at DESC);
+
     -- "Reset stats" on /admin/stats (2026-10-14): the dashboard counts from "since" instead of deleting any rows.
     -- Small server-side settings, e.g. the Google refresh token for /admin/seo (2026-12-15).
     CREATE TABLE IF NOT EXISTS app_settings (key text PRIMARY KEY, value text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());

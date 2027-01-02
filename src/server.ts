@@ -22,6 +22,7 @@ import { goLink, shortLink, trackApi, trackViews } from "./stats.ts";
 import { pingIndexNow, PUBLIC_PATHS, seo } from "./seo.ts";
 import { markdownPages } from "./markdown.ts";
 import { posthogProxy } from "./analytics.ts";
+import { outreachPublic, startOutreach } from "./outreach.ts";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -91,6 +92,9 @@ app.get("/.well-known/openai-apps-challenge", (_req, res) => {
   res.type("text/plain").send(process.env.OPENAI_APPS_CHALLENGE ?? "");
 });
 
+// Open pixel and tracked links in outreach emails (outreach.ts): /e/o/<id>.gif and /e/c/<id>/<n>.
+app.use(outreachPublic);
+
 // Short tracked links for X/Twitter: /x (bio) and /x/<code> (stats.ts SHORT_LINKS).
 app.get(["/x", "/x/:code"], shortLink);
 // Directory / partner listing links: /go/<name> (stats.ts GO_LINKS), each with its own utm_source.
@@ -121,6 +125,7 @@ startPrintSync();
 startUnpaidReminders();
 startDeliveryChecks();
 startTelemetry();
+startOutreach();
 app.listen(env.port, () => {
   console.log(`listening on ${env.port} (${BASE_URL})`);
   pingIndexNow();
